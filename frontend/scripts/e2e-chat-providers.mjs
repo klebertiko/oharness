@@ -48,7 +48,7 @@ await context.route('**/*', async route => {
     'GET /health': { status: 'ok' }, 'GET /flow/config': { enabled: false }, 'GET /chat/tools/permission': { thread_id: 'qa', mode: 'ask' }, 'GET /bundles/default': fixture,
     'GET /cowork/projects': { projects: [] }, 'GET /harnesses/': [],
     'GET /bundles/examples': { examples: [] },
-    'GET /providers/clis': { clis: [] }, 'GET /providers/connections': { connections: [{ id: 'ollama-local', provider: 'ollama', label: 'QA local', enabled: true, residence: 'local', endpoint: 'http://127.0.0.1:11434', secretRef: null, defaultModel: 'qa-default' }] },
+    'GET /providers/clis': { clis: [] }, 'GET /providers/usage-windows': { windows: [{ cli: 'claude', provider: 'anthropic', available: false, reason: 'not-exposed' }, { cli: 'codex', provider: 'openai', available: false, reason: 'unreadable' }, { cli: 'cursor', provider: 'cursor', available: false, reason: 'not-exposed' }] }, 'GET /providers/connections': { connections: [{ id: 'ollama-local', provider: 'ollama', label: 'QA local', enabled: true, residence: 'local', endpoint: 'http://127.0.0.1:11434', secretRef: null, defaultModel: 'qa-default' }] },
     'GET /usage/summary': { totalTokens: 0, totalCostUsd: 0, unpricedTokens: 0, byConnection: [], bySource: [], budget: { limitUsd: null, spentUsd: 0, remainingUsd: null, pct: null, state: 'unset' } },
   };
   if (!(key in responses)) { unexpected.push(key); return route.fulfill({ status: 501, body: '{}' }); }
@@ -114,10 +114,21 @@ try {
   assert.equal(requests.length, 2);
   checks.push('503 failure exposes instruction reuse with no execution');
   step = 'responsive';
+  const settledBox = async (locator) => {
+    let last = null;
+    for (let i = 0; i < 40; i += 1) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const box = await locator.boundingBox();
+      if (last && box && box.x === last.x && box.width === last.width) return box;
+      last = box;
+    }
+    return last;
+  };
   for (const width of [320, 375, 414, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
+    // The shell animates its columns after a resize; measure once two frames apart agree.
+    const box = await settledBox(composer());
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    const box = await composer().boundingBox();
     responsive.push({ width, overflow, composer: box });
     if ([375, 1440].includes(width)) await page.screenshot({ path: resolve(output, `chat-${width}.png`) });
     assert.equal(overflow, false, `document overflow at ${width}`);
