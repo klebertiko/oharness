@@ -1,8 +1,9 @@
 import { modelNotPulled, providerFault, providerReadiness } from "@/components/agent/chatProvider";
-import { tr } from "@/i18n/store";
+import { tr, useLocaleStore } from "@/i18n/store";
 import { specOf, type Connection } from "./providerStore";
 import { vendorName } from "./providerText";
 import { ACTION_TEXT, STATE_TABLE, type ActionId } from "./stateTable";
+import { formatResetLocal } from "./usageLimit";
 
 /**
  * The one thing that would make a connection answer runs, phrased as an
@@ -29,13 +30,17 @@ export type NextStep = {
     | "replaceKey"
     | "checkEndpoint"
     | "copy"
-    | "link";
+    | "link"
+    | "limit"
+    | "login";
   label: string;
   hint: string;
   /** More specific status word than the generic one, when the failure class is known. */
   status?: string;
   /** `copy`: the command that goes to the clipboard. */
   copy?: string;
+  /** `login`: the fixed sign-in command. It is not copied. */
+  login?: string;
   /** `link`: where it opens (external). */
   href?: string;
   /** The action does not test by itself, so a "Test again" sits beside it. */
@@ -62,21 +67,30 @@ function faultStep(c: Connection): NextStep | null {
       if (c.provider === "ollama" && c.residence === "local") return act("copy", "copyServe", { copy: "ollama serve", thenRetest: true });
       return spec.endpoint.editable ? act("checkEndpoint", "checkEndpoint") : retest();
     case "rate-limited":
+    case "overload":
       return act("retest", "testLater");
     case "out-of-credits":
       return spec.billingUrl ? act("link", "openBilling", { href: spec.billingUrl, thenRetest: true }) : retest();
     case "cli-signin": {
       const login = spec.credential.login;
-      return login ? act("copy", "copyLogin", { copy: login, thenRetest: true }, { login }) : retest();
+      if (!login) return retest();
+      // The app could not start the sign-in here, so the command is copied and run by hand.
+      if (c.loginRefused) return act("copy", "copyLogin", { copy: login, thenRetest: true }, { login });
+      return act("login", "signIn", { login });
     }
     case "cli-missing": {
       const url = spec.credential.installUrl;
       return url ? act("link", "openInstall", { href: url, thenRetest: true }) : retest();
     }
     case "cli-timeout":
+    case "timeout":
     case "cli-error":
     case "unknown":
       return retest();
+    case "usage_limit": {
+      const time = formatResetLocal(c.resetAt, useLocaleStore.getState().locale);
+      return act("limit", "useOther", time ? { status: tr("providers.limit.until", { time }) } : {});
+    }
   }
 }
 
@@ -130,6 +144,9 @@ export function distanceToReady(c: Connection): number | null {
     case "copy":
       // `ollama pull` for an unpulled default is one command away; a login or `ollama serve` is a failure to fix.
       return providerFault(c) ? 2 : 0;
+    case "limit":
+    case "login":
+      return 2;
     default:
       return 2;
   }

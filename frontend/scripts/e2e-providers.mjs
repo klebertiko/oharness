@@ -26,6 +26,7 @@ import { join } from "node:path";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
+import { clickDestination } from "./destination.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -48,6 +49,7 @@ function sidecar(rows, probes = {}) {
     const key = `${method} ${path}`;
     if (key === "GET /providers/connections") return { body: { connections: s.rows } };
     // Detection of the subscription CLIs: all signed in, the state the screen shows no step for.
+    if (key === "GET /providers/usage-windows") return { body: { windows: [{ cli: "claude", provider: "anthropic", available: false, reason: "not-exposed" }, { cli: "codex", provider: "openai", available: false, reason: "unreadable" }, { cli: "cursor", provider: "cursor", available: false, reason: "not-exposed" }] } };
     if (key === "GET /providers/clis") return { body: { clis: [{ id: "claude", provider: "anthropic", state: "ready" }, { id: "codex", provider: "openai", state: "ready" }, { id: "cursor", provider: "cursor", state: "ready" }] } };
     if (key === "GET /usage/summary") return { body: usage };
     if (key === "GET /bundles/default") return { body: fixture };
@@ -138,7 +140,7 @@ async function session(sc, { theme = "dark", locale = "en", viewport = { width: 
     if (m.type() === "error" && !/status of 404/.test(m.text()) && !(sc.down && /status of 503/.test(m.text()))) errors.push(m.text().slice(0, 160));
   });
   await page.goto(base, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Providers", exact: true }).first().click();
+  await clickDestination(page, "Providers");
   await page.getByRole("heading", { level: 1, name: /^(Providers)$/ }).waitFor({ state: "attached" });
   return { context, page, errors, unexpected, sc };
 }
@@ -310,7 +312,7 @@ try {
     await page.getByRole("heading", { level: 2, name: "OpenRouter" }).waitFor();
     assert.ok((await primaries(page)).length <= 1, "at most one primary on the narrow detail");
     await shot(page, "providers-narrow-detail");
-    await page.getByRole("button", { name: "Providers", exact: true }).last().click();
+    await clickDestination(page, "Providers");
     await list(page).getByRole("button", { name: /^OpenRouter/ }).waitFor();
     ok("narrow: the list is the screen, a connection opens over it, Back returns to the list");
     await finish(S);
