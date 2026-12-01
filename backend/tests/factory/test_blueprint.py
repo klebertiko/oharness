@@ -381,3 +381,16 @@ def test_every_blueprint_body_that_nests_too_deep_is_refused(client, levels):
         resp = client.post(route, json=body, headers=HUMAN)
         assert resp.status_code == 422, (route, list(body), resp.status_code)
     assert _state().canary is None
+
+
+def test_the_depth_limit_sits_exactly_at_the_rule():
+    from factory import definition_rules as rules
+    from factory import json_limits
+    at_limit, past_limit = _nested(rules.MAX_YAML_DEPTH - 1), _nested(rules.MAX_YAML_DEPTH)
+    assert json_limits.depth(at_limit) == rules.MAX_YAML_DEPTH == 40
+    assert json_limits.depth(past_limit) == 41
+    with TestClient(app) as client:
+        ok = client.post('/factory/blueprint/would-fire', json={'provider': 'github', 'event': 'issues', 'payload': at_limit})
+        refused = client.post('/factory/blueprint/would-fire', json={'provider': 'github', 'event': 'issues', 'payload': past_limit})
+    assert ok.status_code == 200, ok.text
+    assert refused.status_code == 422
