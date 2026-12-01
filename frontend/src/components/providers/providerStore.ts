@@ -15,6 +15,8 @@ import { apiUrl } from "@/lib/apiBase";
 import { tr } from "@/i18n/store";
 import { PROVIDER_TEXT_KEY } from "./labels";
 import { modelNotPulled } from "./modelPull";
+import { cleanResetAt } from "./usageLimit";
+import { cancelLoginRequest, loginCliId, requestLogin, type LoginRefusal } from "./subscriptionLogin";
 
 /* ── Shapes ───────────────────────────────────────────────────────────────── */
 
@@ -70,6 +72,10 @@ export interface Connection {
   cliState?: CliState;
   /** The closed failure class the sidecar reported for the last failed run or probe, when it named one. */
   failure?: ProviderFaultClass;
+  /** ISO instant a subscription limit frees up. Absent when the class did not name one. */
+  resetAt?: string;
+  /** The sign-in could not be started from the app, so the step is to copy the command instead. */
+  loginRefused?: LoginRefusal;
 }
 
 export const CLI_STATES = ["ready", "not-logged-in", "not-installed", "unavailable", "error"] as const;
@@ -483,6 +489,12 @@ interface ProviderState {
       "ready" once its rows were merged, "offline" when it could not be reached (rows are then the unverified
       catalogue, not a claim that nothing is connected). */
   loadState: "idle" | "loading" | "ready" | "offline";
+  /** The subscription limit the last run reported, or null. `resetAt` is an ISO instant or null. */
+  usageLimit: { connectionId: string; resetAt: string | null } | null;
+  /** A sign-in that is running outside the app. Nothing the CLI prints is stored here. */
+  loginWatch: { connectionId: string; cliId: string; sessionId: string; startedAt: number } | null;
+  /** The last sign-in attempt's outcome worth a sentence: it could not start, or it was never detected. */
+  loginNotice: { connectionId: string; reason: LoginRefusal | "timeout" } | null;
 
   select: (id: string) => void;
   setQuery: (q: string) => void;
@@ -499,7 +511,18 @@ interface ProviderState {
       already be a caller-confirmed provider-level failure (see
       `isProviderLevelFailure`'s doc comment for why no caller uses it yet)
       — never a bad prompt, an HITL rejection, or a Stop. */
-  reportRunOutcome: (id: string, outcome: { ok: true } | { ok: false; detail: string; cliFailure?: "cli-signin" | "cli-missing" }) => void;
+  reportRunOutcome: (id: string, outcome: { ok: true } | { ok: false; detail: string; cliFailure?: "cli-signin" | "cli-missing"; failure?: ProviderFaultClass }) => void;
+  /** Record a usage limit. Only a validated reset instant is kept; the error text is ignored. */
+  noteUsageLimit: (id: string, resetAt: unknown) => void;
+  /** The window has opened, or the person picked another way out. */
+  clearUsageLimit: () => void;
+  /** Start the fixed sign-in command for a subscription connection. */
+  startLogin: (id: string) => Promise<void>;
+  cancelLogin: () => Promise<void>;
+  /** The wait ran out without a signed-in CLI. Stops the session and keeps a sentence saying so. */
+  timeoutLogin: () => Promise<void>;
+  /** The poll saw a signed-in CLI. Clears the watch. */
+  finishLogin: () => void;
   attachSecret: (id: string, plaintext: string) => Promise<void>;
   /** Deletes the key from the sidecar's SecretsStore; false when it could not. */
   revokeSecret: (id: string) => Promise<boolean>;
@@ -530,6 +553,9 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   query: "",
   hydrated: false,
   loadState: "idle",
+  usageLimit: null,
+  loginWatch: null,
+  loginNotice: null,
 
   select: (selectedId) => set({ selectedId }),
   setQuery: (query) => set({ query }),
@@ -632,9 +658,12 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
     dropDetection(id);
     if (outcome.ok) {
       set({
+        usageLimit: get().usageLimit?.connectionId === id ? null : get().usageLimit,
         connections: patch(get().connections, id, (x) => ({
           ...x,
           cliState: undefined,
+          failure: undefined,
+          resetAt: undefined,
           health: "live",
           detail: x.health === "live" ? x.detail : "Verified by a real run just now.",
         })),
@@ -650,9 +679,72 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
       set({ connections: patch(get().connections, id, (x) => ({ ...x, cliState: undefined, health: "setup", detail })) });
     } else {
       set({
-        connections: patch(get().connections, id, (x) => ({ ...x, health: "fault", detail: outcome.detail })),
+        connections: patch(get().connections, id, (x) => ({ ...x, health: "fault", detail: outcome.detail, ...(outcome.failure ? { failure: outcome.failure } : {}) })),
       });
     }
+  },
+
+  noteUsageLimit: (id, resetAt) => {
+    const c = get().connections.find((x) => x.id === id);
+    if (!c || !c.enabled || c.health === "probing") return;
+    const clean = cleanResetAt(resetAt);
+    dropDetection(id);
+    set({
+      usageLimit: { connectionId: id, resetAt: clean },
+      connections: patch(get().connections, id, (x) => ({
+        ...x,
+        health: "fault",
+        failure: "usage_limit",
+        resetAt: clean ?? undefined,
+        detail: "",
+        cliState: undefined,
+      })),
+    });
+  },
+
+  startLogin: async (id) => {
+    const connection = get().connections.find((c) => c.id === id);
+    if (!connection) return;
+    const cliId = loginCliId(connection);
+    if (!cliId) return;
+    set({ loginNotice: null });
+    const started = await requestLogin(cliId);
+    if (!started.ok) {
+      const reason = started.reason;
+      set({
+        loginNotice: { connectionId: id, reason },
+        connections: patch(get().connections, id, (c) => ({ ...c, loginRefused: reason })),
+      });
+      return;
+    }
+    set({ loginWatch: { connectionId: id, cliId, sessionId: started.id, startedAt: Date.now() } });
+  },
+
+  cancelLogin: async () => {
+    const watch = get().loginWatch;
+    set({ loginWatch: null, loginNotice: null });
+    if (watch) await cancelLoginRequest(watch.sessionId);
+  },
+
+  timeoutLogin: async () => {
+    const watch = get().loginWatch;
+    if (!watch) return;
+    set({ loginWatch: null, loginNotice: { connectionId: watch.connectionId, reason: "timeout" } });
+    await cancelLoginRequest(watch.sessionId);
+  },
+
+  finishLogin: () => set({ loginWatch: null, loginNotice: null }),
+
+  clearUsageLimit: () => {
+    const current = get().usageLimit;
+    set({
+      usageLimit: null,
+      connections: get().connections.map((c) =>
+        c.failure === "usage_limit" && (!current || c.id === current.connectionId)
+          ? { ...c, health: c.enabled ? "live" : c.health, failure: undefined, resetAt: undefined }
+          : c,
+      ),
+    });
   },
 
   /** The plaintext lives inside this call and nowhere else. `saveSecret`
