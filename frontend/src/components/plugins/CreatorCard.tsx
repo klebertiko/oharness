@@ -5,7 +5,7 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui";
 import { useI18n } from "@/i18n/store";
 import { NEW_CHAT_KEY, useChatModelStore } from "@/store/chatModelStore";
-import { NEW_DRAFT_KEY, useComposerDraftStore } from "@/store/composerDraftStore";
+import { NEW_DRAFT_KEY, useThreadDraftStore } from "@/store/threadDraftStore";
 import { usePluginsStore } from "@/store/pluginsStore";
 import { useThreadStore } from "@/store/threadStore";
 
@@ -33,7 +33,7 @@ export function CreatorCard({ canChange }: { canChange: boolean }) {
     if (!threadId) {
       threadId = useThreadStore.getState().createThread(t("plugins.creator.threadTitle"));
       useChatModelStore.getState().adopt(NEW_CHAT_KEY, threadId);
-      useComposerDraftStore.getState().moveDraft(NEW_DRAFT_KEY, threadId);
+      useThreadDraftStore.getState().moveDraft(NEW_DRAFT_KEY, threadId);
     }
     await setCreator(threadId, true);
     setWorking(false);

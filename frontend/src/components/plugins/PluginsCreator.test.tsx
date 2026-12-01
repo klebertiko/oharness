@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLocaleStore } from "@/i18n/store";
-import { useComposerDraftStore } from "@/store/composerDraftStore";
+import { useThreadDraftStore } from "@/store/threadDraftStore";
 import { usePluginsStore } from "@/store/pluginsStore";
 import { useThreadStore } from "@/store/threadStore";
 import { axeViolations } from "@/test/axe";
@@ -69,7 +69,7 @@ describe("PluginsScreen: requests from Nilo, creator mode and Descobrir", () => 
     human();
     serve([], false);
     useThreadStore.setState({ activeThreadId: "t-1" });
-    useComposerDraftStore.setState({ drafts: { "t-1": "meu rascunho" } });
+    useThreadDraftStore.setState({ drafts: { "t-1": "meu rascunho" } });
     routes.set("GET /cordis/creator", { body: { threadId: "t-1", enabled: false } });
     routes.set("POST /cordis/creator", { body: { threadId: "t-1", enabled: true } });
     const { container } = render(<PluginsScreen />);
@@ -79,7 +79,7 @@ describe("PluginsScreen: requests from Nilo, creator mode and Descobrir", () => 
     expect(screen.queryByLabelText("Draft for the chat")).toBeNull();
     expect(screen.getByRole("link", { name: "Open the chat" }).getAttribute("href")).toBe("/");
     expect(calls.filter((c) => c.path.startsWith("/execute"))).toEqual([]);
-    expect(useComposerDraftStore.getState().drafts).toEqual({ "t-1": "meu rascunho" });
+    expect(useThreadDraftStore.getState().drafts).toEqual({ "t-1": "meu rascunho" });
     expect(await axeViolations(container)).toEqual([]);
     routes.set("POST /cordis/creator", { body: { threadId: "t-1", enabled: false } });
     await userEvent.click(screen.getByRole("button", { name: "Turn creator mode off" }));
@@ -90,7 +90,7 @@ describe("PluginsScreen: requests from Nilo, creator mode and Descobrir", () => 
     human();
     serve([], false);
     useThreadStore.setState({ activeThreadId: null, threads: [], messagesByThread: {} });
-    useComposerDraftStore.setState({ drafts: { new: "antes de ligar" } });
+    useThreadDraftStore.setState({ drafts: { new: "antes de ligar" } });
     routes.set("POST /cordis/creator", { body: { threadId: "x", enabled: true } });
     render(<PluginsScreen />);
     await userEvent.click(await screen.findByRole("button", { name: "Let Nilo create a plugin" }));
@@ -99,7 +99,7 @@ describe("PluginsScreen: requests from Nilo, creator mode and Descobrir", () => 
     expect(thread.title).toBe("Create a plugin");
     expect(useThreadStore.getState().activeThreadId).toBe(thread.id);
     expect(calls.find((c) => c.method === "POST" && c.path === "/cordis/creator")?.body).toEqual({ thread_id: thread.id, enabled: true });
-    expect(useComposerDraftStore.getState().drafts).toEqual({ [thread.id]: "antes de ligar" });
+    expect(useThreadDraftStore.getState().drafts).toEqual({ [thread.id]: "antes de ligar" });
     expect(useThreadStore.getState().messagesByThread[thread.id]).toEqual([]);
   });
 

@@ -22,8 +22,11 @@ import { WorkspacePicker } from "@/components/agent/WorkspacePicker";
 import { WorktreeToggle } from "@/components/agent/WorktreeToggle";
 import { pickChatProvider } from "@/components/agent/chatProvider";
 import { missingProviderAction, performInPlace } from "@/components/providers/composerAction";
+import { ProviderErrorLines } from "@/components/providers/ProviderError";
+import { ComposerUsageLimit } from "@/components/providers/UsageLimitBanner";
 import { EMPTY_TABLE } from "@/components/providers/stateTable";
 import { useChatProviderStore } from "@/store/chatProviderStore";
+import { useComposerDraftStore } from "@/store/composerDraftStore";
 import { modelOverride, NEW_CHAT_KEY, useChatModelStore } from "@/store/chatModelStore";
 import { useChatSetupRequestStore } from "@/store/chatSetupStore";
 import { chosenWorkspace, useWorkspaceStore } from "@/store/workspaceStore";
@@ -34,7 +37,7 @@ import { HistoricalRunDetail } from "@/components/agent-run/HistoricalRunDetail"
 import { RunDetailRegion, RunDetailToggle } from "@/components/agent-run/RunDetailToggle";
 import { SubagentToggle } from "@/components/agent/SubagentToggle";
 import { CreatorModeChip } from "@/components/plugins/CreatorModeChip";
-import { NEW_DRAFT_KEY, useComposerDraftStore } from "@/store/composerDraftStore";
+import { NEW_DRAFT_KEY, useThreadDraftStore } from "@/store/threadDraftStore";
 import { usePluginsStore } from "@/store/pluginsStore";
 import { useSubagentStore } from "@/store/subagentStore";
 import { ToolHooksButton } from "@/components/agent/ToolHooksSheet";
@@ -117,8 +120,8 @@ export function AgentStage() {
 
   // The draft lives in a store so it survives leaving the chat (for example to Cordis Plugins) and coming back.
   const draftKey = activeThreadId ?? NEW_DRAFT_KEY;
-  const instruction = useComposerDraftStore((s) => s.drafts[draftKey]) ?? "";
-  const setInstruction = (value: string) => useComposerDraftStore.getState().setDraft(draftKey, value);
+  const instruction = useThreadDraftStore((s) => s.drafts[draftKey]) ?? "";
+  const setInstruction = (value: string) => useThreadDraftStore.getState().setDraft(draftKey, value);
   // The model comes from the chat combo: this chat's own pick, else the connection default (empty).
   const modelPins = useChatModelStore((s) => s.overrides);
   const selectedModel = provider ? modelOverride(modelPins, activeThreadId ?? NEW_CHAT_KEY, provider.id) : "";
@@ -342,6 +345,29 @@ export function AgentStage() {
     });
   };
 
+  const pendingSend = useRef<string | null>(null);
+  const sendHeld = useRef(send);
+  sendHeld.current = send;
+  const [releaseTick, setReleaseTick] = useState(0);
+  useEffect(() => {
+    if (!pendingSend.current || !provider || live) return;
+    const text = pendingSend.current;
+    pendingSend.current = null;
+    sendHeld.current(text);
+  }, [provider, live, releaseTick]);
+
+  // A held draft is the person's text: when the limit ends without it being sent, it goes back to the composer.
+  const usageLimit = useProviderStore((s) => s.usageLimit);
+  const giveBack = (text: string) => setInstruction(instruction.trim() ? `${instruction}
+${text}` : text);
+  const giveBackRef = useRef(giveBack);
+  giveBackRef.current = giveBack;
+  useEffect(() => {
+    if (usageLimit) return;
+    const text = useComposerDraftStore.getState().take();
+    if (text) giveBackRef.current(text);
+  }, [usageLimit]);
+
   const [approveBlocked, setApproveBlocked] = useState(false);
   useEffect(() => { if (provider) setApproveBlocked(false); }, [provider]); // the reason is gone once a provider is connected
   const approvePlan = async () => {
@@ -540,8 +566,14 @@ export function AgentStage() {
                 tone={run.status === "error" ? "fault" : "info"}
                 action={runOwner.current?.instruction ? <Button size="sm" onClick={() => applySuggestion(runOwner.current!.instruction)}>Reuse instruction</Button> : undefined}
               >
-                <p>{run.status === "error" ? "The turn failed. Check the provider connection, then reuse your instruction to try again." : (run.budget ? t("run.notice.ceiling") : "The turn stopped. You can reuse your instruction when ready.")}</p>
-                {run.notices?.map((notice, index) => <p key={index} className="mt-1 wrap-anywhere">{notice}</p>)}
+                {run.status === "error" && run.failure ? (
+                  <ProviderErrorLines code={run.failure} />
+                ) : (
+                  <>
+                    <p>{run.status === "error" ? "The turn failed. Check the provider connection, then reuse your instruction to try again." : (run.budget ? t("run.notice.ceiling") : "The turn stopped. You can reuse your instruction when ready.")}</p>
+                    {run.notices?.map((notice, index) => <p key={index} className="mt-1 wrap-anywhere">{notice}</p>)}
+                  </>
+                )}
               </Notice>
             )}
 
@@ -572,6 +604,16 @@ export function AgentStage() {
           {queueNotice && <Notice tone="warn" className="mb-2">{queueNotice}</Notice>}
           <QueuedMessages items={queue} paused={queuePaused} restored={queueRestored} onRemove={(id) => useMessageQueueStore.getState().remove(queueKey, id)}
             onClear={() => useMessageQueueStore.getState().clear(queueKey)} onSendNext={sendNextQueued} />
+          <ComposerUsageLimit
+            draft={instruction}
+            onHoldDraft={() => setInstruction("")}
+            onRelease={(text) => {
+              pendingSend.current = text;
+              useProviderStore.getState().clearUsageLimit();
+              setReleaseTick((n) => n + 1);
+            }}
+            onCancelHold={giveBack}
+          />
           <ChatComposer
             key={activeThreadId ?? "no-thread"}
             inputRef={composerRef}
