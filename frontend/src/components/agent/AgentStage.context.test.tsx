@@ -4,7 +4,7 @@ import { useThreadStore } from "@/store/threadStore";
 import { usePermissionStore } from "@/store/permissionStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useCanvasStore } from "@/store/canvasStore";
-import { startDirectRun, startRun } from "@/components/agent-run/runClient";
+import { startDirectRun } from "@/components/agent-run/runClient";
 import { chatToolsApi } from "@/lib/chatToolsApi";
 import { AgentStage } from "./AgentStage";
 
