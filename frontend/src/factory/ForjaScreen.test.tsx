@@ -39,9 +39,10 @@ describe("the board", () => {
   it("lists the work items by column, with cards a keyboard can reach", async () => {
     routes.set("GET /factory/work-items", { body: { items: [item(), item({ id: "i2", title: "Add search", column: "implementing", stage: "implement", status: "running" })] } });
     render(<ForjaScreen />);
-    const needs = await screen.findByRole("region", { name: /Needs you, 1 items/ });
+    const needs = await screen.findByRole("region", { name: /Spec, 1 items/ });
     expect(within(needs).getByRole("button", { name: "Open Fix login" })).toBeTruthy();
     expect(screen.getByRole("region", { name: /Implementing, 1 items/ })).toBeTruthy();
+    expect(within(needs).getByText("Waiting for you")).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
   });
 
@@ -59,7 +60,7 @@ describe("the board", () => {
     useLocaleStore.setState({ locale: "pt-BR" });
     routes.set("GET /factory/work-items", { body: { items: [item()] } });
     render(<ForjaScreen />);
-    expect(await screen.findByRole("region", { name: /Precisam de você, 1 itens/ })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: /Spec, 1 itens/ })).toBeTruthy();
   });
 });
 
@@ -149,11 +150,21 @@ describe("the inbox", () => {
     routes.set("GET /factory/inbox", { body: { entries: [entry], count: 1 } });
     routes.set("POST /factory/inbox/question%3Ai1%3A3/resolve", { status: 204, body: null });
     render(<ForjaScreen />);
-    await userEvent.click(screen.getByRole("radio", { name: "Inbox" }));
+    await userEvent.click(screen.getByRole("button", { name: "Inbox" }));
     expect(await screen.findByText("1 thing is waiting for you")).toBeTruthy();
     expect(screen.getByText("Which environment?")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/resolve"))).toBe(true));
+  });
+
+  it("shows a stage or a status it has no words for as it came, never as a blank or a key", async () => {
+    routes.set("GET /factory/work-items", { body: { items: [item({ status: "warped", column: "implementing" })] } });
+    routes.set("GET /factory/inbox", { body: { entries: [{ ...entry, stage: "orbit" }], count: 1 } });
+    render(<ForjaScreen />);
+    expect(await screen.findByText("warped")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Inbox" }));
+    expect(await screen.findByText(/orbit/)).toBeTruthy();
+    expect(document.body.textContent ?? "").not.toMatch(/forja\.(status|stage)\./);
   });
 });
 
@@ -165,7 +176,7 @@ describe("setup and metrics", () => {
     routes.set("GET /factory/definition", { body: { stable: null, canary: null } });
     routes.set("PUT /factory/secrets/npm-token", { body: { name: "npm-token" } });
     render(<ForjaScreen />);
-    await userEvent.click(screen.getByRole("radio", { name: "Setup" }));
+    await userEvent.click(screen.getByRole("button", { name: "Setup" }));
     expect(await screen.findByText("forja/npm-token")).toBeTruthy();
     expect(screen.getByText(/Values are never shown again/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText("Name"), "npm-token");
@@ -186,10 +197,133 @@ describe("setup and metrics", () => {
       },
     });
     render(<ForjaScreen />);
-    await userEvent.click(screen.getByRole("radio", { name: "Metrics" }));
+    await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
     expect(await screen.findByText("Branches opened")).toBeTruthy();
     expect(screen.getByText("50%")).toBeTruthy();
     expect(screen.getByText(/Not available: needs commit authors/)).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("shows only the empty state when the period has no figures", async () => {
+    routes.set("GET /factory/work-items", { body: { items: [] } });
+    routes.set("GET /factory/metrics", { body: { schemaVersion: 1, window: "30d", throughput: { prs_opened: 0, items_completed: 0 }, cost: { total_tokens: 0 }, quality: {}, autonomy: {}, cycle_time: {} } });
+    render(<ForjaScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Metrics" }));
+    expect(await screen.findByText("No data in this period")).toBeTruthy();
+    expect(screen.queryByText("Branches opened")).toBeNull();
+    expect(screen.queryByText("–")).toBeNull();
+  });
+});
+
+describe("the blueprint", () => {
+  it("asks whether an automation would fire and builds a workflow with Nilo", async () => {
+    routes.set("GET /factory/work-items", { body: { items: [] } });
+    routes.set("POST /factory/blueprint/would-fire", { body: { fires: false, failed: ["labels"] } });
+    routes.set("POST /factory/blueprint/nilo", { body: { ok: true, errors: [], review_required: true } });
+    render(<ForjaScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Blueprint" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Would it fire?" }));
+    await userEvent.click(screen.getByRole("button", { name: "Would it fire?" }));
+    expect(await screen.findByText("The labels do not match.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("radio", { name: "Build with Nilo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Build with Nilo" }));
+    expect(await screen.findByText("The definition is valid. The review gate is still required.")).toBeTruthy();
+    expect(document.body.textContent ?? "").not.toMatch(/\.ohm|Bundle/);
+  });
+});
+
+describe("runs", () => {
+  const live = { run_id: "r1", item_id: "i1", title: "Fix login", stage: "implement", agent_id: "builder", status: "running", engine: null, harness: "local", children: [{ run_id: "c1", label: "lint", status: "running" }] };
+
+  it("lists a live run, hides the off notice, and stops or steers it", async () => {
+    window.__OH_HUMAN__ = "secret-human";
+    routes.set("GET /factory/work-items", { body: { items: [] } });
+    routes.set("GET /factory/runs", { body: { limit: 2, running: 1, waiting: 0, runs: [live] } });
+    routes.set("POST /factory/runs/r1/stop", { status: 204, body: null });
+    routes.set("POST /factory/runs/r1/steer", { body: { accepted: true } });
+    render(<ForjaScreen />);
+    await userEvent.click(screen.getByRole("button", { name: "Runs" }));
+    expect(await screen.findByText("Running now: 1 of 2")).toBeTruthy();
+    expect(screen.queryByText("Automatic runs are off")).toBeNull();
+    expect(screen.getByText("Nested run: lint")).toBeTruthy();
+    expect(screen.getByText(/Engine: local/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Message for the live run"), "look left");
+    await userEvent.click(screen.getByRole("button", { name: "Steer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Stop run" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/factory/runs/r1/steer" && (c.body as { text: string }).text === "look left")).toBe(true));
+    expect(calls.some((c) => c.method === "POST" && c.path === "/factory/runs/r1/stop" && c.headers["x-oharness-human"] === "secret-human")).toBe(true);
+    expect(document.body.textContent ?? "").not.toMatch(/\.ohm|Bundle/);
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("starts the stage from the work item", async () => {
+    window.__OH_HUMAN__ = "secret-human";
+    const ready = item({ stage: "implement", status: "queued", column: "implementing" });
+    routes.set("GET /factory/work-items", { body: { items: [ready] } });
+    routes.set("GET /factory/runs", { body: { limit: 2, running: 0, waiting: 0, runs: [] } });
+    routes.set("GET /factory/work-items/i1", { body: { ...ready, artifacts: [], runs: [] } });
+    routes.set("GET /factory/work-items/i1/events", { body: { events: [] } });
+    routes.set("GET /cowork/projects", { body: { projects: [{ id: "q", name: "Other", rootPath: "/work/other" }] } });
+    routes.set("GET /factory/work-items/i1/repositories", { body: { repositories: [{ id: "p", name: "App", root_path: "/work/app" }] } });
+    routes.set("POST /factory/work-items/i1/run", { body: { run_id: "r9", status: "running" } });
+    render(<ForjaScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Open Fix login" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Run this stage" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/factory/work-items/i1/run" && (c.body as { repo?: string }).repo === "/work/app")).toBe(true));
+  });
+
+  it("asks which project when more than one defines the item's Forja, and refuses when none does", async () => {
+    window.__OH_HUMAN__ = "secret-human";
+    const ready = item({ stage: "implement", status: "queued", column: "implementing" });
+    routes.set("GET /factory/work-items", { body: { items: [ready] } });
+    routes.set("GET /factory/runs", { body: { limit: 2, running: 0, waiting: 0, runs: [] } });
+    routes.set("GET /factory/work-items/i1", { body: { ...ready, artifacts: [], runs: [] } });
+    routes.set("GET /factory/work-items/i1/events", { body: { events: [] } });
+    routes.set("GET /factory/work-items/i1/repositories", {
+      body: { repositories: [{ id: "a", name: "App", root_path: "/work/app" }, { id: "b", name: "Copy", root_path: "/work/copy" }] },
+    });
+    routes.set("POST /factory/work-items/i1/run", { body: { run_id: "r9", status: "running" } });
+    render(<ForjaScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Open Fix login" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Run this stage" }));
+    expect(calls.some((c) => c.path === "/factory/work-items/i1/run")).toBe(false);
+    await userEvent.click(await screen.findByRole("button", { name: "Run in Copy" }));
+    await waitFor(() => expect(calls.some((c) => c.path === "/factory/work-items/i1/run" && (c.body as { repo?: string }).repo === "/work/copy")).toBe(true));
+    cleanup();
+    calls.length = 0;
+    routes.set("GET /factory/work-items/i1/repositories", { body: { repositories: [] } });
+    render(<ForjaScreen />);
+    await userEvent.click(await screen.findByRole("button", { name: "Open Fix login" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Run this stage" }));
+    expect(await screen.findByText(/No registered project defines this Forja/)).toBeTruthy();
+    expect(calls.some((c) => c.path === "/factory/work-items/i1/run")).toBe(false);
+  });
+});
+
+describe("rendered text", () => {
+  it("does not show raw event names or ISO stamps, in either theme", async () => {
+    routes.set("GET /factory/work-items", { body: { items: [item()] } });
+    routes.set("GET /factory/work-items/i1", { body: { ...item(), artifacts: [], runs: [{ run_id: "r1", stage: "implement", agent_id: "builder" }] } });
+    routes.set("GET /factory/work-items/i1/events", { body: { events: [{ sequence: 3, type: "checkpoint_requested", actor: { kind: "foreman", id: "foreman" }, data: { kind: "spec" }, at: "2026-11-01T10:05:00Z" }] } });
+    for (const theme of ["dark", "light"] as const) {
+      document.documentElement.dataset.theme = theme;
+      render(<ForjaScreen />);
+      await userEvent.click(await screen.findByRole("button", { name: "Open Fix login" }));
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog.textContent ?? "").not.toMatch(/_requested/);
+      expect(dialog.textContent ?? "").not.toMatch(/T\d\d:/);
+      cleanup();
+    }
+  });
+
+  it("has no serious axe violations on the board in both themes", async () => {
+    routes.set("GET /factory/work-items", { body: { items: [item()] } });
+    for (const theme of ["dark", "light"] as const) {
+      document.documentElement.dataset.theme = theme;
+      render(<ForjaScreen />);
+      await screen.findByRole("button", { name: "Open Fix login" });
+      expect(await axeViolations(document.body)).toEqual([]);
+      cleanup();
+    }
   });
 });
