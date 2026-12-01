@@ -9,7 +9,8 @@ from nilo.name_lock import FIXED_IDENTITY_LINE
 
 _SOUL_PATH = Path(__file__).resolve().parents[2] / "SOUL.md"
 
-_EMOJI = re.compile("[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF]")
+# Pictographs, dingbats and regional-indicator flags, as code-point bounds.
+_EMOJI_BLOCKS = ((0x1F300, 0x1FAFF), (0x2600, 0x27BF), (0x1F1E6, 0x1F1FF))
 _FILLER = re.compile(r"(?i)\b(amigo|campeão|campeao|friend|champ)\b")
 _EMCEE = re.compile(r"(?i)ótima pergunta|otima pergunta")
 _CORRECTION = re.compile(r"(?i)(\bactually\b|my name is|na verdade|eu não sou|eu nao sou|\bi am not\b|\bi'm not\b)")
@@ -105,7 +106,7 @@ def lint_voice(text: str) -> list[str]:
         problems.append("emcee")
     if _FILLER.search(text):
         problems.append("filler-address")
-    if _EMOJI.search(text):
+    if any(low <= ord(ch) <= high for ch in text for low, high in _EMOJI_BLOCKS):
         problems.append("emoji")
     return problems
 

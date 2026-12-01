@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { en } from "@/i18n/messages.en";
@@ -64,16 +64,16 @@ function niloSources(): string[] {
   const root = path.resolve(__dirname, "../nilo");
   const out: string[] = [];
   const walk = (dir: string) => {
-    let entries: string[];
+    let entries: Dirent[];
     try {
-      entries = readdirSync(dir);
+      entries = readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
-      const full = path.join(dir, entry);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (/\.(tsx|ts)$/.test(full)) out.push(readFileSync(full, "utf8"));
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && /\.(tsx|ts)$/.test(entry.name)) out.push(readFileSync(full, "utf8"));
     }
   };
   walk(root);

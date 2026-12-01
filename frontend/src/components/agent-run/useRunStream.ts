@@ -18,7 +18,7 @@ export interface RunController {
   live: boolean;
   /** Cancel any stream and return to a blank run (used by New chat). */
   reset: () => void;
-  start: (opts: { instruction: string; mode: string; step: boolean; cwd?: string; providerId?: string; model?: string; tools?: DirectRunPayload["tools"] }) => void;
+  start: (opts: { instruction: string; mode: string; step: boolean; cwd?: string; providerId?: string; model?: string; tools?: DirectRunPayload["tools"]; context?: DirectRunPayload["context"] }) => void;
   stop: () => void;
   advance: () => void;
   resolveGate: (decision: "approve" | "reject", note: string) => void;
@@ -90,6 +90,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
       providerId,
       model,
       tools,
+      context,
     }: {
       instruction: string;
       mode: string;
@@ -98,6 +99,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
       providerId?: string;
       model?: string;
       tools?: DirectRunPayload["tools"];
+      context?: DirectRunPayload["context"];
     }) => {
       const generation = ++generationRef.current;
       abortRef.current?.();
@@ -129,6 +131,12 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
               ok: false,
               detail: "Provider transport failed. Test the connection to check reachability.",
             });
+          } else if (pf === "usage_limit") {
+            // Only the reset instant. The error string is fixed text and is not stored.
+            useProviderStore.getState().noteUsageLimit(id, data.reset_at);
+          } else if (pf === "overload" || pf === "timeout") {
+            // The class is the whole message: the catalog says what, why and what to do.
+            useProviderStore.getState().reportRunOutcome(id, { ok: false, detail: "", failure: pf });
           } else if (pf === "cli-signin" || pf === "cli-missing" || pf === "cli-timeout" || pf === "cli-error") {
             // Closed set only; the text is ours (catalog), never the backend's or the CLI's.
             useProviderStore.getState().reportRunOutcome(id, {
@@ -137,6 +145,11 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
               detail: tr(`run.cliFailure.${pf}`),
             });
           }
+        }
+        if (event === "error" && data.provider_failure === "usage_limit") {
+          // A run-level error names no node, and may name no connection: it is the chat's connection.
+          const owner = typeof id === "string" && id.trim() ? id : providerId;
+          if (owner) useProviderStore.getState().noteUsageLimit(owner, data.reset_at);
         }
         dispatch({ type: "sse", event, data });
         if (event === "harness_done" || event === "error") {
@@ -165,7 +178,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
         );
       } else {
         abortRef.current = startDirectRun(
-          { instruction, mode, step, cwd, connection_id: providerId, ...(model ? { model } : {}), ...(tools ? { tools } : {}), ...maxTokensPayload() },
+          { instruction, mode, step, cwd, connection_id: providerId, ...(model ? { model } : {}), ...(tools ? { tools } : {}), ...(context ? { context } : {}), ...maxTokensPayload() },
           onEvent,
           onClose
         );
