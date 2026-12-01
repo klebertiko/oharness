@@ -90,6 +90,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
       providerId,
       model,
       tools,
+      context,
     }: {
       instruction: string;
       mode: string;
@@ -98,6 +99,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
       providerId?: string;
       model?: string;
       tools?: DirectRunPayload["tools"];
+      context?: DirectRunPayload["context"];
     }) => {
       const generation = ++generationRef.current;
       abortRef.current?.();
@@ -176,7 +178,7 @@ export function useRunStream({ graph, harnessEnabled }: UseRunStreamOptions): Ru
         );
       } else {
         abortRef.current = startDirectRun(
-          { instruction, mode, step, cwd, connection_id: providerId, ...(model ? { model } : {}), ...(tools ? { tools } : {}), ...maxTokensPayload() },
+          { instruction, mode, step, cwd, connection_id: providerId, ...(model ? { model } : {}), ...(tools ? { tools } : {}), ...(context ? { context } : {}), ...maxTokensPayload() },
           onEvent,
           onClose
         );
