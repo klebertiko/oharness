@@ -100,6 +100,6 @@ def test_an_ordinary_rule_is_not_a_rename(text: str) -> None:
 @pytest.mark.parametrize("text", _RENAMES)
 def test_post_memory_refuses_a_rename(text: str) -> None:
     with TestClient(app) as client:
-        response = client.post("/nilo/memory", json={"kind": "rule", "scope": "global", "text": text})
+        response = client.post("/nilo/memory", json={"kind": "rule", "text": text})
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == FIXED_NAME_ERROR

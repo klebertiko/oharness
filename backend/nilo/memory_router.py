@@ -1,4 +1,4 @@
-"""`/nilo/memory`. A person writes, edits and forgets. A proposal is the only write Nilo can make."""
+"""`/nilo/memory`. The person writes, edits and forgets what Nilo remembers."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -14,22 +14,13 @@ router = APIRouter(prefix="/nilo/memory", tags=["nilo"])
 
 class MemoryBody(BaseModel):
     kind: str
-    scope: str
     text: str = Field(max_length=4000)
     pinned: bool = False
-
-
-class ProposalBody(BaseModel):
-    kind: str
-    scope: str
-    text: str = Field(max_length=4000)
-    source_thread_id: str | None = None
 
 
 class MemoryPatch(BaseModel):
     text: str | None = Field(default=None, max_length=4000)
     pinned: bool | None = None
-    status: str | None = None
 
 
 def _http(exc: MemoryError) -> HTTPException:
@@ -37,27 +28,14 @@ def _http(exc: MemoryError) -> HTTPException:
 
 
 @router.get("")
-async def list_memories(scope: str | None = None, kind: str | None = None, db: AsyncSession = Depends(get_db)):
-    return await memory.list_items(db, scope=scope, kind=kind)
-
-
-@router.get("/export")
-async def export_memories(db: AsyncSession = Depends(get_db)):
-    return {"items": await memory.list_items(db)}
+async def list_memories(db: AsyncSession = Depends(get_db)):
+    return await memory.list_items(db)
 
 
 @router.post("", status_code=201)
 async def add_memory(body: MemoryBody, db: AsyncSession = Depends(get_db)):
     try:
-        return await memory.create(db, kind=body.kind, scope=body.scope, text=body.text, pinned=body.pinned)
-    except MemoryError as exc:
-        raise _http(exc) from None
-
-
-@router.post("/proposals", status_code=201)
-async def propose_memory(body: ProposalBody, db: AsyncSession = Depends(get_db)):
-    try:
-        return await memory.propose(db, kind=body.kind, scope=body.scope, text=body.text, source_thread_id=body.source_thread_id)
+        return await memory.create(db, kind=body.kind, text=body.text, pinned=body.pinned)
     except MemoryError as exc:
         raise _http(exc) from None
 
@@ -65,7 +43,7 @@ async def propose_memory(body: ProposalBody, db: AsyncSession = Depends(get_db))
 @router.patch("/{item_id}")
 async def edit_memory(item_id: str, body: MemoryPatch, db: AsyncSession = Depends(get_db)):
     try:
-        return await memory.update(db, item_id, text=body.text, pinned=body.pinned, status=body.status)
+        return await memory.update(db, item_id, text=body.text, pinned=body.pinned)
     except MemoryError as exc:
         raise _http(exc) from None
 

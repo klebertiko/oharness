@@ -77,10 +77,10 @@ def nilo_system_prompt(
 
 
 async def memory_block_for(cwd: str | None = None) -> str | MemoryBlock:
-    """Active memories for this turn. Empty until a person has approved one.
+    """What the person asked Nilo to keep. Empty until they write something.
 
-    `cwd` selects workspace-scoped items in addition to global ones. A missing
-    table, before the sidecar has prepared storage, is the same as nothing kept.
+    Memories apply in every folder. A missing table, before the sidecar has
+    prepared storage, is the same as nothing kept.
     """
     try:
         from sqlalchemy.exc import SQLAlchemyError
@@ -89,7 +89,7 @@ async def memory_block_for(cwd: str | None = None) -> str | MemoryBlock:
         from nilo.memory import block_for
 
         async with SessionLocal() as db:
-            block = await block_for(db, cwd)
+            block = await block_for(db)
     except SQLAlchemyError:
         return ""
     if not block.rules and not block.facts:
