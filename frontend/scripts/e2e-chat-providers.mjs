@@ -114,10 +114,21 @@ try {
   assert.equal(requests.length, 2);
   checks.push('503 failure exposes instruction reuse with no execution');
   step = 'responsive';
+  const settledBox = async (locator) => {
+    let last = null;
+    for (let i = 0; i < 40; i += 1) {
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const box = await locator.boundingBox();
+      if (last && box && box.x === last.x && box.width === last.width) return box;
+      last = box;
+    }
+    return last;
+  };
   for (const width of [320, 375, 414, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
+    // The shell animates its columns after a resize; measure once two frames apart agree.
+    const box = await settledBox(composer());
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
-    const box = await composer().boundingBox();
     responsive.push({ width, overflow, composer: box });
     if ([375, 1440].includes(width)) await page.screenshot({ path: resolve(output, `chat-${width}.png`) });
     assert.equal(overflow, false, `document overflow at ${width}`);

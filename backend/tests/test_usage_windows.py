@@ -203,7 +203,7 @@ FOUND_CODEX = r"C:\Users\me\AppData\Local\Programs\OpenAI\Codex\bin\codex.exe" i
 def test_a_found_codex_that_is_not_a_checked_absolute_path_is_never_started(
     monkeypatch: pytest.MonkeyPatch, found: str,
 ) -> None:
-    import providers.usage_windows as uw
+    from providers.usage_windows import read_codex_rate_limits
 
     started: list[tuple[str, ...]] = []
 
@@ -212,18 +212,16 @@ def test_a_found_codex_that_is_not_a_checked_absolute_path_is_never_started(
         raise AssertionError("started")
 
     windows = "\\" in found
-    monkeypatch.setattr(uw, "is_windows", lambda: windows)
-    monkeypatch.setattr(uw, "find_cli", lambda name: found)
-    monkeypatch.setattr(uw.asyncio, "create_subprocess_exec", refuse)
-    assert asyncio.run(uw.read_codex_rate_limits(timeout=1)) is None
+    monkeypatch.setattr("providers.usage_windows.is_windows", lambda: windows)
+    monkeypatch.setattr("providers.usage_windows.find_cli", lambda name: found)
+    monkeypatch.setattr("providers.usage_windows.asyncio.create_subprocess_exec", refuse)
+    assert asyncio.run(read_codex_rate_limits(timeout=1)) is None
     assert started == []
 
 
 def _fake_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, before: list[str] | None = None, silent: bool = False,
 ) -> FakeServer:
-    import providers.usage_windows as uw
-
     dump = tmp_path / "seen.json"
     script = tmp_path / "fake_app_server.py"
     script.write_text(_FAKE.format(dump=str(dump), before=before or [], silent=silent, reply=REPLY), encoding="utf-8")
@@ -242,8 +240,8 @@ def _fake_server(
         procs.append(proc)
         return proc
 
-    monkeypatch.setattr(uw, "find_cli", lambda name: FOUND_CODEX)
-    monkeypatch.setattr(uw.asyncio, "create_subprocess_exec", spy)
+    monkeypatch.setattr("providers.usage_windows.find_cli", lambda name: FOUND_CODEX)
+    monkeypatch.setattr("providers.usage_windows.asyncio.create_subprocess_exec", spy)
     monkeypatch.setenv(ENV_CANARY, CANARY)
     return FakeServer(calls, procs, dump)
 
@@ -305,8 +303,8 @@ def test_a_line_longer_than_the_limit_ends_the_read_without_a_crash(tmp_path: Pa
 def test_the_reader_limits_stay_at_their_production_values() -> None:
     import inspect
 
-    import providers.usage_windows as uw
+    from providers.usage_windows import CODEX_READ_TIMEOUT_S, _MAX_LINE, read_codex_rate_limits
 
-    assert uw._MAX_LINE == 256 * 1024
-    assert uw.CODEX_READ_TIMEOUT_S == 15.0
-    assert inspect.signature(uw.read_codex_rate_limits).parameters["timeout"].default == 15.0
+    assert _MAX_LINE == 256 * 1024
+    assert CODEX_READ_TIMEOUT_S == 15.0
+    assert inspect.signature(read_codex_rate_limits).parameters["timeout"].default == 15.0
