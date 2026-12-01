@@ -18,7 +18,7 @@ export interface RunController {
   live: boolean;
   /** Cancel any stream and return to a blank run (used by New chat). */
   reset: () => void;
-  start: (opts: { instruction: string; mode: string; step: boolean; cwd?: string; providerId?: string; model?: string; tools?: DirectRunPayload["tools"] }) => void;
+  start: (opts: { instruction: string; mode: string; step: boolean; cwd?: string; providerId?: string; model?: string; tools?: DirectRunPayload["tools"]; context?: DirectRunPayload["context"] }) => void;
   stop: () => void;
   advance: () => void;
   resolveGate: (decision: "approve" | "reject", note: string) => void;
