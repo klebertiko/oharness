@@ -81,11 +81,13 @@ def test_reports_installed_signed_in_and_version_per_cli(client: TestClient) -> 
     assert set(clis) == {"claude", "codex", "cursor"}
     assert clis["claude"] == {
         "id": "claude", "provider": "anthropic", "installed": True, "loggedIn": True, "signed_in": True,
-        "version": "2.1.4 (Claude Code)", "state": "ready", "detail": "Signed in.", "plan": "Max",
+        "version": "2.1.4 (Claude Code)", "state": "ready", "detail": "Signed in.",
     }
     assert clis["codex"]["provider"] == "openai" and clis["codex"]["state"] == "ready"
     assert clis["codex"]["version"] == "codex-cli 0.9.1"
     assert clis["cursor"]["provider"] == "cursor" and clis["cursor"]["loggedIn"] is True
+    # The plan is shown from the probe's facts; the detection list has no consumer for it.
+    assert not any("plan" in cli for cli in clis.values())
     # I5/I7: two commands per CLI (version, status), no prompt, no credential in any env.
     assert len(calls) == 6
     assert all(c["stdin"] is None for c in calls)
