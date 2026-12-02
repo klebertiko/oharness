@@ -518,3 +518,25 @@ describe("use another account at a subscription limit", () => {
     expect(useProviderStore.getState().selectedId).toBe("openrouter");
   });
 });
+
+describe("window focus re-tests enabled connections", () => {
+  it("probes at most once a minute per connection", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z") });
+    try {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ clis: [] }) }));
+      const probe = vi.fn().mockResolvedValue(undefined);
+      show([conn({ enabled: true }), router({ enabled: false })], { probe });
+      act(() => void window.dispatchEvent(new Event("focus")));
+      vi.advanceTimersByTime(30_000);
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe).toHaveBeenCalledWith("ollama-local");
+      vi.advanceTimersByTime(30_000);
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(probe).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+});
