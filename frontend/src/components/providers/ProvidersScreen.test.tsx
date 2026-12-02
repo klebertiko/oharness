@@ -540,3 +540,19 @@ describe("window focus re-tests enabled connections", () => {
     }
   });
 });
+
+describe("first-account card", () => {
+  it("stays hidden until the sidecar has answered, then shows when no account can answer", () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ clis: [] }) }));
+    const none = [router({ enabled: false, secret: null, health: "setup" })];
+    for (const loadState of ["idle", "loading"] as const) {
+      useProviderStore.setState({ connections: none, selectedId: "", loadState });
+      const { unmount } = render(<ProvidersScreen />);
+      expect(screen.queryByRole("region", { name: "Connect your first account" })).toBeNull();
+      unmount();
+    }
+    show(none);
+    expect(screen.getByRole("region", { name: "Connect your first account" })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+});

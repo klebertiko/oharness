@@ -73,7 +73,8 @@ export function ProvidersScreen() {
           {t("offline.body")}
         </Notice>
       )}
-      {!offline && !loading && <FirstAccountCard connections={connections} onChoose={select} />}
+      {/* Only once the sidecar has answered: before that every account looks unconnected and the card would flash. */}
+      {loadState === "ready" && <FirstAccountCard connections={connections} onChoose={select} />}
       {!offline && !loading && <UsageStrip connections={connections} />}
       {!offline && !loading && <AccountOrderPanel />}
       <div className="grid min-h-0 flex-1 @2xl:grid-cols-[20rem_minmax(0,1fr)]">
