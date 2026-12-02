@@ -339,13 +339,16 @@ describe("AssistantMarkdown stable block parse", () => {
   });
 });
 
-describe("AssistantMarkdown external open in Tauri", () => {
-  it("intercepts clicks in Tauri and opens via the shell helper", async () => {
-    const { openExternalHttpUrl, isTauriShell } = await import("./openExternalHttpUrl");
-    expect(typeof openExternalHttpUrl).toBe("function");
-    expect(typeof isTauriShell).toBe("function");
+describe("AssistantMarkdown external links", () => {
+  it("keeps target=_blank links without a frontend shell open helper", () => {
+    const { container } = render(<AssistantMarkdown text={"[docs](https://example.com/a?b=1)"} />);
+    const link = container.querySelector("a");
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute("href")).toBe("https://example.com/a?b=1");
+    expect(link!.getAttribute("target")).toBe("_blank");
+    expect(link!.getAttribute("rel")).toBe("noopener noreferrer");
     const source = fs.readFileSync(path.join(__dirname, "AssistantMarkdown.tsx"), "utf8");
-    expect(source).toMatch(/openExternalHttpUrl/);
-    expect(source).toMatch(/preventDefault/);
+    expect(source).not.toMatch(/openExternalHttpUrl|plugin-shell|preventDefault/);
+    expect(fs.existsSync(path.join(__dirname, "openExternalHttpUrl.ts"))).toBe(false);
   });
 });

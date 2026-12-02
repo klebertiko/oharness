@@ -31,13 +31,6 @@
           "sidecar": true
         }
       ]
-    },
-    {
-      "identifier": "shell:allow-open",
-      "allow": [
-        { "url": "http://*" },
-        { "url": "https://*" }
-      ]
     }
   ]
 }

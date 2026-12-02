@@ -1,6 +1,5 @@
-import { useMemo, useRef, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useT } from "@/i18n/store";
-import { openExternalHttpUrl, isTauriShell } from "./openExternalHttpUrl";
 import {
   parseAssistantMarkdownStable,
   type Inline,
@@ -12,9 +11,9 @@ import {
 /**
  * Assistant reply (saved message and the live stream) as markdown.
  * Model text is untrusted. Elements come from the parser; this file does not
- * parse or write HTML. External links open in a new tab with a safe rel on the
- * web; in the Tauri webview they open in the system browser via the shell plugin.
- * The column stays at most 68ch, including code, which wraps inside it.
+ * parse or write HTML. Links stay as <a target="_blank" rel="noopener noreferrer">;
+ * in the Tauri webview, on_new_window opens allowed http(s) URLs in the system
+ * browser. The column stays at most 68ch, including code, which wraps inside it.
  */
 const EXTERNAL_REL = "noopener noreferrer";
 
@@ -50,7 +49,7 @@ function alignStyle(align: TableAlign): { textAlign: "left" | "center" | "right"
 function renderInlines(
   nodes: Inline[],
   key: string,
-  opts: { hostHint: (host: string) => string; opensExternally: boolean },
+  opts: { hostHint: (host: string) => string },
 ): ReactNode[] {
   const out: ReactNode[] = [];
   nodes.forEach((node, index) => {
@@ -91,12 +90,6 @@ function renderInlines(
     const label = inlineText(node.children);
     const showHost = Boolean(host && !labelShowsHost(label, host));
     const title = showHost && host ? opts.hostHint(host) : undefined;
-    const onClick = opts.opensExternally
-      ? (event: MouseEvent<HTMLAnchorElement>) => {
-          event.preventDefault();
-          void openExternalHttpUrl(node.href);
-        }
-      : undefined;
     out.push(
       <span key={id} className="inline">
         <a
@@ -105,7 +98,6 @@ function renderInlines(
           rel={EXTERNAL_REL}
           title={title}
           aria-description={title}
-          onClick={onClick}
           className="text-signal-text underline underline-offset-2"
         >
           {body}
@@ -124,7 +116,7 @@ function renderInlines(
 function renderBlock(
   block: MarkdownBlock,
   index: number,
-  opts: { hostHint: (host: string) => string; tableLabel: string; opensExternally: boolean },
+  opts: { hostHint: (host: string) => string; tableLabel: string },
 ): ReactNode {
   const key = `b${index}`;
   if (block.type === "code") {
@@ -204,7 +196,6 @@ function renderBlock(
 export function AssistantMarkdown({ text }: { text: string }) {
   const t = useT();
   const cacheRef = useRef<MarkdownParseCache | null>(null);
-  const opensExternally = isTauriShell();
   const blocks = useMemo(() => {
     const next = parseAssistantMarkdownStable(text, cacheRef.current);
     cacheRef.current = next;
@@ -214,9 +205,8 @@ export function AssistantMarkdown({ text }: { text: string }) {
     () => ({
       hostHint: (host: string) => t("chat.markdown.linkHost", { host }),
       tableLabel: t("chat.markdown.table"),
-      opensExternally,
     }),
-    [t, opensExternally],
+    [t],
   );
   if (blocks.length === 0) return null;
   return (
