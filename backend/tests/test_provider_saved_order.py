@@ -21,6 +21,7 @@ from engine import RunControl, execute_harness
 from main import app
 from providers.preference import failover_reason_class
 from providers.resolution import resolve_node_provider_with_failover
+from providers import store as connection_store
 from providers.store import load_all
 from secret_store.memory import MemorySecrets
 
@@ -46,6 +47,14 @@ def _secrets() -> MemorySecrets:
     return store
 
 
+async def _persist(rows: dict[str, dict]) -> None:
+    """Every row the sidecar holds in memory was written through when it was created."""
+    async with SessionLocal() as session:
+        for row in rows.values():
+            await connection_store.delete(session, row["id"])
+            await connection_store.upsert(session, row)
+
+
 @pytest.fixture()
 def client():
     store = _secrets()
@@ -55,12 +64,18 @@ def client():
     with TestClient(app) as c:
         app.state.secrets_store = store
         app.state.provider_connections = connections
+        asyncio.run(_persist(connections))
         yield c
 
 
 async def _reload() -> dict:
     async with SessionLocal() as session:
         return await load_all(session)
+
+
+async def _delete_row(connection_id: str) -> None:
+    async with SessionLocal() as session:
+        await connection_store.delete(session, connection_id)
 
 
 # ── API + resolution ───────────────────────────────────────────────────────
@@ -112,6 +127,24 @@ def test_saved_order_survives_a_restart(client: TestClient) -> None:
     reloaded = asyncio.run(_reload())
     assert reloaded["anthropic"]["rank"] == 0
     assert reloaded["openrouter"]["rank"] is None
+
+
+def test_an_account_that_cannot_answer_now_keeps_the_rank_it_is_sent_with(client: TestClient) -> None:
+    app.state.provider_connections["openrouter"]["enabled"] = False
+    assert client.put("/providers/preference", json={"order": ["anthropic", "openrouter"]}).status_code == 200
+    reloaded = asyncio.run(_reload())
+    assert reloaded["anthropic"]["rank"] == 0
+    assert reloaded["openrouter"]["rank"] == 1
+    assert app.state.provider_connections["openrouter"]["rank"] == 1
+
+
+def test_saving_the_order_never_brings_back_a_connection_deleted_meanwhile(client: TestClient) -> None:
+    # The delete has already removed the stored row; the order request still names it.
+    asyncio.run(_delete_row("openrouter"))
+    assert client.put("/providers/preference", json={"order": ["openrouter", "anthropic"]}).status_code == 200
+    reloaded = asyncio.run(_reload())
+    assert "openrouter" not in reloaded
+    assert reloaded["anthropic"]["rank"] == 1
 
 
 def test_preference_refuses_unknown_and_repeated_ids(client: TestClient) -> None:

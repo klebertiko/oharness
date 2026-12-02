@@ -58,6 +58,17 @@ describe("preference order on the Providers screen", () => {
     await waitFor(() => expect(useProviderStore.getState().connections.find((c) => c.id === "anthropic")?.rank).toBe(0));
   });
 
+  it("keeps an account that cannot answer now in its place when the others are reordered", async () => {
+    const spare = account({ id: "spare", label: "Reserva", enabled: false, health: "setup", rank: 1 });
+    show([account({ rank: 0 }), spare, { ...personal, rank: 2 }]);
+    fireEvent.click(screen.getByRole("button", { name: "Move Pessoal up" }));
+    await waitFor(() => expect(calls("/providers/preference")).toHaveLength(1));
+    const [, init] = calls("/providers/preference")[0];
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ order: ["anthropic", "spare", "openrouter"] });
+    await waitFor(() => expect(useProviderStore.getState().connections.find((c) => c.id === "anthropic")?.rank).toBe(0));
+    expect(useProviderStore.getState().connections.find((c) => c.id === "spare")?.rank).toBe(1);
+  });
+
   it("renames an account through the connection update, once, when the field is left", async () => {
     show([personal, account({})]);
     const field = screen.getByRole("textbox", { name: "Label for Pessoal" });
