@@ -1142,6 +1142,7 @@ export const ptBR: Record<MessageKey, string> = {
   "provider.gemini.where": "A página de chaves desta conta.",
   "providers.plan.label": "Plano",
   "providers.plan.value": "Plano {plan}",
+  "providers.plan.unverified": "Plano não verificado",
   "providers.first.title": "Conecte sua primeira conta",
   "providers.first.body": "Escolha como quer responder. O cartão some quando uma conta fica pronta.",
   "providers.first.subscription": "Assinatura",

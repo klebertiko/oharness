@@ -40,7 +40,8 @@ export function ActivityPanel({ c, usage }: { c: Connection; usage: ConnectionUs
           )}
         </Row>
         {c.facts.map((f, i) => {
-          const value = visibleFact(f.k, f.v);
+          // A Cursor plan is never shown: none has been seen in its status output (the sign-in row says "not verified").
+          const value = f.k === "plan" && c.provider === "cursor" ? null : visibleFact(f.k, f.v);
           if (!value) return null;
           return (
             <Row key={`${f.k}-${i}`} label={f.k === "plan" ? t("providers.plan.label") : f.k}>

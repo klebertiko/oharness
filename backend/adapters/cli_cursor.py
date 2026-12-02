@@ -259,20 +259,13 @@ class CursorCliAdapter(AgentAdapter):
                 detail="cursor-agent CLI is installed but not logged in. Run `cursor-agent login`.",
             )
 
-        from providers.plan import enumerated_plan
-
-        user = status.get("userInfo") if isinstance(status.get("userInfo"), dict) else {}
-        plan = enumerated_plan(user.get("plan") or status.get("plan"))
-        facts = [("cli", f"{CLI_NAME} · on PATH", "signal")]
-        if plan:
-            facts.insert(0, ("plan", plan, "signal"))
-        detail = f"Signed in ({plan} plan). Delegation only." if plan else "Signed in. Delegation only."
+        # No captured status output names a plan, so none is read from it: the
+        # screen says the plan is not verified rather than show a guess.
         return ProbeResult(
             ok=True,
             health="live",
-            detail=detail,
-            facts=facts,
-            plan=plan or "",
+            detail="Signed in. Delegation only.",
+            facts=[("cli", f"{CLI_NAME} · on PATH", "signal")],
         )
 
 

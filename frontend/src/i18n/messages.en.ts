@@ -1140,6 +1140,7 @@ export const en = {
   "provider.gemini.where": "The key page for this account.",
   "providers.plan.label": "Plan",
   "providers.plan.value": "Plan {plan}",
+  "providers.plan.unverified": "Plan not verified",
   "providers.first.title": "Connect your first account",
   "providers.first.body": "Choose how you want to answer. The card goes away once an account is ready.",
   "providers.first.subscription": "Subscription",

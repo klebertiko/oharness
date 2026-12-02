@@ -404,6 +404,23 @@ def test_cursor_probe_live_when_authenticated(monkeypatch: pytest.MonkeyPatch) -
     assert "a@b.com" not in probe.detail and "a@b.com" not in str(probe.facts)
 
 
+def test_cursor_probe_does_not_guess_a_plan_from_its_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No captured `cursor-agent status` output carries a plan, so a plan-looking field is not trusted."""
+    monkeypatch.setattr("adapters.cli_cursor.is_windows", lambda: False)
+    monkeypatch.setattr("adapters.cli_cursor._invocation_prefix", lambda: ["/usr/local/bin/cursor-agent"])
+
+    async def fake_runner(argv, *, cwd, env, timeout, stdin=None):
+        status = {"isAuthenticated": True, "plan": "pro", "userInfo": {"plan": "pro"}}
+        return CliRunResult(returncode=0, stdout=json.dumps(status), stderr="")
+
+    probe = asyncio.run(CursorCliAdapter(runner=fake_runner).probe(_config()))
+
+    assert probe.ok is True
+    assert probe.plan == ""
+    assert not any(fact[0] == "plan" for fact in probe.facts)
+    assert "Pro" not in probe.detail
+
+
 def test_cursor_probe_setup_when_cli_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("adapters.cli_cursor.is_windows", lambda: False)
     monkeypatch.setattr("adapters.cli_cursor._invocation_prefix", lambda: None)
