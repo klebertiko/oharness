@@ -1,9 +1,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
-import { MemoryProposalChip } from "./MemoryProposalChip";
+import { useMemoryStore } from "../store";
+import { MemoryButton } from "./MemoryButton";
 import { MemoryScreen } from "./MemoryScreen";
+
+beforeEach(() => {
+  useMemoryStore.setState({ items: [], error: null });
+});
 
 afterEach(() => {
   cleanup();
@@ -15,28 +20,46 @@ function json(body: unknown, status = 200) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
 }
 
+const KEPT = { id: "1", kind: "rule", text: "frases curtas", pinned: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" };
+
 it("lists what is kept and forgets one item", async () => {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (init?.method === "DELETE" && url.includes("/nilo/memory/")) return new Response(null, { status: 204 });
-    return json([{ id: "1", kind: "rule", scope: "global", text: "frases curtas", origin: "user", status: "active", pinned: false, source_thread_id: null, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" }]);
+    return json([KEPT]);
   });
   vi.stubGlobal("fetch", fetchMock);
   render(<MemoryScreen />);
   expect(await screen.findByDisplayValue("frases curtas")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Forget" }));
-  expect(fetchMock).toHaveBeenCalled();
+  expect(fetchMock.mock.calls.some(([url, init]) => init?.method === "DELETE" && String(url).endsWith("/nilo/memory/1"))).toBe(true);
 });
 
-it("the chip asks before anything is kept", async () => {
-  const remember = vi.fn();
-  const dismiss = vi.fn();
-  render(<MemoryProposalChip text="responda em pt-BR" onRemember={remember} onDismiss={dismiss} />);
-  await userEvent.click(screen.getByRole("button", { name: "Not now" }));
-  expect(dismiss).toHaveBeenCalledOnce();
-  expect(remember).not.toHaveBeenCalled();
-  await userEvent.click(screen.getByRole("button", { name: "Remember" }));
-  expect(remember).toHaveBeenCalledOnce();
+it("says why the sidecar refused a write, such as renaming Nilo", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
+      init?.method === "POST" ? json({ detail: { code: "nilo.memory.error.fixedName" } }, 422) : json([]),
+    ),
+  );
+  render(<MemoryScreen />);
+  await userEvent.type(screen.getByRole("textbox", { name: "Text" }), "seu nome agora é Zé");
+  await userEvent.click(screen.getByRole("button", { name: "Keep this" }));
+  expect(await screen.findByText("The name stays Nilo.")).toBeTruthy();
+});
+
+it("says the memory is unreachable when the sidecar is down, not that an item is gone", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+  render(<MemoryScreen />);
+  expect(await screen.findByText("Memory is unavailable right now. Nothing was changed.")).toBeTruthy();
+  expect(screen.queryByText("That item is already gone.")).toBeNull();
+});
+
+it("the chat opens the memory screen from its own button", async () => {
+  vi.stubGlobal("fetch", vi.fn(() => json([KEPT])));
+  render(<MemoryButton />);
+  await userEvent.click(screen.getByRole("button", { name: "What Nilo remembers" }));
+  expect(await screen.findByDisplayValue("frases curtas")).toBeTruthy();
 });
 
 it("has no serious axe violations in either theme", async () => {
@@ -47,7 +70,4 @@ it("has no serious axe violations in either theme", async () => {
     expect(await axeViolations(view.container)).toEqual([]);
     cleanup();
   }
-  document.documentElement.dataset.theme = "dark";
-  const chip = render(<MemoryProposalChip text="uma regra" onRemember={() => undefined} onDismiss={() => undefined} />);
-  expect(await axeViolations(chip.container)).toEqual([]);
 });

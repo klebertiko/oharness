@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Button, Input, Panel } from "@/components/ui";
+import { Button, Input } from "@/components/ui";
 import { tr } from "@/i18n/store";
 import type { MessageKey } from "@/i18n/messages.en";
 import type { MemoryKind } from "../api";
@@ -19,6 +19,7 @@ const ERRORS = new Set<string>([
   "nilo.memory.error.empty",
   "nilo.memory.error.confirm",
   "nilo.memory.error.notFound",
+  "nilo.memory.error.unavailable",
 ]);
 
 /** What Nilo remembers. The person writes, edits, pins and forgets. The name stays Nilo. */
@@ -34,12 +35,14 @@ export function MemoryScreen() {
   }, [load]);
 
   return (
-    <Panel title={tr("nilo.memory.title")}>
+    <div className="flex flex-col gap-3">
       <form
         className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          void add(kind, text).then(() => setText(""));
+          void add(kind, text).then((kept) => {
+            if (kept) setText("");
+          });
         }}
       >
         <label className="text-body text-ink" htmlFor="nilo-memory-kind">
@@ -57,12 +60,12 @@ export function MemoryScreen() {
           {tr("nilo.memory.add")}
         </Button>
       </form>
-      {error ? <p className="text-body text-fault-text">{tr((ERRORS.has(error) ? error : "nilo.memory.error.notFound") as MessageKey)}</p> : null}
+      {error ? <p role="alert" className="text-body text-fault-text">{tr((ERRORS.has(error) ? error : "nilo.memory.error.unavailable") as MessageKey)}</p> : null}
       {items.length === 0 ? <p className="text-body text-ink-dim">{tr("nilo.memory.empty")}</p> : null}
       <ul className="m-0 flex list-none flex-col gap-2 p-0">
         {items.map((item) => (
           <li key={item.id} className="flex flex-col gap-2 rounded-control border border-line-soft p-2">
-            <span className="text-meta text-ink-dim">{tr(KIND_KEY[item.kind])} · {item.status === "proposed" ? tr("nilo.memory.proposed") : tr("nilo.memory.scope.global")}</span>
+            <span className="text-meta text-ink-dim">{tr(KIND_KEY[item.kind])}</span>
             <Input
               label={tr("nilo.memory.text")}
               value={drafts[item.id] ?? item.text}
@@ -86,6 +89,6 @@ export function MemoryScreen() {
       <Button type="button" size="sm" variant="danger" onClick={() => void forgetAll(confirm)}>
         {tr("nilo.memory.forgetAll")}
       </Button>
-    </Panel>
+    </div>
   );
 }
