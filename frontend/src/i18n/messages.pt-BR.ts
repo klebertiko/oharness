@@ -1166,6 +1166,7 @@ export const ptBR: Record<MessageKey, string> = {
   "providers.fallback.reason.usage_limit": "atingiu o limite de uso",
   "providers.fallback.reason.signin": "precisa entrar de novo",
   "providers.fallback.reason.unavailable": "não está disponível",
+  "providers.fallback.reason.budget": "passou do teto de gasto",
   "providers.fallback.reason.failed": "não conseguiu responder",
   "providers.login.enter": "Entrar",
   "providers.login.hint": "entrar",

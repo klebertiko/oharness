@@ -92,6 +92,18 @@ describe("the chat's fallback notice", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("has its own sentence for an account held back by the spending cap, in both languages", () => {
+    const onEvent = directTurn();
+    act(() => onEvent("node_start", { node_id: "direct", connection_id: "or", failover: { attempts: [{ connection_id: "an", reason_class: "budget" }] } }));
+    expect(useChatFallbackStore.getState().notice?.reason).toBe("budget");
+    const { unmount } = render(<ChatFallbackNotice />);
+    expect(screen.getByText("Answered by Empresa because Pessoal is over the spending cap")).toBeTruthy();
+    unmount();
+    useLocaleStore.setState({ locale: "pt-BR" });
+    render(<ChatFallbackNotice />);
+    expect(screen.getByText("Respondido por Empresa porque Pessoal passou do teto de gasto")).toBeTruthy();
+  });
+
   it("goes away when the person picks another account themselves", () => {
     useChatFallbackStore.setState({ notice: { fromId: "an", toId: "or", reason: "failed", previous: "an" } });
     useChatProviderStore.setState({ chosenId: "or" });

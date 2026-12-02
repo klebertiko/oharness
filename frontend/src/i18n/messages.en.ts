@@ -1164,6 +1164,7 @@ export const en = {
   "providers.fallback.reason.usage_limit": "hit its usage limit",
   "providers.fallback.reason.signin": "needs a new sign-in",
   "providers.fallback.reason.unavailable": "is not available",
+  "providers.fallback.reason.budget": "is over the spending cap",
   "providers.fallback.reason.failed": "could not answer",
   "providers.login.enter": "Sign in",
   "providers.login.hint": "sign in",
