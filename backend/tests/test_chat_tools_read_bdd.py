@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-import httpx
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
