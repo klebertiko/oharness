@@ -103,7 +103,7 @@ function renderInlines(
           {body}
         </a>
         {showHost && host ? (
-          <span data-md-link-host className="ms-1 text-[0.85em] text-ink-dim">
+          <span data-md-link-host className="ms-1 t-meta text-ink-dim">
             ({host})
           </span>
         ) : null}

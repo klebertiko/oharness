@@ -35,8 +35,9 @@ const LIST_RE = /^( {0,3})(?:([-*+])|(\d{1,9})[.)])\s+(\S.*)$/;
 const FENCE_RE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})\s*$/;
 const HEADING_RE = /^ {0,3}#{1,6}\s+(\S.*)$/;
-const TABLE_ROW_RE = /^\s*\|(.+)\|\s*$/;
-const TABLE_SEP_RE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
+// Table lines are split by hand (trim + split), not by a regex over the whole
+// line, so a long hostile line stays linear.
+const TABLE_SEP_CELL_RE = /^:?-+:?$/;
 const ESCAPABLE = /[\\`*_{}[\]()#+\-.!]/;
 const WORD = /[A-Za-z0-9]/;
 const LABEL_MAX = 1000;
@@ -233,25 +234,31 @@ function listMatch(line: string): { ordered: boolean; number: number; text: stri
   };
 }
 
+function separatorCells(line: string): string[] | null {
+  let body = line.trim();
+  if (body.startsWith("|")) body = body.slice(1);
+  if (body.endsWith("|")) body = body.slice(0, -1);
+  const cells = body.split("|").map((cell) => cell.trim());
+  if (cells.length < 2) return null;
+  return cells.every((cell) => TABLE_SEP_CELL_RE.test(cell)) ? cells : null;
+}
+
 function isTableSep(line: string): boolean {
-  return TABLE_SEP_RE.test(line);
+  return separatorCells(line) !== null;
 }
 
 function splitTableRow(line: string): string[] | null {
-  const match = TABLE_ROW_RE.exec(line);
-  if (!match) return null;
-  return match[1].split("|").map((cell) => cell.trim());
+  const body = line.trim();
+  if (body.length < 3 || !body.startsWith("|") || !body.endsWith("|")) return null;
+  return body.slice(1, -1).split("|").map((cell) => cell.trim());
 }
 
 function parseAlignments(sep: string, columns: number): TableAlign[] | null {
-  const cells = splitTableRow(sep.includes("|") ? (sep.trim().startsWith("|") ? sep : `|${sep}|`) : `|${sep}|`);
-  // Separator may omit outer pipes; fall back to split on |
-  const parts = (cells ?? sep.split("|").map((c) => c.trim()).filter((c, i, arr) => !(c === "" && (i === 0 || i === arr.length - 1))));
-  if (parts.length < columns) return null;
+  const parts = separatorCells(sep);
+  if (!parts || parts.length < columns) return null;
   const aligns: TableAlign[] = [];
   for (let i = 0; i < columns; i += 1) {
-    const cell = parts[i].replace(/\s+/g, "");
-    if (!/^:?-+:?$/.test(cell)) return null;
+    const cell = parts[i];
     const left = cell.startsWith(":");
     const right = cell.endsWith(":");
     if (left && right) aligns.push("center");
