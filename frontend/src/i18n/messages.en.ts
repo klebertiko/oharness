@@ -1425,6 +1425,20 @@ export const en = {
   "forja.blueprint.request": "What should Nilo prepare?",
   "forja.blueprint.valid": "The definition is valid. The review gate is still required.",
   "forja.blueprint.invalid": "The definition has problems. Nothing was saved.",
+  "tool.exit": "exit {code}",
+  "tool.truncated": "output truncated",
+  "tool.timedOut": "timed out",
+  "tool.redactions.one": "{n} secret redacted",
+  "tool.redactions.other": "{n} secrets redacted",
+  "tool.expand": "expand",
+  "tool.collapse": "collapse",
+  "chat.thinking.waitingProvider": "Waiting on the provider.",
+  "chat.thinking.phase.thinking": "thinking",
+  "chat.thinking.phase.tool": "tool",
+  "chat.thinking.phase.writing": "writing",
+  "chat.thinking.phase.routing": "routing",
+  "chat.thinking.tool": "running {name}",
+  "chat.thinking.step": "this step {time}",
 };
 
 export type MessageKey = keyof typeof en;

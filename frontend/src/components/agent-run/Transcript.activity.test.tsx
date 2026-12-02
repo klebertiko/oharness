@@ -67,6 +67,29 @@ describe("Transcript — activity summary", () => {
     expect(screen.queryByRole("button", { name: /Ran 1 command/ })).toBeNull();
   });
 
+  it("shows exit code, truncation, timeout and redactions on a generic ToolRow (not only ToolCard)", () => {
+    // No approval / denied / simulated / origin → stays on ToolRow, not ToolCard.
+    renderRun(
+      run([
+        seg("dev", [
+          tool("exec", {
+            exitCode: 0,
+            truncated: true,
+            timedOut: true,
+            redactions: 1,
+            result: "partial…",
+          }),
+        ]),
+      ]),
+    );
+    expect(screen.getByText("exit 0")).toBeTruthy();
+    expect(screen.getByText("output truncated")).toBeTruthy();
+    expect(screen.getByText("timed out")).toBeTruthy();
+    expect(screen.getByText("1 secret redacted")).toBeTruthy();
+    expect(screen.getByText("partial…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+  });
+
   it("forces the group open while a call awaits approval, and cannot be collapsed", () => {
     const pending = tool("exec", {
       ok: undefined,

@@ -13,6 +13,7 @@ import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens } from ".
 import { groupActivity, segmentActivity, summarizeGroup } from "./activity";
 import { Gate } from "./Gate";
 import { ToolCard } from "./ToolCard";
+import { ToolOutput } from "./ToolOutput";
 import { useActiveRunStore } from "@/store/activeRunStore";
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { connectionLabel, isPinnedMismatch } from "./pinnedConnection";
@@ -141,50 +142,48 @@ function ToolRow({ call, transcriptRunId }: { call: ToolCall; transcriptRunId: s
   }
   const pending = call.ok === undefined;
   const failed = call.ok === false;
-  const long = (call.result?.length ?? 0) > 64 || call.args.length > 60;
+  const longArgs = call.args.length > 60;
+  // Full result (exit, truncation, timeout, redactions, expandable body) lives
+  // in ToolOutput below; the header only keeps a short status / duration.
 
   return (
     <div
-      className="mt-1 flex min-w-0 items-center gap-2 rounded-control border border-line-soft bg-sub-200 py-[3px] pl-2 pr-2"
+      className="mt-1 rounded-control border border-line-soft bg-sub-200 py-[3px] pl-2 pr-2"
       style={failed ? { borderColor: "var(--fault)" } : undefined}
+      data-tool-row={call.callId}
     >
-      <span
-        className="h-2.5 w-0.5 flex-none rounded-none"
-        style={{
-          background: pending ? "var(--signal)" : failed ? "var(--fault)" : "var(--ink-faint)",
-        }}
-        aria-hidden
-      />
-      <span className="t-meta flex-none text-ink">{call.name}</span>
-      <button
-        type="button"
-        disabled={!long}
-        onClick={() => setOpen((v) => !v)}
-        className={`t-meta min-w-0 flex-1 text-left text-ink-mute ${open ? "" : css.argEllipsis} ${
-          long ? "hover:text-ink-mute" : "cursor-default"
-        }`}
-        title={long ? "Expand" : undefined}
-      >
-        {call.args}
-      </button>
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          className="h-2.5 w-0.5 flex-none rounded-none"
+          style={{
+            background: pending ? "var(--signal)" : failed || call.timedOut ? "var(--fault)" : "var(--ink-faint)",
+          }}
+          aria-hidden
+        />
+        <span className="t-meta flex-none text-ink">{call.name}</span>
+        <button
+          type="button"
+          disabled={!longArgs}
+          onClick={() => setOpen((v) => !v)}
+          className={`t-meta min-w-0 flex-1 text-left text-ink-mute ${open ? "" : css.argEllipsis} ${
+            longArgs ? "hover:text-ink-mute" : "cursor-default"
+          }`}
+          title={longArgs ? "Expand" : undefined}
+        >
+          {call.args}
+        </button>
 
-      {pending ? (
-        <span className="t-meta flex-none" style={{ color: "var(--signal-text)" }}>
-          running
-        </span>
-      ) : (
-        <>
-          <span
-            className={`t-meta flex-none ${open ? "" : "max-w-[46%] truncate"}`}
-            style={{ color: failed ? "var(--fault-text)" : "var(--ink-mute)" }}
-          >
-            {call.result}
+        {pending ? (
+          <span className="t-meta flex-none" style={{ color: "var(--signal-text)" }}>
+            running
           </span>
-          {call.durationMs !== undefined && (
+        ) : (
+          call.durationMs !== undefined && (
             <span className="t-meta flex-none text-ink-mute">{fmtLatency(call.durationMs)}</span>
-          )}
-        </>
-      )}
+          )
+        )}
+      </div>
+      {!pending && <ToolOutput call={call} />}
     </div>
   );
 }

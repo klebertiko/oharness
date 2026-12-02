@@ -32,8 +32,8 @@ Cada célula resume em palavras próprias o que a página descreve; nenhum trech
 
 | # | Fontes | Recurso | Estado no OHarness | Onde |
 | --- | --- | --- | --- | --- |
-| A1 | CU ✓ (comando de terminal com saída acompanhada), CL ?, CX ?, DS ✓ | Toda chamada de tool com exit code, truncada, timeout e saída completa | **issue #296.** O `ToolCard` completo só existe para chamadas do broker; o `ToolRow` genérico perde `exitCode`, `truncated`, `timedOut` e `redactions`. | `agent-run/Transcript.tsx`, `ToolCard.tsx` |
-| A2 | DS ✓, CL ?, CU ?, CX ? | Ação atual ao vivo (nó, fase, tool corrente) | **issue #297.** `ThinkingStatus` recebe um detalhe fixo. | `agent/AgentStage.tsx` |
+| A1 | CU ✓ (comando de terminal com saída acompanhada), CL ?, CX ?, DS ✓ | Toda chamada de tool com exit code, truncada, timeout e saída completa | **PR** (#296). `ToolOutput` compartilhado por `ToolRow` e `ToolCard`. | `agent-run/ToolOutput.tsx`, `Transcript.tsx`, `ToolCard.tsx` |
+| A2 | DS ✓, CL ?, CU ?, CX ? | Ação atual ao vivo (nó, fase, tool corrente) | **PR** (#297). `ThinkingStatus` lê `run.plan[cursor]` (nó, fase, detalhe, tool em andamento e tempo do passo). | `brand/ThinkingStatus.tsx`, `agent/AgentStage.tsx` |
 | A3 | CL ✓ (modos de transcrição com raciocínio e verbose), DS ✓, CU ?, CX ? | Raciocínio do modelo visível | **main** no frontend (bloco `Reasoning`); falta alimentá-lo: **issue #301** (provedores HTTP) e **#302** (CLI). | `Transcript.tsx`, `adapters/openai_compatible.py` |
 | A4 | DS ✓ (tempo, TTFT, tok/s), CL ◐ (uso da sessão), CU ?, CX ? | Tempo, tokens e custo por passo | **main** para latência por nó, tokens e rollup com proveniência. **issue #300** para custo, tokens de entrada/saída e TTFT por passo. | `agent-run/rollup.ts`, `routers/usage.py` |
 | A5 | — (interno) | Avisos e retries que o backend já emite (`gate_retry`, `node_token_warning`, `budget_warning`, `runtime_selected`, o `reason` de `node_skipped`) | **issue #298.** O reducer ignora os quatro primeiros e descarta o `reason` de `node_skipped` (o evento em si já marca o passo como pulado). | `agent-run/runReducer.ts`, `engine.py` |
