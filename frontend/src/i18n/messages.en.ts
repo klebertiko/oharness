@@ -436,6 +436,8 @@ export const en = {
   "chat.message.reuse": "Reuse message",
   "chat.message.copied": "Copied",
   "chat.message.copyFailed": "Could not copy. Select the message text and copy it manually.",
+  "chat.markdown.table": "Table",
+  "chat.markdown.linkHost": "Opens {host}",
   "chat.worktree.on": "Own worktree on",
   "chat.worktree.off": "Own worktree off",
   "chat.worktree.title": "Run the harness in its own copy of your folder (a Git worktree). Your folder is not touched; changes the run leaves are kept on a rescue ref. Slash tools and Plan mode are not harness runs: they still work in your folder.",

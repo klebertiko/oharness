@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { axeViolations } from "@/test/axe";
 import { AssistantMarkdown } from "./AssistantMarkdown";
-import { parseAssistantMarkdown, safeHref, type Inline, type MarkdownBlock } from "./safeMarkdown";
+import { parseAssistantMarkdown, parseAssistantMarkdownStable, safeHref, type Inline, type MarkdownBlock } from "./safeMarkdown";
 
 function hrefs(blocks: MarkdownBlock[]): string[] {
   const found: string[] = [];
@@ -14,9 +14,15 @@ function hrefs(blocks: MarkdownBlock[]): string[] {
       if (node.type === "link" || node.type === "strong" || node.type === "em") walk(node.children);
     }
   };
+  const walkCells = (rows: Inline[][][]) => {
+    for (const row of rows) for (const cell of row) walk(cell);
+  };
   for (const block of blocks) {
     if (block.type === "paragraph" || block.type === "heading") walk(block.children);
     if (block.type === "list") for (const item of block.items) walk(item);
+    if (block.type === "table") {
+      walkCells([block.header, ...block.rows]);
+    }
   }
   return found;
 }
@@ -213,5 +219,133 @@ describe("AssistantMarkdown accessibility and weight", () => {
     };
     const names = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
     expect(names.some((name) => /markdown|remark|rehype|marked|micromark|mdast|dompurify|sanitize-html/i.test(name))).toBe(false);
+  });
+});
+
+describe("AssistantMarkdown GFM tables", () => {
+  const tableSource = ["| Name | Age |", "| :--- | ---: |", "| Ada | 36 |", "| Lin | 2 |"].join("\n");
+
+  it("parses a GFM table into a table block with alignments", () => {
+    const blocks = parseAssistantMarkdown(tableSource);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]).toMatchObject({
+      type: "table",
+      alignments: ["left", "right"],
+    });
+    if (blocks[0].type !== "table") throw new Error("expected table");
+    expect(blocks[0].header).toHaveLength(2);
+    expect(blocks[0].rows).toHaveLength(2);
+  });
+
+  it("renders a semantic table with escaped cells and no raw HTML", () => {
+    const hostile = ["| A | B |", "| --- | --- |", "| <script>x</script> | [ok](https://example.com) |"].join("\n");
+    const { container } = render(<AssistantMarkdown text={hostile} />);
+    assertNoActiveHtml(container);
+    const table = container.querySelector("table");
+    expect(table).not.toBeNull();
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.textContent).toContain("<script>x</script>");
+    expect(container.querySelector("a")?.getAttribute("href")).toBe("https://example.com/");
+    const wrap = container.querySelector("[data-md-table]");
+    expect(wrap?.className).toMatch(/overflow-x-auto/);
+  });
+
+  it("keeps column alignment via style text-align without inventing HTML", () => {
+    const { container } = render(<AssistantMarkdown text={tableSource} />);
+    const cells = [...container.querySelectorAll("th, td")];
+    expect(cells[0].getAttribute("style")).toContain("text-align: left");
+    expect(cells[1].getAttribute("style")).toContain("text-align: right");
+  });
+
+  it("has no axe violations for a scrolled table region", async () => {
+    const { container } = render(<AssistantMarkdown text={tableSource} />);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("safeHref blocks private and loopback hosts", () => {
+  const blocked = [
+    "http://127.0.0.1:8000/health",
+    "http://localhost/x",
+    "https://LOCALHOST/x",
+    "http://[::1]/",
+    "http://[::ffff:127.0.0.1]/",
+    "http://10.0.0.1/",
+    "http://172.16.5.1/",
+    "http://192.168.1.1/",
+    "http://169.254.1.1/",
+    "http://0.0.0.0/",
+    "http://[fc00::1]/",
+    "http://[fd12:3456:789a::1]/",
+    "http://[fe80::1]/",
+    "http://intranet/path",
+    "http://2130706433/",
+    "http://0x7f000001/",
+    "http://0177.0.0.1/",
+  ];
+
+  it.each(blocked)("rejects %s", (raw) => {
+    expect(safeHref(raw)).toBeNull();
+  });
+
+  it("still allows public http(s) hosts", () => {
+    expect(safeHref("https://example.com/a")).toBe("https://example.com/a");
+    expect(safeHref("http://93.184.216.34/")).toMatch(/^http:\/\/93\.184\.216\.34\/?$/);
+  });
+
+  it("renders a blocked private URL as non-clickable text", () => {
+    const { container } = render(<AssistantMarkdown text={"See [local](http://127.0.0.1:8000/x)."} />);
+    expect(container.querySelector("a")).toBeNull();
+    expect(container.textContent).toContain("[local](http://127.0.0.1:8000/x)");
+  });
+});
+
+describe("AssistantMarkdown misleading links", () => {
+  it("exposes the destination host when the label differs from the href", () => {
+    const { container } = render(<AssistantMarkdown text={"[https://safe.example](https://evil.example/phish)"} />);
+    const link = container.querySelector("a");
+    expect(link).not.toBeNull();
+    expect(link!.getAttribute("href")).toBe("https://evil.example/phish");
+    expect(link!.getAttribute("title")).toContain("evil.example");
+    const hint = container.querySelector("[data-md-link-host]");
+    expect(hint?.textContent).toContain("evil.example");
+  });
+
+  it("omits the host hint when the label already matches the destination host", () => {
+    const { container } = render(<AssistantMarkdown text={"[example.com](https://example.com/docs)"} />);
+    expect(container.querySelector("[data-md-link-host]")).toBeNull();
+    expect(container.querySelector("a")?.getAttribute("title")).toBeNull();
+  });
+});
+
+describe("AssistantMarkdown stable block parse", () => {
+  it("matches a full reparse for streamed prefixes", () => {
+    const full = ["# Title", "", "Hello", "", "| A | B |", "| --- | --- |", "| 1 | 2 |", "", "End"].join("\n");
+    let cache = null as ReturnType<typeof parseAssistantMarkdownStable> | null;
+    let built = "";
+    for (const ch of full) {
+      built += ch;
+      cache = parseAssistantMarkdownStable(built, cache);
+      expect(cache.blocks).toEqual(parseAssistantMarkdown(built));
+    }
+  });
+
+  it("reuses frozen prefix block object identity across deltas", () => {
+    const first = "Hello\n\n";
+    const cache1 = parseAssistantMarkdownStable(first, null);
+    const cache2 = parseAssistantMarkdownStable(`${first}world`, cache1);
+    expect(cache2.blocks[0]).toBe(cache1.blocks[0]);
+    expect(cache2.blocks[1]).toEqual({ type: "paragraph", children: [{ type: "text", text: "world" }] });
+  });
+});
+
+describe("AssistantMarkdown external open in Tauri", () => {
+  it("intercepts clicks in Tauri and opens via the shell helper", async () => {
+    const { openExternalHttpUrl, isTauriShell } = await import("./openExternalHttpUrl");
+    expect(typeof openExternalHttpUrl).toBe("function");
+    expect(typeof isTauriShell).toBe("function");
+    const source = fs.readFileSync(path.join(__dirname, "AssistantMarkdown.tsx"), "utf8");
+    expect(source).toMatch(/openExternalHttpUrl/);
+    expect(source).toMatch(/preventDefault/);
   });
 });
