@@ -1427,7 +1427,7 @@ export const ptBR: Record<MessageKey, string> = {
   "forja.blueprint.request": "O que o Nilo deve preparar?",
   "forja.blueprint.valid": "A definição é válida. O gate de revisão continua obrigatório.",
   "forja.blueprint.invalid": "A definição tem problemas. Nada foi gravado.",
-  "tool.exit": "saída {code}",
+  "tool.exit": "código de saída {code}",
   "tool.truncated": "saída truncada",
   "tool.timedOut": "tempo esgotado",
   "tool.redactions.one": "{n} segredo redigido",
