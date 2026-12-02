@@ -89,8 +89,9 @@ def do_read(client, context, cwd, path):
         # Bypass conftest's TestClient.request monkeypatch (always injects Bearer)
         # by calling the next request() in the MRO. The HTTP client base class
         # differs across Starlette releases, so never name it here.
+        # auth=None keeps the client default out of the unbound call path.
         context["response"] = super(TestClient, client).request(
-            "POST", "/chat/tools/read", json=body
+            "POST", "/chat/tools/read", json=body, auth=None
         )
 
 
