@@ -93,13 +93,33 @@ export function catalogueOf(c: Connection): Catalogue {
 }
 
 /* ── Catalog template ─────────────────────────────────────────────────────────
-   Six connections across five vendors. `models`/`endpoint`/`residence` below
+   Nine connections across eight vendors. `models`/`endpoint`/`residence` below
    are static vendor facts — safe to show before anything is connected. Every
    *status* field (health, detail, facts, secret, enabled) is neutralised by
    `offlineTemplate()` below and only becomes real once `hydrate()` merges in
    what the backend actually knows, or a probe/secret round-trip updates it. */
 
 const now = new Date("2026-09-04T11:42:00Z").toISOString();
+
+/** A key account on the catalog's fixed endpoint. Its models are whatever the endpoint lists once tested. */
+function keyRow(provider: "xai" | "deepseek" | "gemini", label: string): Connection {
+  return {
+    id: provider,
+    provider,
+    label,
+    residence: "cloud",
+    endpoint: PROVIDERS[provider].endpoint.default,
+    secret: null,
+    health: "setup",
+    detail: "",
+    probes: [],
+    facts: [],
+    models: [],
+    defaultModel: "",
+    enabled: false,
+    lastProbe: "",
+  };
+}
 
 const seed: Connection[] = [
   {
@@ -262,6 +282,11 @@ const seed: Connection[] = [
     enabled: true,
     lastProbe: now,
   } as unknown as Connection,
+
+  // Key accounts with a fixed endpoint: no state until a key is saved and tested.
+  keyRow("xai", "xAI"),
+  keyRow("deepseek", "DeepSeek"),
+  keyRow("gemini", "Gemini"),
 ];
 
 /** The offline sentence for a connection with no credential yet, in the language chosen when it is built. */
