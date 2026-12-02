@@ -124,18 +124,15 @@ def _cited_app(text: str) -> str | None:
 
 
 def _nilo_copy() -> list[str]:
-    texts: list[str] = []
-    nilo = BACKEND_DIR / "nilo"
-    if nilo.is_dir():
-        for path in sorted(nilo.rglob("*")):
-            if path.suffix == ".py" and path.is_file():
-                texts.append(path.read_text(encoding="utf-8"))
+    """Every Nilo source file and catalog line. A file that cannot be read fails the test."""
     frontend = BACKEND_DIR.parent / "frontend" / "src"
-    ui = frontend / "nilo"
-    if ui.is_dir():
-        for path in sorted(ui.rglob("*")):
-            if path.suffix in {".ts", ".tsx"} and path.is_file():
-                texts.append(path.read_text(encoding="utf-8"))
+    sources = [
+        *sorted((BACKEND_DIR / "nilo").rglob("*.py")),
+        *sorted((frontend / "nilo").rglob("*.ts")),
+        *sorted((frontend / "nilo").rglob("*.tsx")),
+    ]
+    assert sources, "no Nilo source found"
+    texts = [path.read_text(encoding="utf-8") for path in sources]
     for catalog in (frontend / "i18n").glob("messages*.ts"):
         for line in catalog.read_text(encoding="utf-8").splitlines():
             if '"nilo.' in line:
