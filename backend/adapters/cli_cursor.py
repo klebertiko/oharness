@@ -4,8 +4,8 @@ login (Cursor Pro) instead of a metered API key.
 
 Cursor's catalog entry advertises ``agent`` capability only, never ``chat``
 (`backend/adapters/catalog.py`): "Cursor publishes no chat-completions
-endpoint — its API runs agents, not models." An LLM node cannot target this
-connection; only a Delegate node can. That distinction matters for the
+endpoint — its API runs agents, not models." Chat and Agent nodes cannot
+target this connection yet. That distinction matters for the
 security posture here and is the opposite call from the Claude CLI adapter:
 
   * `cli_claude.ClaudeCliAdapter` disables every tool (`--tools ""`) because

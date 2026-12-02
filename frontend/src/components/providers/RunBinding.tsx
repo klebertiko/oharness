@@ -37,7 +37,7 @@ export function RunBinding() {
         <section className="px-2.5 pb-3 pt-3">
           <h3 className="t-title mb-1.5 text-ink">Order of attempt</h3>
           <p className="t-body mb-2.5 text-ink-mute">
-            Every LLM node starts at step 1 and walks down on refusal.
+            Every Agent node starts at step 1 and walks down on refusal.
           </p>
 
           {bound.length === 0 && (
@@ -171,7 +171,7 @@ export function RunBinding() {
             .map((c) => (
               <p key={c.id} className="t-body text-ink-mute">
                 <span className="text-ink-mute">{c.label}</span> answers delegation, not completion
-                — bind it to a Delegate node instead.
+                — chat and Agent nodes cannot use it yet; pick another provider instead.
               </p>
             ))}
         </section>
