@@ -2,9 +2,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { HarnessCanvas } from "./HarnessCanvas";
 import { useCanvasStore } from "@/store/canvasStore";
+import { FIT_PADDING } from "@/lib/fitPadding";
 import type { HarnessEdge, HarnessNode } from "@/lib/types";
 
 const fitView = vi.fn();
+let flowProps: Record<string, unknown> = {};
 
 vi.mock("@xyflow/react", async (orig) => ({
   ...(await orig<typeof import("@xyflow/react")>()),
@@ -15,8 +17,11 @@ vi.mock("@xyflow/react", async (orig) => ({
     zoomIn: vi.fn(), zoomOut: vi.fn(), zoomTo: vi.fn(),
   }),
   useNodesInitialized: () => false,
-  useStore: (sel: (s: unknown) => unknown) => sel({ width: 0, transform: [0, 0, 1] }),
-  ReactFlow: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  useViewportStore: (sel: (s: unknown) => unknown) => sel({ width: 0, transform: [0, 0, 1] }),
+  ReactFlow: ({ children, ...props }: { children: React.ReactNode }) => {
+    flowProps = props;
+    return <div>{children}</div>;
+  },
   Background: () => null,
   MiniMap: () => null,
 }));
@@ -39,7 +44,7 @@ it("re-frames the view after Auto-arrange, even if the component re-renders befo
   act(() => { useCanvasStore.getState().arrangeGraph(); });
   rerender(<HarnessCanvas />); // new fitView identity: the effect re-runs and cancels the pending frame
   rerender(<HarnessCanvas />);
-  await waitFor(() => expect(fitView).toHaveBeenCalledWith(expect.objectContaining({ padding: 0.16 })));
+  await waitFor(() => expect(fitView).toHaveBeenCalledWith(expect.objectContaining({ padding: FIT_PADDING.graph })));
 });
 
 it("re-frames once per arrange, not on unrelated renders", async () => {
@@ -49,4 +54,12 @@ it("re-frames once per arrange, not on unrelated renders", async () => {
   rerender(<HarnessCanvas />);
   await new Promise((r) => setTimeout(r, 50));
   expect(fitView).toHaveBeenCalledTimes(1);
+});
+
+it("opts out of the xyflow 13 defaults that would change what is on screen", () => {
+  render(<HarnessCanvas />);
+  // A bare number would now be pixels.
+  expect(flowProps.fitViewOptions).toEqual({ padding: FIT_PADDING.graph });
+  // Elevating a selected wire would draw it over the node plates.
+  expect(flowProps.elevateEdgesOnSelect).toBe(false);
 });

@@ -8,7 +8,7 @@ import {
   MiniMap,
   useReactFlow,
   useNodesInitialized,
-  useStore,
+  useViewportStore,
   ConnectionLineType,
   ConnectionMode,
   SelectionMode,
@@ -21,6 +21,7 @@ import { edgeTypes, WireTips } from "./edges/HarnessWire";
 import { CanvasDock } from "./CanvasDock";
 import { GraphAudit } from "./GraphAudit";
 import { ROLE_VAR } from "@/lib/roles";
+import { FIT_PADDING } from "@/lib/fitPadding";
 import styles from "./canvas.module.css";
 import type { HarnessNode, NodeTemplate, NodeType } from "@/lib/types";
 
@@ -57,7 +58,7 @@ export function HarnessCanvas({ onNodeClick }: Props) {
   const initialised = useNodesInitialized();
   // xyflow fits against *its own* cached pane size, not the DOM's. Reading that
   // value is the only reliable signal that a fit will land where we expect.
-  const paneWidth = useStore((s) => s.width);
+  const paneWidth = useViewportStore((s) => s.width);
   const fitState = useRef({ key: "", width: 0 });
 
   const [snap, setSnap] = useState(false);
@@ -104,9 +105,9 @@ export function HarnessCanvas({ onNodeClick }: Props) {
        reported at its pre-layout width for a frame or two, and a fit computed
        against that value parks the graph in a corner at minimum zoom. Later
        calls read the settled size and land correctly; repeats are idempotent. */
-    const raf = requestAnimationFrame(() => fitView({ padding: 0.16, duration: 0 }));
+    const raf = requestAnimationFrame(() => fitView({ padding: FIT_PADDING.graph, duration: 0 }));
     const timers = [140, 420].map((ms) =>
-      window.setTimeout(() => fitView({ padding: 0.16, duration: 200 }), ms)
+      window.setTimeout(() => fitView({ padding: FIT_PADDING.graph, duration: 200 }), ms)
     );
     return () => {
       cancelAnimationFrame(raf);
@@ -126,7 +127,7 @@ export function HarnessCanvas({ onNodeClick }: Props) {
     // first (a re-render), the next run still owes the fit.
     const raf = requestAnimationFrame(() => {
       lastFitSeq.current = fitSeq;
-      fitView({ padding: 0.16, duration: reduce ? 0 : 320 });
+      fitView({ padding: FIT_PADDING.graph, duration: reduce ? 0 : 320 });
     });
     return () => cancelAnimationFrame(raf);
   }, [fitSeq, fitView]);
@@ -156,7 +157,7 @@ export function HarnessCanvas({ onNodeClick }: Props) {
     const timers = [0, 160].map((ms) =>
       window.setTimeout(() => {
         framed.current = true;
-        fitView({ padding: 0.2, duration: reduce ? 0 : 280 });
+        fitView({ padding: FIT_PADDING.proposal, duration: reduce ? 0 : 280 });
       }, ms),
     );
     return () => timers.forEach(window.clearTimeout);
@@ -217,7 +218,9 @@ export function HarnessCanvas({ onNodeClick }: Props) {
         onNodeClick={handleNodeClick}
         onPaneClick={() => setSelectedNode(null)}
         fitView
-        fitViewOptions={{ padding: 0.16 }}
+        fitViewOptions={{ padding: FIT_PADDING.graph }}
+        // A selected wire must not jump above the node plates.
+        elevateEdgesOnSelect={false}
         minZoom={0.15}
         maxZoom={2.5}
         snapToGrid={snap}
