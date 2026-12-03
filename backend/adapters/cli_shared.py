@@ -94,10 +94,9 @@ def default_cli_cwd() -> Path:
     """Fixed, app-owned working directory used when the caller has not pinned
     one to a specific harness/project directory. Never the sidecar process's
     own cwd, which callers do not control."""
-    base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("HOME") or str(Path.home()))
-    d = base / "OHarness" / "cli-runs"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from data_dir import cli_runs_dir
+
+    return cli_runs_dir()
 
 # What cmd.exe (and wt.exe, for `;`) would read as syntax instead of a file name.
 PROGRAM_PATH_SYNTAX = frozenset('&|^%!"<>;')

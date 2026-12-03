@@ -47,14 +47,18 @@ _STALE_EMPTY_S = 30.0
 
 
 def _token_dir() -> Path:
-    base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("HOME") or str(Path.home()))
-    d = base / "OHarness"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    from data_dir import resolve_data_dir
+
+    # Sidecar token lives under the unified data directory. The old
+    # `%LOCALAPPDATA%/OHarness/sidecar.token` is not migrated: a fresh token is
+    # minted here (ADR 0072). resolve_data_dir creates the folder when needed.
+    return resolve_data_dir()
 
 
 def _token_path() -> Path:
-    return _token_dir() / "sidecar.token"
+    from data_dir import sidecar_token_path
+
+    return sidecar_token_path()
 
 
 def _set_protected_dacl(path: Path | None, is_dir: bool, handle: int | None = None) -> bool:

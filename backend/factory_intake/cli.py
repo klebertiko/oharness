@@ -13,6 +13,12 @@ from .factory_cli import COMMANDS
 EXIT_OK, EXIT_FAILED, EXIT_USAGE = 0, 1, 2
 
 
+def _intake_db_path() -> Path:
+    from data_dir import factory_intake_db_path
+
+    return factory_intake_db_path()
+
+
 def add_parser(sub) -> argparse.ArgumentParser:
     factory = sub.add_parser("forja", help="the Forja: intake server, client tokens, definition check")
     group = factory.add_subparsers(dest="factory_cmd", required=True)
@@ -202,9 +208,7 @@ def _automation(args: argparse.Namespace) -> int:
     except (AutomationError, FoundationMissing) as exc:
         print(f"refused: {exc}", file=sys.stderr)
         return EXIT_USAGE
-    data = Path(os.environ.get("OH_DATA_DIR") or Path.home() / ".oharness")
-    data.mkdir(parents=True, exist_ok=True)
-    engine = AutomationEngine(port, found, data / "factory_intake.db")
+    engine = AutomationEngine(port, found, _intake_db_path())
     try:
         if args.auto_cmd == "list":
             print(json.dumps({"automations": [{"id": a.id, "title": a.title, "agent": a.agent, "enabled": a.enabled, "paused": engine.is_paused(a.id),
