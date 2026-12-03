@@ -193,10 +193,14 @@ def test_reported_tokens_accepts_a_count_at_the_ceiling():
 
 @pytest.mark.parametrize("stdout", ["[]", '["a"]', '"text"', "42", "null", "true"])
 def test_claude_non_object_json_fails_closed_with_the_fixed_message(stdout):
+    from adapters.cli_shared import CLI_FAILURE_MESSAGES
+
     adapter = ClaudeCliAdapter(runner=_runner(stdout))
     result = asyncio.run(adapter.invoke("hi", AdapterConfig(adapter="x", model="", extra={})))
     assert result.failure == "cli-error"
-    assert result.error == "claude CLI returned unreadable output (expected JSON)."
+    assert result.error == CLI_FAILURE_MESSAGES["cli-error"]
+    assert stdout not in (result.error or "")
+    assert "expected JSON" not in (result.error or "")
 
 
 # ── #512: cursor-agent's result shape is unverified, so it is read tolerantly ─

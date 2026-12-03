@@ -1,9 +1,10 @@
 """Where the Workspace Manager keeps its data. Read from the environment on every use, never cached."""
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 from pathlib import Path
+
+from data_dir import DataDirError, workspaces_home
 
 from .errors import WorkspaceError
 
@@ -21,14 +22,12 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        override = os.environ.get(HOME_ENV)
-        if override:
-            home = Path(override)
-            if not home.is_absolute():
-                raise WorkspaceError("invalid_configuration", f"{HOME_ENV} must be an absolute path", 500)
-        else:
-            base = Path(os.environ.get("LOCALAPPDATA") or os.environ.get("HOME") or str(Path.home()))
-            home = base / "OpenHarness" / "workspaces"
+        try:
+            home = workspaces_home()
+        except DataDirError as exc:
+            raise WorkspaceError("invalid_configuration", str(exc), 500) from exc
+        if not home.is_absolute():
+            raise WorkspaceError("invalid_configuration", f"{HOME_ENV} must be an absolute path", 500)
         return cls(home=home)
 
     @property

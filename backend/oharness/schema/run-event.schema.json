@@ -40,7 +40,8 @@
         "worktree_ready",
         "worktree_closed",
         "route_decision",
-        "budget_warning"
+        "budget_warning",
+        "flow_mode"
       ]
     },
     "data": {
@@ -105,6 +106,16 @@
               },
               "name": {
                 "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "cli_not_found"
+                ]
               }
             },
             "required": [
@@ -454,6 +465,12 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "no_matching_condition"
+                ]
               }
             },
             "required": [
@@ -833,6 +850,55 @@
             },
             "required": [
               "state"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "flow_mode"
+          }
+        },
+        "required": [
+          "event"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "on": {
+                "type": "boolean"
+              },
+              "epoch": {
+                "type": "integer"
+              },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "paraphrase": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "version": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "on",
+              "epoch",
+              "layers",
+              "paraphrase",
+              "version"
             ]
           }
         }
