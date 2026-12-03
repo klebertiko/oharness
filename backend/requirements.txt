@@ -5,6 +5,12 @@ aiosqlite==0.22.1
 pydantic==2.14.4
 httpx==0.28.1
 anthropic==2.10.0
+# Transitive, pinned so CI stops floating: anthropic 2.x needs httpx2, and
+# starlette's TestClient builds on httpx2 whenever it is installed. httpx2 2.17
+# rejected httpx sentinels and broke tests on every PR (test_chat_tools_read_bdd).
+httpx2==2.17.0
+httpcore2==2.17.0
+starlette==1.10.0
 openai==3.55.1
 python-dotenv==1.2.4
 anyio==4.16.0
