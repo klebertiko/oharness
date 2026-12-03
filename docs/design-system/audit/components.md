@@ -71,7 +71,7 @@ The Providers screen was rebuilt in parallel (ADRs 0033 to 0035; audit in `provi
 | Canvas, node plate, wires, viewport dock | `canvas/*` | ADR 0007 | roles in README | S |
 | Graph audit strip and ValidateDock | `canvas/GraphAudit`, `studio/ValidateDock` | | none | S |
 | Inspector and field assist | `sidebar/PropertiesPanel`, `FieldAssist`, `NodePalette` | | none | S |
-| Studio assistant (agentic) with proposal card | `copilot/*` | ADR 0009, 0010 | none | S |
+| Studio assistant (agentic) with proposal card | `studioNilo/*` | ADR 0009, 0010 | none | S |
 | Harness library sheet | `harnesses/HarnessLibrary`, `shell/HarnessLibrarySheet` | | none | S |
 | Cowork project panel | `cowork/CoworkPanel` | | none | S |
 

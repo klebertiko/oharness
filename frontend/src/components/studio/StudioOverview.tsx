@@ -12,8 +12,8 @@ import { discardStudioChanges, flushAutosave, hasStudioDraft, openSavedHarness, 
 import { formatRelativeTime, relativeKind } from "@/lib/time";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
 import { KbdChord } from "@/components/ui";
-import { COPILOT_ENABLED } from "@/lib/features";
-import { startCopilotFromOverview } from "@/lib/copilotEntry";
+import { STUDIO_NILO_ENABLED } from "@/lib/features";
+import { startStudioNiloFromOverview } from "@/lib/studioNiloEntry";
 import { Badge, Button, EmptyState, Notice, SkeletonRows } from "@/components/ui";
 import { tr, useT } from "@/i18n/store";
 import { ScrollRail } from "./ScrollRail";
@@ -74,7 +74,7 @@ export function StudioOverview() {
   const [error, setError] = useState("");
   const [prompt, setPrompt] = useState("");
   const [drafting, setDrafting] = useState(false);
-  const [copilotError, setCopilotError] = useState("");
+  const [studioNiloError, setStudioNiloError] = useState("");
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
 
@@ -116,15 +116,15 @@ export function StudioOverview() {
 
   const description = prompt.trim();
   const canDraft = description.length > 0 && !drafting && !isRunning && !loading;
-  const draftWithCopilot = async (e?: FormEvent) => {
+  const draftWithStudioNilo = async (e?: FormEvent) => {
     e?.preventDefault();
     if (!canDraft) return;
-    setCopilotError("");
+    setStudioNiloError("");
     setDrafting(true);
     try {
-      await startCopilotFromOverview(description);
+      await startStudioNiloFromOverview(description);
     } catch (err) {
-      setCopilotError((err as Error).message || t("studio.ov.niloFailed"));
+      setStudioNiloError((err as Error).message || t("studio.ov.niloFailed"));
     } finally {
       setDrafting(false);
     }
@@ -133,17 +133,17 @@ export function StudioOverview() {
     if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
     e.stopPropagation(); // Mod+Enter is also an app chord; here it only means "draft".
-    void draftWithCopilot();
+    void draftWithStudioNilo();
   };
 
   const startDisabled = loading || isRunning;
   const newHarness = (
-    <Button size="lg" variant={COPILOT_ENABLED ? "secondary" : "primary"} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
+    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "secondary" : "primary"} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
       {t("studio.ov.newHarness")}
     </Button>
   );
   const openOhm = (
-    <Button size="lg" variant={COPILOT_ENABLED ? "ghost" : "secondary"} onClick={() => setLibraryOpen(true)} disabled={startDisabled} icon={<FolderOpen size={14} aria-hidden />}>
+    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "ghost" : "secondary"} onClick={() => setLibraryOpen(true)} disabled={startDisabled} icon={<FolderOpen size={14} aria-hidden />}>
       {t("studio.ov.openOhm")}
     </Button>
   );
@@ -152,21 +152,21 @@ export function StudioOverview() {
   return (
     <section aria-labelledby="studio-heading" className="h-full min-w-0 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
       <div className="mx-auto w-full max-w-[1040px]">
-        {COPILOT_ENABLED ? (
+        {STUDIO_NILO_ENABLED ? (
           <header className="max-w-[760px]">
             <h1 id="studio-heading" className="t-display text-display text-ink wrap-anywhere">{t("studio.ov.title")}</h1>
-            <p className="mt-2 text-title leading-6 text-ink-mute">{t("studio.ov.heroCopilot")}</p>
-            <form onSubmit={(e) => void draftWithCopilot(e)} className="oh-agent-composer mt-5">
+            <p className="mt-2 text-title leading-6 text-ink-mute">{t("studio.ov.heroStudioNilo")}</p>
+            <form onSubmit={(e) => void draftWithStudioNilo(e)} className="oh-agent-composer mt-5">
               <label htmlFor="studio-describe" className="sr-only">{t("studio.ov.describeLabel")}</label>
               <textarea
                 id="studio-describe"
                 value={prompt}
-                onChange={(e) => { setPrompt(e.target.value); if (copilotError) setCopilotError(""); }}
+                onChange={(e) => { setPrompt(e.target.value); if (studioNiloError) setStudioNiloError(""); }}
                 onKeyDown={onPromptKey}
                 maxLength={PROMPT_LIMIT}
                 rows={3}
                 placeholder={t("studio.ov.describePlaceholder")}
-                aria-describedby={copilotError ? "studio-describe-error" : undefined}
+                aria-describedby={studioNiloError ? "studio-describe-error" : undefined}
                 className="block min-h-22 w-full resize-y rounded-t-composer bg-transparent px-4 pb-2 pt-4 text-reading text-ink placeholder:text-ink-mute focus-visible:outline-hidden"
               />
               <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
@@ -179,7 +179,7 @@ export function StudioOverview() {
                 </div>
               </div>
             </form>
-            {copilotError && <Notice tone="fault" className="mt-3"><span id="studio-describe-error">{copilotError}</span></Notice>}
+            {studioNiloError && <Notice tone="fault" className="mt-3"><span id="studio-describe-error">{studioNiloError}</span></Notice>}
           </header>
         ) : (
           <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">

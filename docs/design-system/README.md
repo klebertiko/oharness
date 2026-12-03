@@ -28,7 +28,7 @@ OHarness is an everyday agent workspace with a visual Graph Engineering Studio i
 
 - Sentence case everywhere. Uppercase only for a one-word `t-label` group name, never in a list.
 - Say what is missing and what to do: "Paste an Anthropic key to send", never "Unavailable". Say what happened and what the person can do next: "Couldn't reach the sidecar. Retry, or open Providers."
-- Second person, present tense, no exclamation marks. No emoji. The product is **Studio**, **Chats**, **Providers**, **Nilo**, **Export OHM** and **Import OHM**; never "framework", "template", "preset", "sample" or "Copilot".
+- Second person, present tense, no exclamation marks. No emoji. The product is **Studio**, **Chats**, **Providers**, **Nilo**, **Export OHM** and **Import OHM**; never "framework", "template", "preset", "sample" or "Nilo".
 - Machine data (ids, model names, paths, keys, durations) is set in `t-meta` or `t-code`, never in prose styles.
 - Labels name the thing, not the action's mood: "Use in chat", "Export OHM", "Continue editing".
 

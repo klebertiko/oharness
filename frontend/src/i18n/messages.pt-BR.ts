@@ -321,7 +321,7 @@ export const ptBR: Record<MessageKey, string> = {
   "studio.ov.newHarness": "Novo harness",
   "studio.ov.openOhm": "Abrir .ohm",
   "studio.ov.title": "Harness Studio",
-  "studio.ov.heroCopilot": "Diga o que o harness deve fazer. O Nilo monta o grafo; você revisa cada mudança.",
+  "studio.ov.heroStudioNilo": "Diga o que o harness deve fazer. O Nilo monta o grafo; você revisa cada mudança.",
   "studio.ov.describeLabel": "Descreva o harness que você quer",
   "studio.ov.describePlaceholder": "Descreva o harness que você quer… por exemplo: pesquisar um tema, redigir um resumo e passar por uma revisão antes de uma pessoa aprovar.",
   "studio.ov.toDraft": "para montar",

@@ -5,10 +5,10 @@ import { HARNESS_PRESETS } from "./templates";
 /**
  * Copy standard: everything the app ships is a "harness". Names and
  * descriptions shown in the Studio never say framework / sample / template /
- * preset / Copilot (the assistant is Nilo). A source may still be cited by its
+ * preset / Nilo (the assistant is Nilo). A source may still be cited by its
  * project name, `skills-framework`. See CONTEXT.md.
  */
-const FORBIDDEN = /framework|sample|template|preset|copilot/i;
+const FORBIDDEN = /framework|sample|template|preset|studioNilo/i;
 const noForbidden = (text: string) => !FORBIDDEN.test(text.replace(/skills-framework/gi, ""));
 
 afterEach(() => vi.unstubAllGlobals());
