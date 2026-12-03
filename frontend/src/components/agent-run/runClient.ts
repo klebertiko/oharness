@@ -126,6 +126,8 @@ export interface DirectRunPayload {
     /** What the screen shows; the sidecar uses the stricter of this and the stored mode. */
     permission_mode?: PermissionMode;
   };
+  /** Earlier turns of this chat. Absent means the message stands alone. */
+  context?: { thread_id: string; turns: { role: "user" | "assistant"; content: string }[] };
 }
 
 /** Harness-off path — one adapter turn via `/execute/direct`. */
