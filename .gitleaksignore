@@ -50,3 +50,8 @@ dbb2cd65d9c80c916dc1aa48b11b5cf254a79ac5:frontend/src/components/sidebar/FieldAs
 # of this note matched the same rule. The squash merge drops that commit, and the
 # line can go once nothing on any branch contains it.
 fc1e505e46ced14b12a27a1989f52d3e2b8c7776:.gitleaksignore:generic-api-key:46
+# Reason/JSONL redaction fixtures (#301/#302). Each value is a synthetic
+# secret-shaped string that proves the adapter redacts it before it reaches
+# the transcript. Test data only; not live credentials.
+2ff258f16c9f0a386c9480cd8b8194a2e4c90912:backend/tests/fixtures/openai_sse/reasoning_with_secret.sse:generic-api-key:3
+2ff258f16c9f0a386c9480cd8b8194a2e4c90912:backend/tests/fixtures/codex_jsonl/secret_in_output.jsonl:generic-api-key:2

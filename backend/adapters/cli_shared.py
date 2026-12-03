@@ -275,6 +275,31 @@ async def _feed_stdin(proc: "asyncio.subprocess.Process", data: bytes | None) ->
             pass
 
 
+async def _spawn_cli(
+    argv: list[str],
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    stdin: str | None,
+) -> "asyncio.subprocess.Process":
+    """The single audited spawn point for CLI adapters (never a shell).
+
+    ``run_cli`` and ``stream_cli_stdout_lines`` both start their child here so
+    the argv/cwd/env/stdin contract lives in one place.
+    """
+    # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+    # nosemgrep: python.lang.security.audit.dangerous-asyncio-create-exec-audit
+    proc = await asyncio.create_subprocess_exec(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+        *argv,
+        cwd=str(cwd),
+        env=env,
+        stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    return proc
+
+
 async def stream_cli_stdout_lines(
     argv: list[str],
     *,
@@ -293,16 +318,7 @@ async def stream_cli_stdout_lines(
     """
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
-    # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
-    # nosemgrep: python.lang.security.audit.dangerous-asyncio-create-exec-audit
-    proc = await asyncio.create_subprocess_exec(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
-        *argv,
-        cwd=str(cwd),
-        env=env,
-        stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    proc = await _spawn_cli(argv, cwd=cwd, env=env, stdin=stdin)
     err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
     input_bytes = stdin.encode("utf-8") if stdin is not None else None
     feed_task = asyncio.create_task(_feed_stdin(proc, input_bytes))
@@ -428,16 +444,7 @@ async def run_cli(
     None the child's stdin is explicitly closed (DEVNULL), never left to
     inherit the sidecar's own stdin.
     """
-    # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
-    # nosemgrep: python.lang.security.audit.dangerous-asyncio-create-exec-audit
-    proc = await asyncio.create_subprocess_exec(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
-        *argv,
-        cwd=str(cwd),
-        env=env,
-        stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE,
-    )
+    proc = await _spawn_cli(argv, cwd=cwd, env=env, stdin=stdin)
     out_task = asyncio.create_task(_read_capped(proc.stdout, max_stream_bytes))
     err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
     input_bytes = stdin.encode("utf-8") if stdin is not None else None

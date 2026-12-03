@@ -5,7 +5,6 @@ import asyncio
 from pathlib import Path
 
 import httpx
-import pytest
 
 from adapters.anthropic_gateway import AnthropicGatewayAdapter
 from adapters.base import AdapterConfig
