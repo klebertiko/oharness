@@ -17,7 +17,7 @@ from dataclasses import replace
 import pytest
 
 import engine
-from adapters.base import AdapterConfig, AgentAdapter
+from adapters.base import AdapterConfig
 from engine import STATUS_COMPLETE, STATUS_STOPPED, RunControl, execute_harness
 from flow.adapter import FlowAdapter
 from flow.governor import FlowState, get_governor, reset_governor_for_tests
