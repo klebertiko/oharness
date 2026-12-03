@@ -206,13 +206,14 @@ fn is_app_navigation(url: &tauri::Url, dev_url: Option<&tauri::Url>) -> bool {
     }
 }
 
-/// The only pages the app hands to the system browser: the providers' docs
-/// links (`frontend/src/components/providers/catalog.ts`, pinned by a test).
+/// The only pages the app hands to the system browser: the providers' docs and setup guides
+/// (`frontend/src/components/providers/catalog.ts` and `guide.ts`, pinned by a test).
 /// Opening arbitrary refused URLs would turn the guard into an exfiltration
 /// channel (`location = "https://x/?t=" + token`), so the match is exact.
 // Every link the Providers screen opens in the system browser: `docs`, `installUrl` and `billingUrl` of
-// `frontend/src/components/providers/catalog.ts` (a test keeps the two lists equal). Exact match, no wildcard.
-const CATALOG_URLS: [&str; 9] = [
+// `frontend/src/components/providers/catalog.ts`, and each setup guide of `guide.ts` (a test keeps the
+// lists equal). Exact match, no wildcard.
+const CATALOG_URLS: [&str; 20] = [
     "https://docs.anthropic.com",
     "https://code.claude.com/docs/en/setup",
     "https://cursor.com/docs/cli/overview",
@@ -222,6 +223,17 @@ const CATALOG_URLS: [&str; 9] = [
     "https://platform.openai.com/docs",
     "https://docs.ollama.com",
     "https://openrouter.ai/docs",
+    "https://docs.x.ai",
+    "https://api-docs.deepseek.com",
+    "https://ai.google.dev/gemini-api/docs/openai",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/anthropic.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/openai.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/cursor.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/ollama.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/openrouter.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/xai.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/deepseek.md",
+    "https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/gemini.md",
 ];
 
 fn is_catalog_link(url: &tauri::Url) -> bool {
@@ -651,6 +663,23 @@ mod tests {
             .filter(|u| !u.is_empty())
             .map(|u| url(u).to_string())
             .collect();
+        // Each provider's setup guide (`guide.ts`): a base on GitHub and the providers that have one.
+        let guide = include_str!("../../frontend/src/components/providers/guide.ts");
+        let base = guide
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("const GUIDES = \""))
+            .and_then(|rest| rest.split('"').next())
+            .expect("guide.ts names its base");
+        let guided = guide
+            .lines()
+            .find_map(|l| l.trim().strip_prefix("const GUIDED = new Set(["))
+            .expect("guide.ts lists the guided providers");
+        let ids: Vec<&str> = guided.split('"').skip(1).step_by(2).collect();
+        assert!(!ids.is_empty());
+        in_catalog.extend(
+            ids.iter()
+                .map(|id| url(&format!("{base}/{id}.md")).to_string()),
+        );
         in_catalog.sort();
         in_catalog.dedup();
         let mut allowed: Vec<String> = CATALOG_URLS.iter().map(|u| url(u).to_string()).collect();
