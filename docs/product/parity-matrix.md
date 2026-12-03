@@ -92,8 +92,8 @@ Cada célula resume em palavras próprias o que a página descreve; nenhum trech
 | E3 | CL ✓, CU ✓, CX ✓ | Plugins e marketplace | **fora de escopo\*** (Skills e MCP cobrem o caso; sem marketplace). | — |
 | E4 | CU ✓ (Rules), CL ✓ (instruções e memórias), CX ? | Instruções persistentes do workspace | **issue #317.** O Cowork guarda instruções num campo; o chat não lê arquivo do workspace. | `cowork/CoworkPanel.tsx` |
 | E5 | WF ✓ (memória na lista de capacidades), CU ◐ (herdado de `bar-cursor.md`, não reverificado), CL ✓ (instruções e memórias) | Memória por agente | **main** (#259 fechada). A configuração da Forja mostra a memória de cada agente. | `docs/forja/control-room.md` |
-| E6 | CU ✓ (subagentes e agentes custom), WF ✓ | Agentes custom | **main** (#258 fechada). Um agente com `role: custom` vive em `.oharness/forja`. O nó Delegate da UI continua na **issue #318.** | `docs/forja/agents.md` |
-| E7 | — (consistência interna) | Nó Delegate citado pela UI mas inexistente no schema | **issue #318.** Item ainda aberto do audit de 2026-09-10. | `providers/catalog.ts` |
+| E6 | CU ✓ (subagentes e agentes custom), WF ✓ | Agentes custom | **main** (#258 fechada). Um agente com `role: custom` vive em `.oharness/forja`. | `docs/forja/agents.md` |
+| E7 | — (consistência interna) | Nó Delegate citado pela UI mas inexistente no schema | **main** (#318). O copy de Providers/catálogo/i18n deixa de citar o nó inexistente e diz o caminho real: chat e nós Agent usam outro provedor; Cursor permanece agent-only (WSL2 no Windows). | `providers/catalog.ts`, `providers/phantomNodeCopy.test.ts` |
 
 ## F. Ferramentas de IDE e navegador
 
@@ -142,7 +142,7 @@ Não havia linha na matriz de 2026-10-29. O que está na `main` é o conselho po
 
 ## O que mudou desde as pesquisas antigas
 
-Do gap audit de 2026-09-10, estes itens já estão na `main`: histórico de runs (Activity), indicador de pensamento com tempo, adaptadores de Cursor e OpenRouter, modos de permissão, diff por turno, gasto e orçamento (Providers), workspace do chat, comandos `/`, hooks, subagentes, fila. A tela de Pull requests e a de Automations deixaram de existir na UI. O botão sem ação de Providers saiu com a tela refeita. Continua aberto o nó Delegate (#318).
+Do gap audit de 2026-09-10, estes itens já estão na `main`: histórico de runs (Activity), indicador de pensamento com tempo, adaptadores de Cursor e OpenRouter, modos de permissão, diff por turno, gasto e orçamento (Providers), workspace do chat, comandos `/`, hooks, subagentes, fila. A tela de Pull requests e a de Automations deixaram de existir na UI. O botão sem ação de Providers saiu com a tela refeita. A promessa do nó Delegate inexistente saiu com #318 (copy honesto; sem nó novo).
 
 Em 2026-11-12 (main @ `f19ea647`), a reconciliação da R-DOC-01: a UI de worktree está na main (PR #294, #275 fechada). O pacote B da Forja está na main (#255 e #264 a #269): work item, conector GitHub, receptor de webhook, automações no backend e na CLI, MCP local e `oharness forja`. Os conectores que não são GitHub são esqueletos. A sala de controle, a caixa de entrada, as métricas, a definição, o foreman, os agentes e o módulo do runner também estão na main (#256 a #263 e #332); a fatia 1 do despacho (#468) já usa o runner, e falta ligar a rota e o laço de modelo (#440 aberta; G5 conferida de novo na `main` @ `87cee4ba` em 2026-11-16). As células DS foram confirmadas pela documentação pública em 2026-11-04, não pelo desktop instalado. O Flow de regras está na main (ADR 0065); o Flow global não (épico #357, S1 #358). O catálogo de idioma cobre shell, chat, Studio e a Forja; a #279 segue aberta. O nome do controle de chat é modos de permissão.
 

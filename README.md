@@ -103,7 +103,7 @@ Five vendors. Anthropic and OpenAI connect through the CLI you are already signe
 | **OpenAI** | Local `codex` CLI (`codex login`) | Runs on your ChatGPT subscription. Shell commands go through a read-only sandbox. |
 | **OpenRouter** | API key (`sk-or-…`) | You pick a route, an ordered model preference, not a single model. |
 | **Ollama** | Local daemon, default `http://127.0.0.1:11434/v1`, no key | Ollama Cloud is a separate connection. |
-| **Cursor** | Local `cursor-agent` CLI (`cursor-agent login`) | Agent-only: an LLM node cannot use it, a Delegate node can. On Windows it runs inside WSL2 (distro `Ubuntu-24.04` by default, override with `OHARNESS_CURSOR_WSL_DISTRO`); the native Windows `cursor-agent` stays blocked. |
+| **Cursor** | Local `cursor-agent` CLI (`cursor-agent login`) | Agent-only: chat and Agent nodes cannot use it yet — pick another provider for those. On Windows it runs inside WSL2 (distro `Ubuntu-24.04` by default, override with `OHARNESS_CURSOR_WSL_DISTRO`); the native Windows `cursor-agent` stays blocked. |
 
 **Connections you create.** Besides the five vendors, you can add your own connection of two kinds: **OpenAI-compatible** (any server with the OpenAI chat-completions API, such as vLLM, LM Studio or a company gateway) and **Anthropic gateway** (a server with Anthropic's Messages API). For now you create one through the sidecar API; it then shows in Providers like any other connection, where you paste its key:
 
