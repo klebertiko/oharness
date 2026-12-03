@@ -3,8 +3,34 @@ import time
 import json
 from typing import AsyncIterator
 import httpx
+from sandbox.secrets import redact
 from .base import AgentAdapter, AdapterConfig, AdapterResult, ProbeResult
 from .catalog import MAX_CUSTOM_MODEL_LEN
+
+# Documented streaming reasoning fields only — never invent a trace.
+# DeepSeek: choices[].delta.reasoning_content
+#   https://api-docs.deepseek.com/api/create-chat-completion/
+# OpenRouter: choices[].delta.reasoning
+#   https://openrouter.ai/docs/guides/best-practices/reasoning-tokens
+# Ollama OpenAI-compat: choices[].delta.reasoning (Delta.Reasoning in openai.go)
+#   https://github.com/ollama/ollama/blob/main/openai/openai.go
+_REASON_DELTA_KEYS = ("reasoning_content", "reasoning", "thinking")
+
+
+def _redacted_text(value: object) -> str | None:
+    if not isinstance(value, str) or not value:
+        return None
+    cleaned, _ = redact(value)
+    return cleaned
+
+
+def delta_reason_text(delta: dict) -> str | None:
+    """First non-empty documented reasoning field on a chat-completions delta."""
+    for key in _REASON_DELTA_KEYS:
+        text = _redacted_text(delta.get(key))
+        if text is not None:
+            return text
+    return None
 
 DEFAULT_ENDPOINTS = {
     "ollama": "http://host.docker.internal:11434/v1",
@@ -40,12 +66,12 @@ class OpenAICompatibleAdapter(AgentAdapter):
         self._transport = transport
 
     async def stream_events(self, prompt: str, config: AdapterConfig) -> AsyncIterator[dict]:
-        """Harness nodes, subagents and simple turns: the text, then the provider's usage report when it sends one."""
+        """Harness nodes, subagents and simple turns: reason/text, then usage when reported."""
         messages = [{'role': 'system', 'content': config.system_prompt}] if config.system_prompt else []
         messages.append({'role': 'user', 'content': prompt})
         yield {'kind': 'phase', 'phase': 'writing', 'detail': config.model or config.adapter}
         async for event in self.stream_turn(messages, config):
-            if event['kind'] in ('text', 'usage'):
+            if event['kind'] in ('reason', 'text', 'usage'):
                 yield event
 
     async def stream_turn(self, messages: list[dict], config: AdapterConfig, tools: list[dict] | None = None) -> AsyncIterator[dict]:
@@ -78,8 +104,12 @@ class OpenAICompatibleAdapter(AgentAdapter):
                     if not choices:
                         continue
                     delta = choices[0].get('delta') or {}
-                    if delta.get('content'):
-                        yield {'kind': 'text', 'text': delta['content']}
+                    reason = delta_reason_text(delta)
+                    if reason is not None:
+                        yield {'kind': 'reason', 'text': reason}
+                    content = _redacted_text(delta.get('content'))
+                    if content is not None:
+                        yield {'kind': 'text', 'text': content}
                     for fragment in delta.get('tool_calls') or []:
                         index = fragment.get('index', 0)
                         if not isinstance(index, int) or index < 0 or index >= 64:

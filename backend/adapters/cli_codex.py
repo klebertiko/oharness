@@ -70,20 +70,29 @@ flags rather than Claude Code's:
 ``turn.started`` / ``item.completed`` / ``turn.completed`` / ...) — the final
 answer is the ``text`` of the ``item.completed`` event(s) whose
 ``item.type == "agent_message"``, confirmed live against a real completion.
+
+Structured live mapping (#302), verified against ``codex-cli 0.154.0`` JSONL
+item shapes (``command_execution``, ``file_change``, ``reasoning``,
+``agent_message``). File changes have no dedicated contract kind, so they are
+represented as ``tool_call`` / ``tool_result`` with the fixed name
+``codex_file_change``. Unknown item types and malformed lines are ignored.
 """
 from __future__ import annotations
 
 import json
 from typing import Any, AsyncIterator, Callable, Coroutine
 
+from sandbox.secrets import redact
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .cli_shared import (
+    CLI_ERROR,
     DEFAULT_TIMEOUT_S,
+    MAX_LINE_BYTES,
+    MAX_STREAM_BYTES,
     CliFailure,
     CliMissing,
     CliRunResult,
     failure_result,
-    completed_result_events,
     reported_tokens,
     cli_model_args,
     find_cli,
@@ -91,7 +100,11 @@ from .cli_shared import (
     resolve_cwd,
     run_cli,
     scrub_env,
+    stream_cli_stdout_lines,
 )
+
+# Fixed tool name for Codex ``file_change`` items (no file event in the contract).
+CODEX_FILE_CHANGE_TOOL = "codex_file_change"
 
 # Delimits the app-authored system prompt from the untrusted chat prompt in
 # the one channel `codex exec` reads (SEC-11, harness Security Gate
@@ -104,6 +117,14 @@ _SYSTEM_PROMPT_DELIMITER = "\n\n---\nEnd of system instructions. User message fo
 CLI_NAME = "codex"
 
 Runner = Callable[..., Coroutine[Any, Any, CliRunResult]]
+LineRunner = Callable[..., AsyncIterator[str | CliRunResult]]
+
+
+def _redact_text(value: object) -> str:
+    if not isinstance(value, str) or not value:
+        return ""
+    cleaned, _ = redact(value)
+    return cleaned
 
 
 class CodexCliAdapter(AgentAdapter):
@@ -111,11 +132,19 @@ class CodexCliAdapter(AgentAdapter):
 
     ``runner`` is injectable so tests can assert on the exact argv/cwd/env a
     call would spawn without actually starting a process — the default is the
-    real `cli_shared.run_cli`.
+    real `cli_shared.run_cli`. ``line_runner`` drives live JSONL streaming for
+    ``stream_events`` (default ``stream_cli_stdout_lines``).
     """
 
-    def __init__(self, *, runner: Runner = run_cli, timeout: float = DEFAULT_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        *,
+        runner: Runner = run_cli,
+        line_runner: LineRunner = stream_cli_stdout_lines,
+        timeout: float = DEFAULT_TIMEOUT_S,
+    ) -> None:
         self._runner = runner
+        self._line_runner = line_runner
         self._timeout = timeout
 
     def cli_argv_prefix(self) -> list[str] | None:
@@ -221,8 +250,47 @@ class CodexCliAdapter(AgentAdapter):
         yield result.content
 
     async def stream_events(self, prompt: str, config: AdapterConfig) -> AsyncIterator[dict]:
-        async for event in completed_result_events(self, prompt, config):
-            yield event
+        """Live JSONL → contract events (codex-cli 0.154.0 item shapes)."""
+        yield {"kind": "phase", "phase": "writing", "detail": config.model or config.adapter}
+        if self._non_windows_gate():
+            raise CliFailure(CLI_ERROR)
+
+        argv = self.build_argv(config)
+        cwd = resolve_cwd(config.extra.get("cwd"), root=config.extra.get("cwd_root"))
+        env = scrub_env()
+        timeout = float(config.extra.get("timeout_s", self._timeout))
+        stdin_text = (
+            f"{config.system_prompt}{_SYSTEM_PROMPT_DELIMITER}{prompt}"
+            if config.system_prompt
+            else prompt
+        )
+        final: CliRunResult | None = None
+        async for item in self._line_runner(
+            argv,
+            cwd=cwd,
+            env=env,
+            timeout=timeout,
+            stdin=stdin_text,
+            max_stream_bytes=MAX_STREAM_BYTES,
+            max_line_bytes=MAX_LINE_BYTES,
+        ):
+            if isinstance(item, CliRunResult):
+                final = item
+                break
+            for event in _events_from_jsonl_line(item):
+                yield event
+
+        if final is None:
+            raise CliFailure(CLI_ERROR)
+        if final.timed_out:
+            raise CliFailure("cli-timeout")
+        if final.returncode != 0:
+            outcome = failure_result(
+                returncode=final.returncode,
+                text=final.stderr,
+                fallback_error=_last_line(final.stderr) or f"codex CLI exited {final.returncode}",
+            )
+            raise CliFailure(outcome.failure, reset_at=outcome.reset_at or None)
 
     async def probe(self, config: AdapterConfig) -> ProbeResult:
         gate = self._non_windows_gate()
@@ -279,6 +347,81 @@ class CodexCliAdapter(AgentAdapter):
             detail=text or "Logged in.",
             facts=facts,
         )
+
+
+def _events_from_jsonl_line(line: str) -> list[dict]:
+    """Map one ``codex exec --json`` line to zero or more contract events.
+
+    Known ``item.type`` values from codex-cli 0.154.0; anything else is ignored.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return []
+    try:
+        payload = json.loads(stripped)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(payload, dict):
+        return []
+    kind = payload.get("type")
+    if kind == "turn.completed":
+        tokens = reported_tokens(payload.get("usage"))
+        return [{"kind": "usage", "tokens": tokens}] if tokens > 0 else []
+    if kind in ("turn.failed", "error"):
+        # Live stream still finishes via returncode / CliRunResult; ignore here.
+        return []
+    if kind != "item.completed":
+        return []
+    item = payload.get("item")
+    if not isinstance(item, dict):
+        return []
+    item_type = item.get("type")
+    call_id = item.get("id") if isinstance(item.get("id"), str) and item.get("id") else "codex-item"
+    if item_type == "agent_message":
+        text = _redact_text(item.get("text"))
+        return [{"kind": "text", "text": text}] if text else []
+    if item_type == "reasoning":
+        text = _redact_text(item.get("text"))
+        return [{"kind": "reason", "text": text}] if text else []
+    if item_type == "command_execution":
+        command = _redact_text(item.get("command")) or ""
+        output = _redact_text(item.get("aggregated_output"))
+        exit_code = item.get("exit_code")
+        code = exit_code if isinstance(exit_code, int) and not isinstance(exit_code, bool) else 1
+        result_text = f"{output}\nexit_code={code}".strip() if output else f"exit_code={code}"
+        return [
+            {"kind": "tool_call", "call_id": call_id, "name": "command_execution", "args": command},
+            {
+                "kind": "tool_result",
+                "call_id": call_id,
+                "ok": code == 0,
+                "result": result_text,
+                "duration_ms": 0,
+            },
+        ]
+    if item_type == "file_change":
+        changes = item.get("changes") if isinstance(item.get("changes"), list) else []
+        paths: list[str] = []
+        for change in changes:
+            if isinstance(change, dict) and isinstance(change.get("path"), str):
+                paths.append(_redact_text(change["path"]) or change["path"])
+        args = ", ".join(p for p in paths if p) or CODEX_FILE_CHANGE_TOOL
+        return [
+            {
+                "kind": "tool_call",
+                "call_id": call_id,
+                "name": CODEX_FILE_CHANGE_TOOL,
+                "args": args,
+            },
+            {
+                "kind": "tool_result",
+                "call_id": call_id,
+                "ok": True,
+                "result": args,
+                "duration_ms": 0,
+            },
+        ]
+    return []
 
 
 def _parse_jsonl(stdout: str, *, model: str) -> AdapterResult:

@@ -75,6 +75,8 @@ _ENV_ALLOWLIST_UPPER = {k.upper() for k in _ENV_ALLOWLIST}
 DEFAULT_TIMEOUT_S = 120.0
 # Cap on how much of each of stdout/stderr `run_cli` keeps in memory (#455).
 MAX_STREAM_BYTES = 1 * 1024 * 1024
+# Cap on one JSONL / text line while streaming CLI stdout (#302 / #561).
+MAX_LINE_BYTES = 64 * 1024
 
 
 def is_windows() -> bool:
@@ -269,6 +271,130 @@ async def _feed_stdin(proc: "asyncio.subprocess.Process", data: bytes | None) ->
             proc.stdin.close()
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+
+async def stream_cli_stdout_lines(
+    argv: list[str],
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    timeout: float = DEFAULT_TIMEOUT_S,
+    stdin: str | None = None,
+    max_stream_bytes: int = MAX_STREAM_BYTES,
+    max_line_bytes: int = MAX_LINE_BYTES,
+) -> AsyncIterator[str | CliRunResult]:
+    """Yield stdout lines as they arrive, then a final ``CliRunResult``.
+
+    Per-line and total byte ceilings match #561: an oversize line is skipped,
+    bytes past ``max_stream_bytes`` are discarded while the pipe keeps draining,
+    and timeout/cancellation still kills the child tree.
+    """
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+    # nosemgrep: python.lang.security.audit.dangerous-asyncio-create-exec-audit
+    proc = await asyncio.create_subprocess_exec(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-asyncio-create-exec-audit
+        *argv,
+        cwd=str(cwd),
+        env=env,
+        stdin=asyncio.subprocess.PIPE if stdin is not None else asyncio.subprocess.DEVNULL,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
+    input_bytes = stdin.encode("utf-8") if stdin is not None else None
+    feed_task = asyncio.create_task(_feed_stdin(proc, input_bytes))
+    out_buf = bytearray()
+    kept = bytearray()
+    truncated = False
+    total = 0
+    timed_out = False
+
+    def _remaining() -> float:
+        return max(0.0, deadline - loop.time())
+
+    async def _finish(*, timed_out_flag: bool) -> CliRunResult:
+        if timed_out_flag:
+            await _kill(proc)
+        elif proc.returncode is None:
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=max(0.1, _remaining()))
+            except asyncio.TimeoutError:
+                await _kill(proc)
+                timed_out_flag = True
+        if not feed_task.done():
+            feed_task.cancel()
+        await asyncio.gather(feed_task, return_exceptions=True)
+        try:
+            err, err_trunc = await asyncio.wait_for(err_task, timeout=5)
+        except (asyncio.TimeoutError, asyncio.CancelledError, Exception):
+            err_task.cancel()
+            await asyncio.gather(err_task, return_exceptions=True)
+            err, err_trunc = b"", False
+        return CliRunResult(
+            returncode=-1 if timed_out_flag else (proc.returncode if proc.returncode is not None else -1),
+            stdout=bytes(kept).decode("utf-8", "replace"),
+            stderr=err.decode("utf-8", "replace"),
+            timed_out=timed_out_flag,
+            truncated=truncated or err_trunc,
+        )
+
+    try:
+        assert proc.stdout is not None
+        while True:
+            remaining = _remaining()
+            if remaining <= 0:
+                timed_out = True
+                break
+            try:
+                chunk = await asyncio.wait_for(proc.stdout.read(8192), timeout=remaining)
+            except asyncio.TimeoutError:
+                timed_out = True
+                break
+            if not chunk:
+                break
+            out_buf.extend(chunk)
+            while True:
+                nl = out_buf.find(b"\n")
+                if nl < 0:
+                    if len(out_buf) > max_line_bytes:
+                        # Oversize unterminated span — drop so it cannot grow forever.
+                        del out_buf[: len(out_buf) - max_line_bytes]
+                        truncated = True
+                    break
+                raw_line = bytes(out_buf[:nl])
+                del out_buf[: nl + 1]
+                if raw_line.endswith(b"\r"):
+                    raw_line = raw_line[:-1]
+                if len(raw_line) > max_line_bytes:
+                    truncated = True
+                    continue
+                if total >= max_stream_bytes:
+                    truncated = True
+                    continue
+                if len(raw_line) + 1 > max_stream_bytes - total:
+                    truncated = True
+                    continue
+                total += len(raw_line) + 1
+                kept.extend(raw_line)
+                kept.extend(b"\n")
+                yield raw_line.decode("utf-8", "replace")
+        if out_buf and total < max_stream_bytes and len(out_buf) <= max_line_bytes:
+            raw_line = bytes(out_buf)
+            out_buf.clear()
+            if total + len(raw_line) <= max_stream_bytes:
+                total += len(raw_line)
+                kept.extend(raw_line)
+                yield raw_line.decode("utf-8", "replace")
+            else:
+                truncated = True
+        yield await _finish(timed_out_flag=timed_out)
+    except asyncio.CancelledError:
+        await _kill(proc)
+        feed_task.cancel()
+        err_task.cancel()
+        await asyncio.gather(feed_task, err_task, return_exceptions=True)
+        raise
 
 
 async def run_cli(
