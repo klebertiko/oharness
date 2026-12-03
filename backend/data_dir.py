@@ -50,7 +50,7 @@ def _is_link(path: Path) -> bool:
 
 def _ensure(path: Path, *, explicit: bool) -> None:
     """Create `path` private to the person when it does not exist; leave an existing folder exactly as it is."""
-    from security import sidecar_token  # late: this module must stay importable before the backend package layout is on sys.path
+    from security import owner_acl  # late: this module must stay importable before the backend package layout is on sys.path
 
     try:
         if _is_link(path) and not explicit:
@@ -70,7 +70,7 @@ def _ensure(path: Path, *, explicit: bool) -> None:
         raise
     except OSError:
         raise DataDirError("the data directory could not be created") from None
-    if not sidecar_token.restrict_to_current_user(path):
+    if not owner_acl.restrict_to_current_user(path):
         # Windows: the folder is empty here and sits under the person's own profile, which is private by default.
         _log.warning("could not restrict the OHarness data directory to the current user; check its permissions")
 
@@ -130,9 +130,9 @@ def _copy_file_atomic(src: Path, dest: Path, *, restrict: bool) -> None:
     try:
         shutil.copy2(src, tmp)
         if restrict:
-            from security import sidecar_token
+            from security import owner_acl
 
-            if not sidecar_token.restrict_to_current_user(tmp):
+            if not owner_acl.restrict_to_current_user(tmp):
                 raise OSError("could not restrict the migrated file")
             if os.name != "nt":
                 os.chmod(tmp, 0o600)
@@ -141,6 +141,7 @@ def _copy_file_atomic(src: Path, dest: Path, *, restrict: bool) -> None:
         try:
             tmp.unlink(missing_ok=True)
         except OSError:
+            # Best-effort cleanup of the temp file before re-raising the original error.
             pass
         raise
 
