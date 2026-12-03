@@ -51,7 +51,7 @@ def _token_dir() -> Path:
 
     # Sidecar token lives under the unified data directory. The old
     # `%LOCALAPPDATA%/OHarness/sidecar.token` is not migrated: a fresh token is
-    # minted here (ADR 0072). resolve_data_dir creates the folder when needed.
+    # minted here (ADR 0073). resolve_data_dir creates the folder when needed.
     return resolve_data_dir()
 
 

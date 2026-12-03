@@ -1,4 +1,4 @@
-# ADR 0072 — Demais caminhos sob o diretório de dados único
+# ADR 0073 — Demais caminhos sob o diretório de dados único
 
 Status: aceita. Segue #409 / PR #446 (`resolve_data_dir`) e fecha #454.
 

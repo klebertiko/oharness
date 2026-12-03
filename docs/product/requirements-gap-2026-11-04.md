@@ -143,7 +143,7 @@ Catálogo: 5 vendors e 6 conexões semeadas (Anthropic, OpenAI, Cursor, OpenRout
 
 1. O login é feito pelo usuário, no terminal (`claude login`, `codex login`, `cursor-agent login`). O OHarness nunca chama login; a UI só copia o comando.
 2. O subprocesso nasce por `create_subprocess_exec` com argv em lista, sem shell. O prompt vai só por stdin. O ambiente herdado é uma allowlist (`scrub_env`: PATH, perfil do usuário, diretórios de dados, temporários); nenhuma variável de credencial passa, então autenticar por variável de ambiente não funciona, só a sessão em disco.
-3. O `cwd` é validado dentro da pasta de trabalho dos CLIs (`%LOCALAPPDATA%\OHarness\cli-runs`) ou de uma raiz de projeto registrada; há timeout (120 s Claude e Codex, 600 s Cursor) e a árvore de processos é encerrada.
+3. O `cwd` é validado dentro da pasta de trabalho dos CLIs (`{dataDir}/cli-runs`, ADR 0073 — antes `%LOCALAPPDATA%\OHarness\cli-runs`) ou de uma raiz de projeto registrada; há timeout (120 s Claude e Codex, 600 s Cursor) e a árvore de processos é encerrada.
 4. O probe nunca gasta token: `claude auth status`, `codex login status`, `cursor-agent status --format json`.
 5. A resolução não lê o cofre para `kind=cli` (`api_key` fica vazio). O OHarness guarda só metadados da linha (`provider_connections`, `secret_ref` nulo); e-mail e plano lidos pelo probe ficam só em memória no front.
 6. Os CLIs rodam restritos: Claude com tools desligadas, sem MCP, sem settings do usuário e sem persistência de sessão; Codex em read-only, sem config nem regras do usuário, efêmero; Cursor com `--trust` e `--force` (confiança no diretório e escrita liberada) e sempre com sandbox ligado.

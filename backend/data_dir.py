@@ -10,7 +10,7 @@ Project-local Forja definition trees (`.oharness/forja` inside a registered proj
 the project, not the app data directory.
 
 When a previous location still has data and the new path does not, this module copies once (never deletes the old copy). The
-sidecar token is the exception: a new token is minted under the unified directory; the old file is left alone (ADR 0072).
+sidecar token is the exception: a new token is minted under the unified directory; the old file is left alone (ADR 0073).
 
 Safety: every location must be absolute (a relative one would resolve against whatever the current directory happens to be);
 a directory this module creates is private to the person (POSIX `0700` from the first instant, a Windows ACL right after

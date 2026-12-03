@@ -92,7 +92,9 @@ async def _report() -> dict:
     except Exception:
         checks.append(_check("secretsStore", "fail", "cannot-open"))
     version = providers_cli._app_version()
-    checks.append(_check("sidecar", "skipped"))  # a running sidecar's port and token are not known here (#388/#397): the version is what the app carries
+    # Running sidecar port/token value unknown here (#388/#397). The token *file*
+    # would be `{dataDir}/sidecar.token` (ADR 0073); we never create or read it.
+    checks.append(_check("sidecar", "skipped"))
     facts, sandbox_check = _sandbox()
     checks.append(sandbox_check)
     connections, connection_check = [], _check("connections", "skipped")
