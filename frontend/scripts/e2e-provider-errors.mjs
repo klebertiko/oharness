@@ -31,7 +31,7 @@ await context.route('**/*', async route => {
     return route.fulfill({ contentType: 'text/event-stream', body: frames.map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join('') });
   }
   const responses = {
-    'GET /health': { status: 'ok' }, 'GET /flow/config': { enabled: false }, 'GET /chat/tools/permission': { thread_id: 'qa', mode: 'ask' }, 'GET /bundles/default': fixture,
+    'GET /health': { status: 'ok' }, 'GET /flow/config': { enabled: false }, 'GET /cordis/creator': { threadId: 't', enabled: false }, 'GET /chat/tools/permission': { thread_id: 'qa', mode: 'ask' }, 'GET /bundles/default': fixture,
     'GET /cowork/projects': { projects: [] }, 'GET /harnesses/': [], 'GET /bundles/examples': { examples: [] },
     'GET /providers/clis': { clis: [] }, 'GET /providers/usage-windows': { windows: [{ cli: 'claude', provider: 'anthropic', available: false, reason: 'not-exposed' }, { cli: 'codex', provider: 'openai', available: false, reason: 'unreadable' }, { cli: 'cursor', provider: 'cursor', available: false, reason: 'not-exposed' }] }, 'GET /providers/connections': { connections: [{ id: 'ollama-local', provider: 'ollama', label: 'QA local', enabled: true, residence: 'local', endpoint: 'http://127.0.0.1:11434', secretRef: null, defaultModel: 'qa-default' }] },
     'GET /usage/summary': { totalTokens: 0, totalCostUsd: 0, unpricedTokens: 0, byConnection: [], bySource: [], budget: { limitUsd: null, spentUsd: 0, remainingUsd: null, pct: null, state: 'unset' } },
