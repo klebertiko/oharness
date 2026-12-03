@@ -56,3 +56,13 @@ def test_a_human_only_route_refuses_the_agent_credential_and_not_the_persons(cli
     assert agent.status_code == 403 and agent.json()['detail']['code'] == 'human_only', (method, path, agent.status_code)
     person = client.request(method, url, headers=HUMAN, **body)
     assert not (person.status_code == 403 and person.json().get('detail', {}).get('code') == 'human_only'), (method, path)
+
+
+@pytest.mark.parametrize('levels', [60, 900, 5000])
+def test_a_secret_body_that_nests_too_deep_is_refused_cleanly(client, levels):
+    # Written by hand: the test itself must not recurse to build it.
+    body = '{"value": "' + 'k3Lm-Zq9' * 3 + '", "x": ' + '[' * levels + ']' * levels + '}'
+    resp = client.put('/factory/secrets/deep-one', content=body, headers={**HUMAN, 'content-type': 'application/json'})
+    assert resp.status_code == 422, resp.text
+    assert resp.json()['detail']['code'] == 'invalid_value'
+    assert 'deep-one' not in {row['name'] for row in client.get('/factory/secrets').json()['secrets']}
