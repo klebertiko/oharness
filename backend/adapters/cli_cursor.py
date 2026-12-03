@@ -84,6 +84,12 @@ CLI_NAME = "cursor-agent"
 # Delegated tasks run real tools and can take much longer than a chat turn.
 DEFAULT_TIMEOUT_S = 600.0
 
+# cursor-agent has no --system-prompt flag; fold instructions into stdin
+# with a delimiter so they stay distinct from the untrusted user prompt
+# (same SEC-10/SEC-11 posture as cli_codex). Required so Flow's layer A
+# preamble (and any node system_prompt) actually reaches the process.
+_SYSTEM_PROMPT_DELIMITER = "\n\n---\nEnd of system instructions. User message follows:\n---\n\n"
+
 Runner = Callable[..., Coroutine[Any, Any, CliRunResult]]
 
 WSL_DISTRO = "Ubuntu-24.04"
@@ -261,7 +267,14 @@ class CursorCliAdapter(AgentAdapter):
         cwd = resolve_cwd(config.extra.get("cwd"), root=config.extra.get("cwd_root"))
         env = scrub_env()
         timeout = float(config.extra.get("timeout_s", self._timeout))
-        result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=prompt)
+        # SEC-10/SEC-11: no CLI system-prompt flag; delimited stdin fold-in
+        # so Flow preamble and node constraints are not silently dropped.
+        stdin_text = (
+            f"{config.system_prompt}{_SYSTEM_PROMPT_DELIMITER}{prompt}"
+            if config.system_prompt
+            else prompt
+        )
+        result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=stdin_text)
 
         if result.timed_out:
             return AdapterResult(content="", error=f"cursor-agent timed out after {timeout:.0f}s", failure="cli-timeout")
