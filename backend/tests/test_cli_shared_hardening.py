@@ -12,8 +12,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from adapters import cli_cursor
 from adapters.cli_shared import (
     MAX_STREAM_BYTES,
+    _kill,
     find_cli,
     run_cli,
     scrub_env,
@@ -123,3 +125,38 @@ def test_find_cli_skips_relative_and_dot_path_entries(
         assert find_cli(planted.stem) is None
     else:
         assert find_cli(planted.name) is None
+
+
+# ── #458 taskkill uses scrub_env ──────────────────────────────────────────────
+
+
+def test_kill_taskkill_env_omits_sidecar_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("adapters.cli_shared.is_windows", lambda: True)
+    monkeypatch.setenv("OH_HUMAN_TOKEN", "human-secret")
+    monkeypatch.setenv("OH_SIDECAR_TOKEN", "sidecar-secret")
+    monkeypatch.setenv("PATH", os.environ.get("PATH", ""))
+
+    captured: dict = {}
+
+    async def fake_exec(*argv, **kwargs):
+        captured["argv"] = argv
+        captured["env"] = kwargs.get("env")
+        proc = AsyncMock()
+        proc.wait = AsyncMock(return_value=0)
+        return proc
+
+    monkeypatch.setattr("asyncio.create_subprocess_exec", fake_exec)
+
+    child = MagicMock()
+    child.returncode = None
+    child.pid = 4242
+    child.kill = MagicMock(side_effect=ProcessLookupError)
+    child.wait = AsyncMock(return_value=0)
+
+    asyncio.run(_kill(child))
+
+    assert captured["argv"][0] == "taskkill"
+    env = captured["env"]
+    assert env is not None
+    assert "OH_HUMAN_TOKEN" not in env
+    assert "OH_SIDECAR_TOKEN" not in env

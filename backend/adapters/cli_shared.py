@@ -330,6 +330,7 @@ async def _kill(proc: "asyncio.subprocess.Process") -> None:
     parent and keep running, unbounded, after this app has given up on the
     timeout. ``taskkill /T /F`` terminates the whole tree; it is a no-op
     with a nonzero exit if the process already exited, which is fine.
+    The killer inherits a scrubbed env so sidecar tokens never cross (#458).
     """
     if proc.returncode is not None:
         return
@@ -339,6 +340,7 @@ async def _kill(proc: "asyncio.subprocess.Process") -> None:
                 "taskkill", "/T", "/F", "/PID", str(proc.pid),
                 stdout=asyncio.subprocess.DEVNULL,
                 stderr=asyncio.subprocess.DEVNULL,
+                env=scrub_env(),
             )
             await asyncio.wait_for(killer.wait(), timeout=5)
         except (OSError, asyncio.TimeoutError):
