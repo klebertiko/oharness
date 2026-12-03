@@ -4,7 +4,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-
 from adapters.catalog import PROVIDERS, is_custom_provider
 from providers.plan import enumerated_plan
 
@@ -35,3 +34,11 @@ def test_each_provider_the_screen_creates_has_a_setup_guide() -> None:
     names = {path.stem for path in GUIDES.glob("*.md")}
     # Custom endpoints have no row on the screen, so they have no guide either.
     assert {p for p in PROVIDERS if not is_custom_provider(p)} == names
+
+
+def test_frontend_and_backend_catalogs_name_the_same_vendor_docs() -> None:
+    text = FRONTEND_CATALOG.read_text(encoding="utf-8")
+    docs = dict(re.findall(r'id: "([\w-]+)"[\s\S]*?docs: "([^"]*)"', text))
+    assert set(docs) == set(PROVIDERS)
+    for provider_id, spec in PROVIDERS.items():
+        assert docs[provider_id] == spec["docs"], provider_id

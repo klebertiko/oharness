@@ -65,8 +65,7 @@ SUCCESS = {
     "<detail>",
     "Reachable.",
     "<text or 'Logged in.'>",
-    "Logged in as {email or 'unknown'} ({plan or 'unknown'} plan).",
-    "Logged in as {email or 'unknown'}. Delegation only — no completion endpoint exists.",
+    "Signed in. Delegation only.",
 }
 
 FAILING_STATUS_CLASS = {401: "key-rejected", 403: "key-rejected", 402: "out-of-credits", 429: "rate-limited"}

@@ -185,7 +185,7 @@ PROVIDERS: dict[ProviderId, ProviderSpec] = {
         "endpoint": {"default": "https://api.x.ai/v1", "editable": False},
         "summary": "Chat models behind one API key.",
         "caveat": "The key is stored once and never shown again.",
-        "docs": "",
+        "docs": "https://docs.x.ai",
     },
     "deepseek": {
         "id": "deepseek",
@@ -199,7 +199,7 @@ PROVIDERS: dict[ProviderId, ProviderSpec] = {
         "endpoint": {"default": "https://api.deepseek.com", "editable": False},
         "summary": "Chat models behind one API key.",
         "caveat": "The key is stored once and never shown again.",
-        "docs": "",
+        "docs": "https://api-docs.deepseek.com",
     },
     "gemini": {
         "id": "gemini",
@@ -213,7 +213,7 @@ PROVIDERS: dict[ProviderId, ProviderSpec] = {
         "endpoint": {"default": "https://generativelanguage.googleapis.com/v1beta/openai", "editable": False},
         "summary": "Chat models behind one API key.",
         "caveat": "The key is stored once and never shown again.",
-        "docs": "",
+        "docs": "https://ai.google.dev/gemini-api/docs/openai",
     },
 }
 
