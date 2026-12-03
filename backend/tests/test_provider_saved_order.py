@@ -13,12 +13,14 @@ from typing import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete as sa_delete
 
 from adapters.base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from adapters.cli_shared import CLI_USAGE_LIMIT, CliFailure
 from database import SessionLocal
 from engine import RunControl, execute_harness
 from main import app
+from models import UsageRecord
 from providers.preference import failover_reason_class
 from providers.resolution import resolve_node_provider_with_failover
 from providers import store as connection_store
@@ -351,7 +353,11 @@ def test_engine_names_a_usage_limit_as_such_in_the_failover_signal(monkeypatch) 
 
 
 async def _set_budget(limit_usd: float | None) -> None:
+    """Earlier tests leave usage rows (some of unknown cost) in the shared ledger;
+    it is cleared so only this test's accounts decide what the cap does."""
     async with SessionLocal() as session:
+        await session.execute(sa_delete(UsageRecord))
+        await session.commit()
         await usage_tracking.set_budget_limit(session, limit_usd)
 
 

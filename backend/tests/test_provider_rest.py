@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 
-from adapters.catalog import PROVIDERS
+from adapters.catalog import PROVIDERS, is_custom_provider
 from providers.plan import enumerated_plan
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,6 +31,7 @@ def test_frontend_catalog_lists_the_backend_providers_with_the_same_credential_k
     assert cli == ["anthropic", "cursor", "openai"]
 
 
-def test_each_provider_has_a_setup_guide() -> None:
+def test_each_provider_the_screen_creates_has_a_setup_guide() -> None:
     names = {path.stem for path in GUIDES.glob("*.md")}
-    assert set(PROVIDERS) <= names
+    # Custom endpoints have no row on the screen, so they have no guide either.
+    assert {p for p in PROVIDERS if not is_custom_provider(p)} == names
