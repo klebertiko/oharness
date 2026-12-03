@@ -229,3 +229,41 @@ def test_cursor_present_in_wsl_missing(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda *_a, **_k: MagicMock(returncode=1),
     )
     assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
+
+def test_run_cli_timeout_covers_a_child_that_never_reads_stdin(tmp_path: Path) -> None:
+    # A large prompt to a child that sleeps without reading stdin fills the pipe;
+    # the stdin write must sit under the timeout instead of hanging run_cli.
+    script = tmp_path / "noread.py"
+    script.write_text("import time; time.sleep(30)\n", encoding="utf-8")
+
+    async def go():
+        return await run_cli(
+            [sys.executable, str(script)],
+            cwd=tmp_path,
+            env=scrub_env(),
+            timeout=2,
+            stdin="x" * (4 * 1024 * 1024),
+        )
+
+    result = asyncio.run(asyncio.wait_for(go(), timeout=20))
+    assert result.timed_out is True
+    assert result.returncode == -1
+
+
+def test_run_cli_child_exiting_before_reading_stdin_is_not_an_error(tmp_path: Path) -> None:
+    script = tmp_path / "early.py"
+    script.write_text("import sys; sys.stdout.write('done')\n", encoding="utf-8")
+
+    async def go():
+        return await run_cli(
+            [sys.executable, str(script)],
+            cwd=tmp_path,
+            env=scrub_env(),
+            timeout=10,
+            stdin="y" * (2 * 1024 * 1024),
+        )
+
+    result = asyncio.run(go())
+    assert result.returncode == 0
+    assert result.stdout == "done"
+    assert result.timed_out is False

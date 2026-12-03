@@ -197,7 +197,10 @@ def find_cli(name: str) -> str | None:
                     continue
                 if not windows and not os.access(path, os.X_OK):
                     continue
-                return str(path.resolve(strict=True))
+                # Absolute already (directory is absolute). No resolve(): app
+                # execution aliases on Windows are reparse points that a strict
+                # resolve rejects, and shutil.which never resolved either.
+                return str(path)
             except OSError:
                 continue
     return None
@@ -251,6 +254,23 @@ async def _read_capped(stream: asyncio.StreamReader | None, limit: int) -> tuple
     return bytes(output), truncated
 
 
+async def _feed_stdin(proc: "asyncio.subprocess.Process", data: bytes | None) -> None:
+    """Write the prompt to stdin and close it. A child that exits (or closes
+    stdin) early is not an error here — same as `communicate()`."""
+    if data is None or proc.stdin is None:
+        return
+    try:
+        proc.stdin.write(data)
+        await proc.stdin.drain()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    finally:
+        try:
+            proc.stdin.close()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+
 async def run_cli(
     argv: list[str],
     *,
@@ -292,14 +312,15 @@ async def run_cli(
     )
     out_task = asyncio.create_task(_read_capped(proc.stdout, max_stream_bytes))
     err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
+    input_bytes = stdin.encode("utf-8") if stdin is not None else None
     try:
-        if stdin is not None and proc.stdin is not None:
-            proc.stdin.write(stdin.encode("utf-8"))
-            await proc.stdin.drain()
-            proc.stdin.close()
-        await asyncio.wait_for(proc.wait(), timeout=timeout)
-        out, out_trunc = await out_task
-        err, err_trunc = await err_task
+        # Feeding stdin, the exit and both drains all sit under the one
+        # timeout: a child that never reads stdin, or a grandchild that keeps
+        # a pipe open, cannot hold run_cli past `timeout`.
+        _, _, (out, out_trunc), (err, err_trunc) = await asyncio.wait_for(
+            asyncio.gather(_feed_stdin(proc, input_bytes), proc.wait(), out_task, err_task),
+            timeout=timeout,
+        )
         return CliRunResult(
             returncode=proc.returncode if proc.returncode is not None else -1,
             stdout=out.decode("utf-8", "replace"),
