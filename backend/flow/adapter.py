@@ -42,6 +42,18 @@ class FlowAdapter(AgentAdapter):
     def __init__(self, inner: AgentAdapter) -> None:
         self._inner = inner
 
+    @property
+    def inner(self) -> AgentAdapter:
+        """The wrapped adapter (registry wiring and diagnostics check its concrete type)."""
+        return self._inner
+
+    def __getattr__(self, name: str):
+        # Anything that is not one of the four calls above reads through to the
+        # wrapped adapter unchanged (attributes, helpers), so wrapping is invisible.
+        if name == "_inner":
+            raise AttributeError(name)
+        return getattr(self._inner, name)
+
     def _prepare(self, config: AdapterConfig) -> AdapterConfig:
         return apply_flow_to_config(config, current_state())
 
