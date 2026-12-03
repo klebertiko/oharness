@@ -14,6 +14,7 @@ import pytest
 
 from adapters import cli_cursor
 from adapters.cli_shared import (
+    CliRunResult,
     MAX_STREAM_BYTES,
     _kill,
     find_cli,
@@ -205,30 +206,51 @@ def test_windows_wsl_prefix_rejects_unsafe_distro(monkeypatch: pytest.MonkeyPatc
     assert cli_cursor._windows_wsl_prefix(force_refresh=True) is None
 
 
-def test_cursor_present_in_wsl_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(*_a, **_k):
-        raise cli_cursor.subprocess.TimeoutExpired(cmd="wsl", timeout=1)
+def _fake_probe(result: CliRunResult, seen: list[list[str]] | None = None):
+    async def fake(argv, *, cwd, env, timeout, stdin=None, **_k):
+        if seen is not None:
+            seen.append(list(argv))
+        assert "GITHUB_TOKEN" not in env
+        return result
 
-    monkeypatch.setattr(cli_cursor.subprocess, "run", boom)
+    return fake
+
+
+def test_cursor_present_in_wsl_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        cli_cursor, "run_cli", _fake_probe(CliRunResult(returncode=-1, stdout="", stderr="", timed_out=True))
+    )
     assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
 
 
 def test_cursor_present_in_wsl_ok(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        cli_cursor.subprocess,
-        "run",
-        lambda *_a, **_k: MagicMock(returncode=0),
-    )
+    seen: list[list[str]] = []
+    monkeypatch.setattr(cli_cursor, "run_cli", _fake_probe(CliRunResult(returncode=0, stdout="", stderr=""), seen))
     assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is True
+    assert seen == [["wsl", "-d", "Ubuntu-24.04", "--", "test", "-x", "/home/x/.local/bin/cursor-agent"]]
 
 
 def test_cursor_present_in_wsl_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        cli_cursor.subprocess,
-        "run",
-        lambda *_a, **_k: MagicMock(returncode=1),
-    )
+    monkeypatch.setattr(cli_cursor, "run_cli", _fake_probe(CliRunResult(returncode=1, stdout="", stderr="")))
     assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
+
+
+def test_cursor_present_in_wsl_spawn_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def boom(*_a, **_k):
+        raise FileNotFoundError("wsl")
+
+    monkeypatch.setattr(cli_cursor, "run_cli", boom)
+    assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
+
+
+def test_cursor_present_in_wsl_works_inside_a_running_loop(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_cursor, "run_cli", _fake_probe(CliRunResult(returncode=0, stdout="", stderr="")))
+
+    async def inside() -> bool:
+        return cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent")
+
+    assert asyncio.run(inside()) is True
+
 
 def test_run_cli_timeout_covers_a_child_that_never_reads_stdin(tmp_path: Path) -> None:
     # A large prompt to a child that sleeps without reading stdin fills the pipe;
