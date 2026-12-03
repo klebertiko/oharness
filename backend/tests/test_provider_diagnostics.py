@@ -34,6 +34,9 @@ def _host(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture()
 def client():
+    from providers.diagnostics import clear_diagnostics_cache
+
+    clear_diagnostics_cache()  # each test probes its own runner; never a report left by another test
     with TestClient(app) as c:
         store = MemorySecrets()
         store.put("oharness/openrouter", KEY)
@@ -49,6 +52,7 @@ def client():
         }
         yield c
     app.state.cli_runner = None
+    clear_diagnostics_cache()
 
 
 def _runner(logged_in: bool):

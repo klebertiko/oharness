@@ -40,7 +40,9 @@ class _ReportCache:
     __slots__ = ("entry",)
 
     def __init__(self) -> None:
-        self.entry: tuple[float, int, dict] | None = None
+        # (stored_at, key, runner, report). The runner itself is kept and compared by
+        # identity: an id() alone can be reused by a new object once the old one is freed.
+        self.entry: tuple[float, int, Any, dict] | None = None
 
 
 _REPORT_CACHE = _ReportCache()
@@ -59,11 +61,11 @@ def _cli_path(cli: str, runner: Callable[..., Any]) -> str | None:
 
 
 async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[..., Any], app_version: str, *, cwd: Path | None = None, use_cache: bool = False) -> dict:
-    cache_key = hash((app_version, tuple(sorted((r.get("id"), r.get("enabled"), r.get("secretRef"), r.get("endpoint")) for r in connections.values())), id(runner), str(cwd)))
+    cache_key = hash((app_version, tuple(sorted((r.get("id"), r.get("enabled"), r.get("secretRef"), r.get("endpoint")) for r in connections.values())), str(cwd)))
     cached = _REPORT_CACHE.entry
     if use_cache and cached is not None:
-        stored_at, stored_key, stored = cached
-        if stored_key == cache_key and (time.monotonic() - stored_at) < DIAGNOSTICS_CACHE_TTL_S:
+        stored_at, stored_key, stored_runner, stored = cached
+        if stored_key == cache_key and stored_runner is runner and (time.monotonic() - stored_at) < DIAGNOSTICS_CACHE_TTL_S:
             return stored
     detected = {d["provider"]: d for d in await detect_clis(runner, cwd=cwd)}
     cli_for_provider = {provider: cid for cid, provider, _cls in DETECTED}
@@ -94,5 +96,5 @@ async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[
         rows.append(entry)
     report = {"app": {"version": app_version, "os": platform.system() or "unknown"}, "connections": rows}
     if use_cache:
-        _REPORT_CACHE.entry = (time.monotonic(), cache_key, report)
+        _REPORT_CACHE.entry = (time.monotonic(), cache_key, runner, report)
     return report
