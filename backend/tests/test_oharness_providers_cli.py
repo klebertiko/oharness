@@ -279,6 +279,25 @@ def test_free_text_fields_never_carry_a_raw_control_character_in_json(world, cap
     assert json.loads(out)["connections"][0]["label"] == "a[31mb"  # the data itself is not altered
 
 
+def test_typed_fields_mask_emails_and_home_paths_in_json_and_text(world, capsys, monkeypatch, tmp_path):
+    """Labels and models a person typed can hold an e-mail or a home path (#505)."""
+    home = tmp_path / "me"
+    home.mkdir()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    email = "alice" + "@" + "example.test"
+    world.connections["anthropic"]["label"] = f"Owner {email}"
+    world.connections["anthropic"]["defaultModel"] = str(home / "models" / "x")
+    world.connections["anthropic"]["id"] = "id-with-" + email
+    _, out, _ = run(capsys, "list", "--json")
+    doc = json.loads(out)
+    row = next(c for c in doc["connections"] if "<email>" in c["label"])
+    assert email not in out and row["label"] == "Owner <email>"
+    assert email not in row["id"] and "<email>" in row["id"]
+    assert str(home) not in row["defaultModel"] and row["defaultModel"].startswith("~/")
+    _, text, _ = run(capsys, "list")
+    assert email not in text and "<email>" in text
+
+
 def test_the_data_directory_of_another_profile_is_masked(world, capsys, monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "me"))  # the person is `me`; the data directory is someone else's profile
     other = tmp_path / "Users" / "otherperson" / "data"

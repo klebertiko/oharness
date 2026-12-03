@@ -237,15 +237,18 @@ class BudgetConfig(Base):
 
 
 class FlowConfig(Base):
-    """Singleton row (id='global') -- the default of the Flow switch (ADR 0065).
+    """Singleton row (id='global') -- the default of the Flow switch (ADR 0065 / 0066).
 
     Off unless someone turned it on; a run's own `flow` setting overrides it.
+    `epoch` bumps whenever `enabled` changes so callers can tell which calls
+    ran under which switch state (ADR 0066).
     """
 
     __tablename__ = "flow_config"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default="global")
     enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    epoch: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
 
 

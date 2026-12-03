@@ -251,7 +251,7 @@ Esforço: P pequeno (até 1 dia), M médio, G grande. Prioridade herdada das iss
 | ID | Título | MoSCoW | Esf. | Valor | Critério de aceite testável | Issue | Depende de |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | R-RUN-01 | Linha de tool completa em toda chamada | Should | P | M: fecha a lacuna A1 da matriz (outro produto já mostra) | Toda chamada mostra exit code, truncamento, timeout e redações no `ToolRow` | #296, existente, sem alteração | — |
-| R-RUN-02 | Mostrar avisos e retries que o backend já emite | Should | P | M: o usuário vê por que um passo atrasou ou foi pulado | O reducer renderiza `gate_retry`, `node_token_warning`, `budget_warning`, `runtime_selected` e o `reason` de `node_skipped` | #298, existente, sem alteração | — |
+| R-RUN-02 | Mostrar avisos e retries que o backend já emite | Should | P | M: o usuário vê por que um passo atrasou ou foi pulado | O reducer renderiza `gate_retry`, `node_token_warning`, `budget_warning`, `runtime_selected` e `node_skipped`; a UI escolhe o texto pelo `code` fechado (#485), não pelo `reason` cru | #298 + #485 | — |
 | R-RUN-03 | Linha de ação atual ao vivo | Should | P | M: dá sensação de progresso (A2; DS ✓) | A linha mostra nó, fase, tool corrente e tempo do passo | #297, existente, sem alteração | — |
 | R-RUN-04 | Resposta do assistente em markdown | Should | P | M: texto puro prejudica código e listas | Markdown renderiza sem HTML cru; teste de sanitização | #299, existente, sem alteração | — |
 | R-RUN-05 | Enviar agora (steer) com a run ativa | Should | P | M: o backend já tem; falta a tela (PM:B2) | Botão "Enviar agora" entrega na próxima chamada de tool; teste de componente | #305, existente, sem alteração | — |

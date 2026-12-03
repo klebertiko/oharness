@@ -179,15 +179,23 @@ def test_an_installed_cli_is_detected_without_creating_its_working_directory(qui
     import tempfile
 
     shared = Path(tempfile.gettempdir())
-    leftovers = lambda: sorted(p.name for p in shared.glob("oharness-doctor-*"))  # noqa: E731
-    before, folders = _tree(tmp_path), leftovers()
+
+    def doctor_residue() -> set[str]:
+        # Shared-temp leftovers this command may create (#505): private detection cwd.
+        # Profile residues (OHarness/cli-runs) are asserted on ``local`` below — not here
+        # (``oharness-test-*`` and similar belong to the test suite, not the doctor).
+        return {p.name for p in shared.glob("oharness-doctor-*")}
+
+    before, folders = _tree(tmp_path), doctor_residue()
     main(argv)
     json.loads(capsys.readouterr().out)
     cwds = log.read_text(encoding="utf-8", errors="replace").split() if log.exists() else []
     assert cwds, "the fake CLI was never run: the test would prove nothing"
     assert _tree(tmp_path) == before and not (local / "OHarness").exists()
-    assert all(Path(c).resolve() == local.resolve() for c in cwds)  # the person's home: it exists already, only they can write to it
-    assert leftovers() == folders
+    assert not (local / "cli-runs").exists()
+    # HOME/USERPROFILE point at ``local`` and are owned by this user, so detection keeps that cwd.
+    assert all(Path(c).resolve() == local.resolve() for c in cwds)
+    assert doctor_residue() == folders
 
 
 def test_detection_with_a_working_directory_that_does_not_exist_creates_nothing(quiet, monkeypatch, tmp_path):
