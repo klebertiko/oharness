@@ -34,7 +34,8 @@ def test_ab_proxy_routes_need_the_sidecar_token() -> None:
     assert raw.post("/flow/ab/session").status_code == 401
     assert raw.post("/flow/ab/events", json={}).status_code == 401
     assert raw.get("/flow/ab/events").status_code == 401
-    assert raw.delete("/flow/ab/events").status_code == 401
+    wiped = raw.delete("/flow/ab/events")
+    assert wiped.status_code == 401
 
 
 def test_session_off_by_default_and_opt_in(client: TestClient) -> None:
@@ -72,9 +73,11 @@ def test_round_trip_export_and_wipe(client: TestClient) -> None:
     assert listed["session_id"] == sid or listed["events"][0]["session_id"] == sid
     assert listed["events"][0]["kind"] == "time_to_first_action"
     assert "content" not in listed["events"][0]
-    assert client.delete("/flow/ab/session").status_code == 200
+    ended = client.delete("/flow/ab/session")
+    assert ended.status_code == 200
     assert client.get("/flow/ab/session").json()["active"] is False
-    assert client.delete("/flow/ab/events").status_code == 200
+    wiped = client.delete("/flow/ab/events")
+    assert wiped.status_code == 200
     assert client.get("/flow/ab/events").json()["events"] == []
 
 

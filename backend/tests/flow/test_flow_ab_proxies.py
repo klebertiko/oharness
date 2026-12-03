@@ -181,9 +181,7 @@ def test_proxy_module_has_no_network_path() -> None:
     import ast
     import inspect
 
-    import flow.ab_proxies as mod
-
-    tree = ast.parse(inspect.getsource(mod))
+    tree = ast.parse(inspect.getsource(inspect.getmodule(AbProxyStore)))
     imported = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):

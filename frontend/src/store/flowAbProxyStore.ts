@@ -46,6 +46,29 @@ export interface FlowAbProxyState {
   }) => Promise<void>;
 }
 
+/**
+ * Set on this device when an A/B session is started and cleared when it ends
+ * or is wiped. Without it the shell never asks the sidecar about A/B at all.
+ */
+export const FLOW_AB_SESSION_MARKER_KEY = "forja.flowAb.session";
+
+function hasSessionMarker(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(FLOW_AB_SESSION_MARKER_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setSessionMarker(active: boolean): void {
+  try {
+    if (active) globalThis.localStorage?.setItem(FLOW_AB_SESSION_MARKER_KEY, "1");
+    else globalThis.localStorage?.removeItem(FLOW_AB_SESSION_MARKER_KEY);
+  } catch {
+    // Storage unavailable: the session simply is not resumed after a reload.
+  }
+}
+
 function reason(err: unknown): string {
   if (err instanceof Error && err.message.trim()) return err.message.trim();
   return "unreachable";
@@ -73,8 +96,13 @@ export const useFlowAbProxyStore = create<FlowAbProxyState>((set, get) => ({
   lastEvent: null,
 
   hydrate: async () => {
+    if (!hasSessionMarker()) {
+      set({ active: false, sessionId: null, hydrated: true, error: null });
+      return;
+    }
     try {
       const s = await flowAbApi.getSession();
+      if (!s.active) setSessionMarker(false);
       set({
         active: s.active,
         sessionId: s.session_id,
@@ -89,6 +117,7 @@ export const useFlowAbProxyStore = create<FlowAbProxyState>((set, get) => ({
   startSession: async () => {
     try {
       const s = await flowAbApi.startSession();
+      setSessionMarker(s.active);
       set({
         active: s.active,
         sessionId: s.session_id,
@@ -103,6 +132,7 @@ export const useFlowAbProxyStore = create<FlowAbProxyState>((set, get) => ({
   endSession: async () => {
     try {
       await flowAbApi.endSession();
+      setSessionMarker(false);
       set({ active: false, sessionId: null, error: null });
     } catch (err) {
       set({ error: reason(err) });
@@ -112,6 +142,7 @@ export const useFlowAbProxyStore = create<FlowAbProxyState>((set, get) => ({
   wipe: async () => {
     try {
       await flowAbApi.wipe();
+      setSessionMarker(false);
       set({ active: false, sessionId: null, lastEvent: null, error: null });
     } catch (err) {
       set({ error: reason(err) });
