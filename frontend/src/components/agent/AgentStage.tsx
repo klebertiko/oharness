@@ -53,6 +53,7 @@ import { useFlowAbProxyStore } from "@/store/flowAbProxyStore";
 import { NO_HARNESS, type ThreadHarness } from "@/lib/chatHarness";
 import { useChatHarness } from "./useChatHarness";
 import { canForkForHarness, useThreadStore } from "@/store/threadStore";
+import { contextTurns } from "./conversationTurns";
 import { Button, KbdChord, Notice } from "@/components/ui";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
 import { useFlowStore } from "@/store/flowStore";
@@ -328,6 +329,8 @@ export function AgentStage() {
     // A chat from before the setting existed takes the harness it is about to run with.
     if (activeThreadId) useThreadStore.getState().bindThreadHarness(activeThreadId, chatHarness.binding);
     if (!activeThreadId) void permission.adopt(threadId);
+    // What the chat said before this message; read before the new one is recorded.
+    const earlier = contextTurns(useThreadStore.getState().messagesByThread[threadId]);
     appendMessage(threadId, { role: "user", content: shown });
     runOwner.current = { threadId, instruction: shown, providerLabel: !enabled ? provider.label : undefined, harness: chatHarness.binding };
     if (!keepDraft) setInstruction("");
@@ -351,6 +354,7 @@ export function AgentStage() {
       tools: subagentRun
         ? { subagents: true, thread_id: threadId, permission_mode: mode }
         : mode === "plan" || modeOverride ? { enabled: false, thread_id: threadId, permission_mode: mode } : undefined,
+      context: { thread_id: threadId, turns: earlier },
     });
   };
 
