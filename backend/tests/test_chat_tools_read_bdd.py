@@ -1,7 +1,6 @@
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-import httpx
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
@@ -87,11 +86,12 @@ def do_read(client, context, cwd, path):
     if context["auth"]:
         context["response"] = client.post("/chat/tools/read", json=body)
     else:
-        # Bypass conftest's TestClient.request monkeypatch (always injects Bearer).
-        # Call httpx.Client.request unbound; auth=None required on httpx>=0.28
-        # (UseClientDefault TypeError when the unbound path is used).
-        context["response"] = httpx.Client.request(
-            client, "POST", "/chat/tools/read", json=body, auth=None
+        # Bypass conftest's TestClient.request monkeypatch (always injects Bearer)
+        # by calling the next request() in the MRO. The HTTP client base class
+        # differs across Starlette releases, so never name it here.
+        # auth=None keeps the client default out of the unbound call path.
+        context["response"] = super(TestClient, client).request(
+            "POST", "/chat/tools/read", json=body, auth=None
         )
 
 
