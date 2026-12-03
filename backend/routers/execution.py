@@ -1,6 +1,6 @@
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as dc_replace
 import logging
 import re
 import time
@@ -32,6 +32,7 @@ from providers.outcomes import failure_details
 from providers.preference import failover_reason_class, saved_order
 from flow import config as flow_config
 from flow.config import resolve_flow_switch
+from flow.framing import attach_flow_extra, build_flow_extra
 from flow.mode import FlowModeTracker
 from sandbox.approval import ApprovalConflict
 from sandbox.turn_diff_store import TurnTracker
@@ -716,6 +717,9 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
         adapter_name = "mock"
         adapter = get_adapter("mock")
         config = AdapterConfig(adapter="mock", model=body.model or "mock-1")
+        turn_flow = build_flow_extra(meta=prompt or None)
+        if turn_flow:
+            config = dc_replace(config, extra=attach_flow_extra(config.extra, turn_flow))
     else:
         secrets = getattr(request.app.state, "secrets_store", None)
         # The chat's own account is always tried first. Only when a person saved an order on the
@@ -737,6 +741,9 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
             failover_attempts.extend(fallback[1])
             resolved = fallback[0]
         adapter_name, adapter, config = resolved.adapter_name, resolved.adapter, resolved.config
+        turn_flow = build_flow_extra(meta=prompt or None)
+        if turn_flow:
+            config = dc_replace(config, extra=attach_flow_extra(config.extra, turn_flow))
         connection_id = resolved.connection_id
         residence, billing = usage_tracking.connection_billing(connections.get(connection_id))
         try:
