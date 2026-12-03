@@ -5,8 +5,8 @@ credential, an allowlisted environment (``cli_shared.scrub_env``) — so nothing
 spends a token (I5, I7). Raw CLI output never reaches the caller: every ``detail`` is
 fixed text per state (no account e-mail, no stderr) and the version is clamped to one
 short, strictly shaped line read from stdout only. What enters the analysis of each CLI
-answer is cut at ``MAX_ANSWER_BYTES`` (a bound on the response, not on the memory the
-CLI run itself uses — see issue #455).
+answer is cut at ``MAX_ANSWER_BYTES`` (a response bound on top of ``run_cli``'s
+per-stream ``MAX_STREAM_BYTES`` cap — see issue #455).
 
 Contract (``GET /providers/clis``, docs/product/providers-cli-detection.md)::
 
@@ -64,8 +64,11 @@ def _cut(text: str) -> str:
 
 
 def _bounded_answer(runner: Callable[..., Any]) -> Callable[..., Any]:
-    """Cut what a CLI printed to MAX_ANSWER_BYTES before it is analysed. ``run_cli`` has
-    already buffered all of it by then; limiting that is issue #455."""
+    """Cut what a CLI printed to MAX_ANSWER_BYTES before it is analysed.
+
+    ``run_cli`` already caps each stream at ``MAX_STREAM_BYTES`` (#455); this
+    is a tighter response-bound for detection analysis only.
+    """
 
     async def run(*args: Any, **kwargs: Any) -> CliRunResult:
         result: CliRunResult = await runner(*args, **kwargs)
@@ -74,6 +77,7 @@ def _bounded_answer(runner: Callable[..., Any]) -> Callable[..., Any]:
             stdout=_cut(result.stdout),
             stderr=_cut(result.stderr),
             timed_out=result.timed_out,
+            truncated=result.truncated,
         )
 
     return run
