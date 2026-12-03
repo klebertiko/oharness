@@ -40,6 +40,6 @@ Two rules shape every word below:
 | **Work item** | One task of the Forja, with the text it came from kept as untrusted data; it ends only with a merge someone observed or confirmed. |
 | **Foreman** | The Forja agent that plans the shortest path of stages; it proposes and the code checks. It is not Nilo. |
 | **Forja agent** | A long-lived actor of the Forja described in `.oharness/forja` (not the Agent node of a harness). |
-| **Flow** | The run-bar switch that records advisory evidence on a harness run. It is off by default and never a gate. The app also keeps a global Flow state (`enabled` + `epoch` via `GET/PUT /flow/config`, ADR 0066). When on, model calls also receive a short English state preamble on `system_prompt` (layer A). The shared co-flow UX is not in the app yet. |
+| **Flow** | The run-bar switch that records advisory evidence on a harness run. It is off by default and never a gate. The app also keeps a global Flow state (`enabled` + `epoch` via `GET/PUT /flow/config`, ADR 0066). When on, model calls also receive a short English state preamble on `system_prompt` (layer A). Each run journals a `flow_mode` event so the transcript shows which calls ran under Flow. The shared co-flow UX is not in the app yet. |
 
 Code may keep older words (`example` in the `/bundles/examples` route, `copilot` in some module names); only text a person reads follows this glossary. Retired UI wording is mapped in the Copy standard of `CONTEXT.md`.

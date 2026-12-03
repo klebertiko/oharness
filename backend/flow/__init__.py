@@ -1,5 +1,6 @@
 """Flow: advisory evidence (#336) and the shared Flow state (ADR 0066)."""
 from flow.governor import FlowState, current_state, get_governor
+from flow.mode import FLOW_LAYERS_A, FlowModeTracker, flow_mode_payload
 from flow.preamble import (
     PREAMBLE_VERSION,
     active_paraphrase_index,
@@ -8,11 +9,14 @@ from flow.preamble import (
 )
 
 __all__ = [
+    "FLOW_LAYERS_A",
+    "FlowModeTracker",
     "FlowState",
     "PREAMBLE_VERSION",
     "active_paraphrase_index",
     "choose_preamble",
     "current_state",
+    "flow_mode_payload",
     "get_governor",
     "set_paraphrase_index",
 ]

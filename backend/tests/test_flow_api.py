@@ -94,6 +94,50 @@ def test_the_global_default_applies_unless_the_run_overrides_it(client: TestClie
     assert "flow_advice" not in _execute(client, flow=False)
 
 
+def test_flow_mode_appears_once_when_off_and_is_journalled(client: TestClient) -> None:
+    import json
+
+    from models import RunEvent
+    from sqlalchemy import select
+
+    resp = client.post("/execute/", json={"graph_json": _GRAPH, "mode": "mock"})
+    assert resp.status_code == 200
+    assert _events_of(resp.text).count("flow_mode") == 1
+    # Pull run_id from the stream so we can read the durable journal.
+    run_id = None
+    for block in resp.text.split("\n\n"):
+        if block.startswith("event: run_start"):
+            data_line = next(line for line in block.splitlines() if line.startswith("data: "))
+            run_id = json.loads(data_line.removeprefix("data: "))["run_id"]
+            break
+    assert run_id
+
+    async def load_types() -> list[str]:
+        async with SessionLocal() as db:
+            rows = (await db.scalars(select(RunEvent).where(RunEvent.run_id == run_id).order_by(RunEvent.sequence))).all()
+            return [r.event_type for r in rows]
+
+    types = anyio.run(load_types)
+    assert types.count("flow_mode") == 1
+    assert "run_start" in types and "harness_done" in types
+
+
+def test_flow_mode_on_when_global_flow_is_enabled(client: TestClient) -> None:
+    import json
+
+    client.put("/flow/config", json={"enabled": True})
+    resp = client.post("/execute/", json={"graph_json": _GRAPH, "mode": "mock"})
+    modes = []
+    for block in resp.text.split("\n\n"):
+        if block.startswith("event: flow_mode"):
+            data_line = next(line for line in block.splitlines() if line.startswith("data: "))
+            modes.append(json.loads(data_line.removeprefix("data: ")))
+    assert len(modes) == 1
+    assert modes[0]["on"] is True
+    assert modes[0]["layers"] == ["A"]
+
+
+
 def test_flow_config_needs_the_sidecar_token() -> None:
     import httpx
     from starlette.testclient import TestClient as RawClient
