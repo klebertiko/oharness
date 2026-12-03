@@ -40,6 +40,12 @@ _Avoid_: templates, gallery, samples
 A harness the person keeps on this device. A **draft** is a harness that has not been saved yet.
 _Avoid_: project, document, file (except the `.ohm` file itself)
 
+### Flow (co-flow)
+
+**Flow**:
+Shared focus state for you and the models (ADR 0066). Off by default; never a gate. Global switch via `GET/PUT /flow/config`. When on, model calls may receive a state preamble (layer A) and optional task framing (layer B). Distinct from canvas graph pieces below.
+_Avoid_: flow mode as a permission gate, “AI is in flow”
+
 ### Flow pieces (canvas)
 
 **Node**:

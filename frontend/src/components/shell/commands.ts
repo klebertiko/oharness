@@ -18,6 +18,7 @@ import {
 import { tr } from "@/i18n/store";
 import type { MessageKey } from "@/i18n/translate";
 import { applyTheme, appliedTheme, nextTheme, osPrefersLight, type Theme } from "@/lib/theme";
+import { useFlowStore } from "@/store/flowStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
 import { cycleRegion } from "./regions";
@@ -202,6 +203,38 @@ export function shellNavCommands(): Command[] {
       icon: PowerOff,
       keywords: "disable direct passthrough",
       run: () => useHarnessSessionStore.getState().setEnabled(false),
+    },
+    {
+      id: "flow:on",
+      label: tr("flow.cmd.on"),
+      group: tr("shell.cmd.group.harness"),
+      icon: Power,
+      keywords: "flow focus co-flow ligar",
+      run: () => {
+        void useFlowStore.getState().setEnabled(true);
+      },
+    },
+    {
+      id: "flow:off",
+      label: tr("flow.cmd.off"),
+      group: tr("shell.cmd.group.harness"),
+      icon: PowerOff,
+      keywords: "flow focus co-flow desligar",
+      run: () => {
+        void useFlowStore.getState().setEnabled(false);
+      },
+    },
+    {
+      id: "flow:toggle",
+      label: tr("flow.cmd.toggle"),
+      group: tr("shell.cmd.group.harness"),
+      icon: Power,
+      chord: bind("flow:toggle", "Mod+Shift+F"),
+      defaultChord: "Mod+Shift+F",
+      keywords: "flow focus co-flow",
+      run: () => {
+        void useFlowStore.getState().toggle();
+      },
     },
   ];
 }

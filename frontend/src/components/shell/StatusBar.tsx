@@ -2,6 +2,7 @@
 import { useI18n } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import { Kbd } from "@/components/ui";
+import { FlowStatusCell } from "./FlowSwitch";
 import { useShellStore } from "./shellStore";
 
 /**
@@ -48,7 +49,10 @@ export function StatusBar({ mode, running, nodeCount, edgeCount, selectedId, bac
 
       <span className="flex-1" />
 
-      <Cell tone={backendOk ? "dim" : "fault"} className="border-l border-r-0">
+      <Cell className="border-l max-sm:hidden">
+        <FlowStatusCell available={backendOk} />
+      </Cell>
+      <Cell tone={backendOk ? "dim" : "fault"} className="border-r-0">
         <span role="status">{backendOk ? t("shell.status.engineOn") : t("shell.status.engineOff")}</span>
       </Cell>
       <button

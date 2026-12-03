@@ -1,12 +1,14 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TitleBar } from "./TitleBar";
+import { StatusBar } from "./StatusBar";
 import { Sidebar } from "./Sidebar";
 import { CommandPalette } from "./CommandPalette";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { HarnessLibrarySheet } from "./HarnessLibrarySheet";
 import { Resizer } from "./Resizer";
 import { useShellStore, type RailSection } from "./shellStore";
+import { useFlowStore } from "@/store/flowStore";
 import { isEditingTarget, isTypeaheadTarget, matchesChord, chordCaps, useIsMac } from "./keys";
 import { shellNavCommands, startSession, type Command } from "./commands";
 import { cycleRegion } from "./regions";
@@ -71,8 +73,12 @@ export function AppShell({
   commands,
   harnessName,
   onHarnessNameChange,
+  mode,
   running,
   nodeCount,
+  edgeCount,
+  selectedId,
+  backendOk,
   immersive = false,
   toolbar,
   stage,
@@ -86,6 +92,7 @@ export function AppShell({
   const bindings = useShortcutStore((s) => s.bindings);
   const shellMode = useModeStore((s) => s.mode);
   const hydrateProviders = useProviderStore((s) => s.hydrate);
+  const flowEnabled = useFlowStore((s) => s.enabled);
   const [viewport, setViewport] = useState(1280);
   const [ready, setReady] = useState(false);
 
@@ -95,6 +102,7 @@ export function AppShell({
     hydrateShortcuts();
     useLocaleStore.getState().hydrate();
     void hydrateProviders();
+    void useFlowStore.getState().hydrate();
     const measure = () => setViewport(window.innerWidth);
     measure();
     setReady(true);
@@ -218,7 +226,15 @@ export function AppShell({
   const sidebarNode = <Sidebar variant={drawer ? "drawer" : flow === SIDEBAR_RAIL || peekable ? "rail" : "open"} />;
 
   return (
-    <div className="oh-shell flex h-screen flex-col overflow-hidden" data-shell-mode={shellMode} data-sidebar={drawer ? "drawer" : sidebar} data-dock={dock.kind} data-vw={viewport} data-side={flow ?? -1}>
+    <div
+      className="oh-shell flex h-screen flex-col overflow-hidden"
+      data-shell-mode={shellMode}
+      data-sidebar={drawer ? "drawer" : sidebar}
+      data-dock={dock.kind}
+      data-vw={viewport}
+      data-side={flow ?? -1}
+      data-flow={flowEnabled ? "on" : "off"}
+    >
       {/* biome-ignore lint/a11y/useValidAnchor: a real in-page link; the handler only moves focus into the main region as well as scrolling to it */}
       <a
         href="#oh-main"
@@ -246,6 +262,7 @@ export function AppShell({
         onNewSession={startSession}
         clusterWidth={flow === null ? undefined : flow === 0 ? "auto" : flow}
         breadcrumb={breadcrumb}
+        backendOk={backendOk}
       />
 
       {toolbar}
@@ -351,6 +368,14 @@ export function AppShell({
       <CommandPalette open={paletteOpen} commands={allCommands} onClose={() => setPaletteOpen(false)} />
       <ShortcutsModal open={keymapOpen} commands={allCommands} onClose={() => setKeymapOpen(false)} />
       <HarnessLibrarySheet />
+      <StatusBar
+        mode={mode}
+        running={running}
+        nodeCount={nodeCount}
+        edgeCount={edgeCount}
+        selectedId={selectedId}
+        backendOk={backendOk}
+      />
     </div>
   );
 }
