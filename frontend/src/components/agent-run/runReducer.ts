@@ -1,7 +1,16 @@
 import { catalogCodeFromWire } from "@/components/providers/errorCatalog";
 import { tr } from "@/i18n/store";
 import type { NodeType } from "@/lib/types";
-import type { Block, FailoverAttempt, RunState, Segment, Subagent, ToolCall } from "./types";
+import type {
+  Block,
+  FailoverAttempt,
+  FlowAdviceMark,
+  FlowModeMark,
+  RunState,
+  Segment,
+  Subagent,
+  ToolCall,
+} from "./types";
 
 export const emptyRun: RunState = {
   runId: null,
@@ -23,7 +32,43 @@ export const emptyRun: RunState = {
   turnDiff: null,
   budget: null,
   compactions: [],
+  flowModes: [],
+  flowAdvice: [],
 };
+
+function parseFlowMode(data: Record<string, unknown>): FlowModeMark {
+  const layers = Array.isArray(data.layers)
+    ? data.layers.filter((x): x is string => typeof x === "string")
+    : [];
+  return {
+    on: Boolean(data.on),
+    epoch: typeof data.epoch === "number" && Number.isFinite(data.epoch) ? data.epoch : 0,
+    layers,
+    paraphrase: typeof data.paraphrase === "number" && Number.isFinite(data.paraphrase) ? data.paraphrase : null,
+    version: typeof data.version === "string" ? data.version : "",
+  };
+}
+
+function parseFlowAdvice(data: Record<string, unknown>): FlowAdviceMark {
+  const factsRaw = data.facts;
+  const facts =
+    factsRaw && typeof factsRaw === "object" && !Array.isArray(factsRaw)
+      ? {
+          stop: Boolean((factsRaw as Record<string, unknown>).stop),
+          unsafe: Boolean((factsRaw as Record<string, unknown>).unsafe),
+          goal_met: Boolean((factsRaw as Record<string, unknown>).goal_met),
+          repeated: Boolean((factsRaw as Record<string, unknown>).repeated),
+        }
+      : undefined;
+  return {
+    nodeId: String(data.node_id ?? ""),
+    action: String(data.action ?? ""),
+    reason: String(data.reason ?? ""),
+    takesStep: Boolean(data.takes_step),
+    authority: String(data.authority ?? ""),
+    ...(facts ? { facts } : {}),
+  };
+}
 
 type Action =
   | { type: "reset"; mode: string; step: boolean }
@@ -660,6 +705,12 @@ export function runReducer(state: RunState, action: Action): RunState {
       const text = typeof d.text === "string" ? d.text : "";
       return planId && text ? { ...state, proposedPlan: { planId, text } } : state;
     }
+
+    case "flow_mode":
+      return { ...state, flowModes: [...state.flowModes, parseFlowMode(action.data)] };
+
+    case "flow_advice":
+      return { ...state, flowAdvice: [...state.flowAdvice, parseFlowAdvice(action.data)] };
 
     default:
       return state;

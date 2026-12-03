@@ -31,6 +31,9 @@ describe("shellNavCommands", () => {
       "harness:library",
       "harness:on",
       "harness:off",
+      "flow:on",
+      "flow:off",
+      "flow:toggle",
     ]);
   });
 
