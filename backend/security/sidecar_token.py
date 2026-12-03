@@ -41,7 +41,6 @@ from pathlib import Path
 from security import owner_acl
 
 # Re-exported for compatibility; production callers should import from security.owner_acl.
-_set_protected_dacl = owner_acl._set_protected_dacl
 restrict_to_current_user = owner_acl.restrict_to_current_user
 restrict_fd_to_current_user = owner_acl.restrict_fd_to_current_user
 
