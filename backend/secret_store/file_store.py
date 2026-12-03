@@ -13,7 +13,7 @@ themselves in the keychain — or install ``keyring`` so only the wrapping
 secret is there. See ADR 0070.
 
 The directory is created mode ``0700`` and each file mode ``0600``. On
-Windows the ACL comes from ``security.sidecar_token.restrict_to_current_user``
+Windows the ACL comes from ``security.owner_acl.restrict_to_current_user``
 (a reset, then only this user). On POSIX every mode is set with ``fchmod`` on
 the descriptor that was opened without following links, so no step re-resolves
 a path. A vault that is a link or junction is refused on every platform.
@@ -49,7 +49,7 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from security.sidecar_token import restrict_fd_to_current_user, restrict_to_current_user
+from security.owner_acl import restrict_fd_to_current_user, restrict_to_current_user
 
 from .keychain import KeyringBackend
 

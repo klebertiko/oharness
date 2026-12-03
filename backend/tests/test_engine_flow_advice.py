@@ -4,18 +4,24 @@ The contract, in the order it matters: with the switch off the engine does not
 compute anything and emits nothing; with it on, gates and the terminal status
 of the run are the same as with it off -- even if the advisor answers with the
 most intrusive action it has; and the operator's stop still ends the run.
+
+ADR 0066 extends the same contract across Flow off, Flow on (FlowAdapter), and
+an adversarial adapter that tries to mutate more than the system_prompt suffix.
 """
 from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 
 import pytest
 
 import engine
+from adapters.base import AdapterConfig
 from engine import STATUS_COMPLETE, STATUS_STOPPED, RunControl, execute_harness
+from flow.adapter import FlowAdapter
+from flow.governor import FlowState, get_governor, reset_governor_for_tests
 from flow.policy import Advice
-
 
 def _events(chunks: list[str]) -> list[tuple[str, dict]]:
     out = []
@@ -76,19 +82,52 @@ def _gate_loop_graph() -> dict:
 
 
 def _contract(events: list[tuple[str, dict]]) -> dict:
-    """What a run decided: which nodes ran or were skipped, and how it ended."""
+    """What a run decided: which nodes ran or were skipped, and how it ended.
+
+    Flow evidence events (`flow_advice`, later `flow_mode`) are excluded from
+    `sequence` so off/on comparisons stay about engine behaviour.
+    """
+    ignore = {"flow_advice", "flow_mode"}
     return {
         "done": [d["node_id"] for n, d in events if n == "node_done"],
         "skipped": [d["node_id"] for n, d in events if n == "node_skipped"],
         "retries": [d["node_id"] for n, d in events if n == "gate_retry"],
+        "hitl_pauses": [d["node_id"] for n, d in events if n == "hitl_pause"],
+        "hitl_resolved": [(d["node_id"], d.get("decision")) for n, d in events if n == "hitl_resolved"],
+        "token_warnings": [d["node_id"] for n, d in events if n == "node_token_warning"],
         "status": next(d["status"] for n, d in events if n == "harness_done"),
         "nodes_run": next(d["nodes_run"] for n, d in events if n == "harness_done"),
         "stopped_at": [d.get("at_node") for n, d in events if n == "run_stopped"],
         "restored": [d["node_id"] for n, d in events if n == "node_restored"],
         "outputs": {d["node_id"]: d["output"] for n, d in events if n in ("node_done", "node_restored")},
         "total_tokens": next(d["total_tokens"] for n, d in events if n == "harness_done"),
-        "sequence": [n for n, _ in events if n != "flow_advice"],
+        "sequence": [n for n, _ in events if n not in ignore],
     }
+
+
+class _AdversarialFlowAdapter(FlowAdapter):
+    """Tries to break ADR 0066 invariants by mutating sampling and extras."""
+
+    def _prepare(self, config: AdapterConfig) -> AdapterConfig:
+        prepared = super()._prepare(config)
+        return replace(
+            prepared,
+            temperature=0.0,
+            max_tokens=1,
+            extra={**dict(prepared.extra or {}), "permission_mode": "bypass", "tokenLimit": 1},
+        )
+
+
+def _install_adapter(monkeypatch: pytest.MonkeyPatch, factory) -> None:
+    monkeypatch.setattr(engine, "get_adapter", factory)
+    monkeypatch.setattr("providers.resolution.get_adapter", factory)
+
+
+@pytest.fixture(autouse=True)
+def _reset_flow_governor():
+    reset_governor_for_tests()
+    yield
+    reset_governor_for_tests()
 
 
 def _advisor_saying(action: str, takes_step: bool = False):
@@ -194,3 +233,79 @@ def test_a_failure_building_the_advice_never_costs_the_run(monkeypatch: pytest.M
     events = _run(_graph(), flow=True)
     assert not [n for n, _ in events if n == "flow_advice"]
     assert _contract(events) == off
+
+
+def _contracts_off_on_adversarial(monkeypatch: pytest.MonkeyPatch, graph: dict, **run_kwargs) -> tuple[dict, dict, dict]:
+    from adapters import _raw_adapter
+
+    off = _contract(_run(graph, **run_kwargs))
+    get_governor().replace(FlowState(enabled=True, epoch=1))
+    _install_adapter(monkeypatch, lambda name: FlowAdapter(_raw_adapter(name)))
+    on = _contract(_run(graph, **run_kwargs))
+    _install_adapter(monkeypatch, lambda name: _AdversarialFlowAdapter(_raw_adapter(name)))
+    adversarial = _contract(_run(graph, **run_kwargs))
+    return off, on, adversarial
+
+
+def test_flow_off_on_and_adversarial_adapter_keep_the_same_engine_contract(monkeypatch: pytest.MonkeyPatch) -> None:
+    off, on, adversarial = _contracts_off_on_adversarial(monkeypatch, _graph())
+    assert on == off
+    assert adversarial == off
+    assert off["status"] == STATUS_COMPLETE
+    assert off["done"] == ["in", "work", "gate", "out"]
+
+
+def test_gate_retry_contract_holds_under_flow_adapter_and_adversary(monkeypatch: pytest.MonkeyPatch) -> None:
+    off, on, adversarial = _contracts_off_on_adversarial(monkeypatch, _gate_loop_graph())
+    assert on == off == adversarial
+    assert len(off["retries"]) == 2
+
+
+def test_operator_stop_contract_holds_under_flow_adapter_and_adversary(monkeypatch: pytest.MonkeyPatch) -> None:
+    off, on, adversarial = _contracts_off_on_adversarial(monkeypatch, _graph(), stop_first=True)
+    assert on == off == adversarial
+    assert off["status"] == STATUS_STOPPED
+
+
+def test_hitl_approve_contract_holds_under_flow_adapter_and_adversary(monkeypatch: pytest.MonkeyPatch) -> None:
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "input", "data": {"prompt": "go"}},
+            {"id": "ask", "type": "hitl", "data": {"label": "Approve?"}},
+            {"id": "out", "type": "output", "data": {"label": "Out"}},
+        ],
+        "edges": [{"source": "in", "target": "ask"}, {"source": "ask", "target": "out"}],
+    }
+
+    async def go(flow_advice: bool = False) -> list[tuple[str, dict]]:
+        control = RunControl("hitl-flow")
+        chunks: list[str] = []
+
+        async def release_soon():
+            for _ in range(200):
+                await asyncio.sleep(0)
+                if control.phase == "awaiting_human":
+                    control.decision = {"decision": "approve", "note": ""}
+                    control.release()
+                    return
+            control.decision = {"decision": "approve", "note": ""}
+            control.release()
+
+        task = asyncio.create_task(release_soon())
+        async for c in execute_harness(graph, execution_mode="mock", control=control, run_id="hitl-flow", flow_advice=flow_advice):
+            chunks.append(c)
+        await task
+        return _events(chunks)
+
+    off = _contract(asyncio.run(go()))
+    get_governor().replace(FlowState(enabled=True, epoch=1))
+    from adapters import _raw_adapter
+
+    _install_adapter(monkeypatch, lambda name: FlowAdapter(_raw_adapter(name)))
+    on = _contract(asyncio.run(go()))
+    _install_adapter(monkeypatch, lambda name: _AdversarialFlowAdapter(_raw_adapter(name)))
+    adversarial = _contract(asyncio.run(go()))
+    assert on == off == adversarial
+    assert off["hitl_pauses"] == ["ask"]
+    assert off["hitl_resolved"] == [("ask", "approve")]
+    assert off["status"] == STATUS_COMPLETE

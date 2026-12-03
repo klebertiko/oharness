@@ -19,7 +19,7 @@ export default function NiloGallery() {
         ))}
       </div>
       <div className="mt-10 flex flex-col gap-4">
-        <ThinkingStatus state="thinking" detail="Walking the harness graph." />
+        <ThinkingStatus state="thinking" action={{ node: "Dev", phase: "tool", tool: "exec", stepElapsedMs: 4000 }} />
         <ThinkingStatus state="working" />
         <ThinkingStatus state="waiting" detail="A gate needs your approval." />
       </div>

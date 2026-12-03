@@ -13,6 +13,7 @@ import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens } from ".
 import { groupActivity, segmentActivity, summarizeGroup } from "./activity";
 import { Gate } from "./Gate";
 import { ToolCard } from "./ToolCard";
+import { ToolOutput } from "./ToolOutput";
 import { useActiveRunStore } from "@/store/activeRunStore";
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { connectionLabel, isPinnedMismatch } from "./pinnedConnection";
@@ -37,13 +38,15 @@ function RunChip({ tone, children }: { tone: BadgeTone; children: string }) {
 
 function runtimeText(t: Translate, runtime: NonNullable<RunState["runtime"]>): string {
   const kind = runtime.kind === "cli" ? t("run.runtime.kind.cli") : runtime.kind === "api" ? t("run.runtime.kind.api") : runtime.kind;
-  if (!runtime.reason) return t("run.runtime.chosen", { kind, name: runtime.name });
-  if (runtime.reason.toLowerCase().includes("not found")) return t("run.runtime.fallback", { name: runtime.name });
-  return t("run.runtime.reason", { kind, name: runtime.name, reason: runtime.reason });
+  if (runtime.code === "cli_not_found") return t("run.runtime.fallback", { name: runtime.name });
+  // Preferred path (empty code, empty reason) — or legacy wire with neither.
+  if (!runtime.code && !runtime.reason) return t("run.runtime.chosen", { kind, name: runtime.name });
+  // Missing/unknown code: never surface the backend `reason` as primary copy.
+  return t("run.runtime.generic", { kind, name: runtime.name });
 }
 
-function skipText(t: Translate, reason: string): string {
-  const detail = reason === "no matching condition" ? t("run.skip.noCondition") : reason;
+function skipText(t: Translate, skipCode: string | undefined): string {
+  const detail = skipCode === "no_matching_condition" ? t("run.skip.noCondition") : t("run.skip.generic");
   return t("run.skip.chip", { reason: detail });
 }
 
@@ -141,50 +144,48 @@ function ToolRow({ call, transcriptRunId }: { call: ToolCall; transcriptRunId: s
   }
   const pending = call.ok === undefined;
   const failed = call.ok === false;
-  const long = (call.result?.length ?? 0) > 64 || call.args.length > 60;
+  const longArgs = call.args.length > 60;
+  // Full result (exit, truncation, timeout, redactions, expandable body) lives
+  // in ToolOutput below; the header only keeps a short status / duration.
 
   return (
     <div
-      className="mt-1 flex min-w-0 items-center gap-2 rounded-control border border-line-soft bg-sub-200 py-[3px] pl-2 pr-2"
+      className="mt-1 rounded-control border border-line-soft bg-sub-200 py-[3px] pl-2 pr-2"
       style={failed ? { borderColor: "var(--fault)" } : undefined}
+      data-tool-row={call.callId}
     >
-      <span
-        className="h-2.5 w-0.5 flex-none rounded-none"
-        style={{
-          background: pending ? "var(--signal)" : failed ? "var(--fault)" : "var(--ink-faint)",
-        }}
-        aria-hidden
-      />
-      <span className="t-meta flex-none text-ink">{call.name}</span>
-      <button
-        type="button"
-        disabled={!long}
-        onClick={() => setOpen((v) => !v)}
-        className={`t-meta min-w-0 flex-1 text-left text-ink-mute ${open ? "" : css.argEllipsis} ${
-          long ? "hover:text-ink-mute" : "cursor-default"
-        }`}
-        title={long ? "Expand" : undefined}
-      >
-        {call.args}
-      </button>
+      <div className="flex min-w-0 items-center gap-2">
+        <span
+          className="h-2.5 w-0.5 flex-none rounded-none"
+          style={{
+            background: pending ? "var(--signal)" : failed || call.timedOut ? "var(--fault)" : "var(--ink-faint)",
+          }}
+          aria-hidden
+        />
+        <span className="t-meta flex-none text-ink">{call.name}</span>
+        <button
+          type="button"
+          disabled={!longArgs}
+          onClick={() => setOpen((v) => !v)}
+          className={`t-meta min-w-0 flex-1 text-left text-ink-mute ${open ? "" : css.argEllipsis} ${
+            longArgs ? "hover:text-ink-mute" : "cursor-default"
+          }`}
+          title={longArgs ? "Expand" : undefined}
+        >
+          {call.args}
+        </button>
 
-      {pending ? (
-        <span className="t-meta flex-none" style={{ color: "var(--signal-text)" }}>
-          running
-        </span>
-      ) : (
-        <>
-          <span
-            className={`t-meta flex-none ${open ? "" : "max-w-[46%] truncate"}`}
-            style={{ color: failed ? "var(--fault-text)" : "var(--ink-mute)" }}
-          >
-            {call.result}
+        {pending ? (
+          <span className="t-meta flex-none" style={{ color: "var(--signal-text)" }}>
+            running
           </span>
-          {call.durationMs !== undefined && (
+        ) : (
+          call.durationMs !== undefined && (
             <span className="t-meta flex-none text-ink-mute">{fmtLatency(call.durationMs)}</span>
-          )}
-        </>
-      )}
+          )
+        )}
+      </div>
+      {!pending && <ToolOutput call={call} />}
     </div>
   );
 }
@@ -319,11 +320,19 @@ function SegmentView({
   const lastItemIndex = items.length - 1;
   const stepActivity = useMemo(() => segmentActivity(segment.blocks), [segment.blocks]);
   const chips: { tone: BadgeTone; text: string }[] = [
-    ...(segment.skipReason ? [{ tone: "neutral" as const, text: skipText(t, segment.skipReason) }] : []),
+    ...((segment.skipCode || segment.skipReason)
+      ? [{ tone: "neutral" as const, text: skipText(t, segment.skipCode) }]
+      : []),
+    ...(segment.retriesOmitted
+      ? [{ tone: "neutral" as const, text: t("run.retry.omitted", { n: segment.retriesOmitted }) }]
+      : []),
     ...(segment.retries ?? []).map((retry) => ({
       tone: "warn" as const,
       text: t("run.retry", { attempt: retry.attempt, cap: retry.cap, target: labelOf(retry.target) }),
     })),
+    ...(segment.warningsOmitted
+      ? [{ tone: "neutral" as const, text: t("run.tokenWarning.omitted", { n: segment.warningsOmitted }) }]
+      : []),
     ...(segment.warnings ?? []).map((warning) => ({
       tone: "warn" as const,
       text: t("run.tokenWarning", { pct: percent(warning.pct), tokens: number(warning.tokens), limit: number(warning.limit) }),
@@ -734,7 +743,9 @@ export function Transcript({
       {(run.runtime || run.budgetWarning) && (
         <div className="mb-2 flex max-w-full flex-wrap gap-1">
           {run.runtime && (
-            <RunChip tone={run.runtime.reason ? "warn" : "neutral"}>{runtimeText(t, run.runtime)}</RunChip>
+            <RunChip tone={run.runtime.code || run.runtime.reason ? "warn" : "neutral"}>
+              {runtimeText(t, run.runtime)}
+            </RunChip>
           )}
           {run.budgetWarning && (
             <span role="status">
