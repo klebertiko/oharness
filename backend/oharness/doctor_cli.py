@@ -85,12 +85,8 @@ def _private_detection_dir() -> Path:
     """A process-owned temp directory with owner-only access for CLI detection cwd."""
     import tempfile
 
-    path = Path(tempfile.mkdtemp(prefix="oharness-doctor-"))
-    try:
-        os.chmod(path, 0o700)
-    except OSError:
-        pass
-    return path
+    # mkdtemp already creates the directory readable and writable only by its owner.
+    return Path(tempfile.mkdtemp(prefix="oharness-doctor-"))
 
 
 def _detection_dir() -> Path:
