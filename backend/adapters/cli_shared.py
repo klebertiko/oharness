@@ -74,6 +74,8 @@ _ENV_ALLOWLIST = (
 _ENV_ALLOWLIST_UPPER = {k.upper() for k in _ENV_ALLOWLIST}
 
 DEFAULT_TIMEOUT_S = 120.0
+# Cap on how much of each of stdout/stderr `run_cli` keeps in memory (#455).
+MAX_STREAM_BYTES = 1 * 1024 * 1024
 
 
 def is_windows() -> bool:
@@ -194,6 +196,25 @@ class CliRunResult:
     stdout: str
     stderr: str
     timed_out: bool = False
+    truncated: bool = False
+
+
+async def _read_capped(stream: asyncio.StreamReader | None, limit: int) -> tuple[bytes, bool]:
+    """Read a pipe up to ``limit`` bytes, then keep draining so a full pipe cannot deadlock (#455)."""
+    if stream is None:
+        return b"", False
+    output = bytearray()
+    truncated = False
+    while chunk := await stream.read(8192):
+        if truncated:
+            continue
+        space = limit - len(output)
+        if len(chunk) <= space:
+            output.extend(chunk)
+        else:
+            output.extend(chunk[:space])
+            truncated = True
+    return bytes(output), truncated
 
 
 async def run_cli(
@@ -203,6 +224,7 @@ async def run_cli(
     env: dict[str, str],
     timeout: float = DEFAULT_TIMEOUT_S,
     stdin: str | None = None,
+    max_stream_bytes: int = MAX_STREAM_BYTES,
 ) -> CliRunResult:
     """
     Spawn ``argv`` as a subprocess — never through a shell — capture
@@ -210,6 +232,10 @@ async def run_cli(
     coroutine itself is cancelled (e.g. the run was stopped mid-node), the
     child (and, on Windows, its whole process tree — see ``_kill``) is
     killed and reaped before returning/raising.
+
+    Each of stdout/stderr is capped at ``max_stream_bytes`` (default
+    ``MAX_STREAM_BYTES``): bytes past the cap are discarded while the pipe is
+    still drained, and ``truncated`` is set when either stream hit the cap.
 
     ``stdin``, when given, is written to the child's stdin instead of the
     prompt ever appearing as an argv element (see SEC-1, harness Security
@@ -230,19 +256,33 @@ async def run_cli(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
+    out_task = asyncio.create_task(_read_capped(proc.stdout, max_stream_bytes))
+    err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
     try:
-        input_bytes = stdin.encode("utf-8") if stdin is not None else None
-        out, err = await asyncio.wait_for(proc.communicate(input=input_bytes), timeout=timeout)
+        if stdin is not None and proc.stdin is not None:
+            proc.stdin.write(stdin.encode("utf-8"))
+            await proc.stdin.drain()
+            proc.stdin.close()
+        await asyncio.wait_for(proc.wait(), timeout=timeout)
+        out, out_trunc = await out_task
+        err, err_trunc = await err_task
         return CliRunResult(
             returncode=proc.returncode if proc.returncode is not None else -1,
             stdout=out.decode("utf-8", "replace"),
             stderr=err.decode("utf-8", "replace"),
+            truncated=out_trunc or err_trunc,
         )
     except asyncio.TimeoutError:
         await _kill(proc)
+        for task in (out_task, err_task):
+            task.cancel()
+        await asyncio.gather(out_task, err_task, return_exceptions=True)
         return CliRunResult(returncode=-1, stdout="", stderr=f"timed out after {timeout}s", timed_out=True)
     except asyncio.CancelledError:
         await _kill(proc)
+        for task in (out_task, err_task):
+            task.cancel()
+        await asyncio.gather(out_task, err_task, return_exceptions=True)
         raise
 
 
