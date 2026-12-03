@@ -100,6 +100,8 @@ def _detection_dir() -> Path:
         if home.is_dir() and _owned_by_self(home):
             return home
     except OSError:
+        # Home can be unreadable (permissions, broken mount, redirected profile).
+        # Fall through to a private detection directory instead of aborting.
         pass
     return _private_detection_dir()
 

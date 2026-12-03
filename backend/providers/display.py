@@ -17,7 +17,10 @@ _OTHER_PROFILE = re.compile(
     r"(?i)(?:^|(?<=/))(?P<dir>Users|home|Documents and Settings)/(?P<name>[^/]+)"
 )
 _ROOT_HOME = re.compile(r"(?i)^/root(?=/|$)")
-_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+# Email masking is a linear scan (no backtracking regex): CodeQL py/polynomial-redos
+# flags character-class `+` patterns with `%` on user-controlled input.
+_LOCAL_OK = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-")
+_DOMAIN_OK = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-")
 # Path segments that look like pasted tokens (#483 / #505): known prefixes or long high-entropy blobs.
 _TOKEN_PREFIX = re.compile(
     r"(?i)^(?:sk-|pk-|rk-|ghp_|gho_|ghu_|ghs_|ghr_|github_pat_|xox[baprs]-|AIza|eyJ)[A-Za-z0-9._\-+=/]{8,}$"
@@ -112,7 +115,51 @@ def mask_home(path: str, *, other_profiles: bool = True) -> str:
     return path
 
 
+def _mask_emails(text: str) -> str:
+    """Replace ``local@domain.tld`` spans in linear time over the input length."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        at = text.find("@", i)
+        if at < 0:
+            out.append(text[i:])
+            break
+        local_end = at
+        local_start = at
+        while local_start > i and text[local_start - 1] in _LOCAL_OK:
+            local_start -= 1
+        if local_start == local_end:
+            out.append(text[i : at + 1])
+            i = at + 1
+            continue
+        dom_start = at + 1
+        dom_end = dom_start
+        while dom_end < n and text[dom_end] in _DOMAIN_OK:
+            dom_end += 1
+        domain = text[dom_start:dom_end]
+        dot = domain.rfind(".")
+        tld = domain[dot + 1 :] if dot >= 0 else ""
+        if (
+            dom_end > dom_start
+            and dot > 0
+            and domain[0] != "."
+            and domain[0] != "-"
+            and not domain.endswith(".")
+            and not domain.endswith("-")
+            and 2 <= len(tld) <= 63
+            and tld.isalpha()
+        ):
+            out.append(text[i:local_start])
+            out.append("<email>")
+            i = dom_end
+        else:
+            out.append(text[i : at + 1])
+            i = at + 1
+    return "".join(out)
+
+
 def mask_user_text(value: str) -> str:
     """Mask e-mails and home-style paths in free text a person typed (labels, ids, models)."""
-    text = _EMAIL.sub("<email>", str(value))
+    text = _mask_emails(str(value))
     return mask_home(text, other_profiles=True)

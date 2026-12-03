@@ -83,7 +83,15 @@ def _clean(value, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+def _key_recorded(row: dict) -> bool:
+    """Whether a vault reference is present. Returns only a bool — never the reference string."""
+    ref = row.get("secretRef")
+    return isinstance(ref, str) and len(ref) > 0
+
+
 def _public(row: dict) -> dict:
+    """Display view of one connection: masked scalars only; credential material stays in ``row``."""
+    recorded = _key_recorded(row)
     return {
         "id": _mask_typed(row["id"]),
         "provider": _mask_typed(row["provider"]),
@@ -92,26 +100,40 @@ def _public(row: dict) -> dict:
         "endpoint": _endpoint(row.get("endpoint", "")),
         "enabled": bool(row.get("enabled", False)),
         "credentialKind": _kind(row["provider"]),
-        "hasSecret": bool(row.get("secretRef")),
+        "hasSecret": recorded,
         "defaultModel": _mask_typed(row.get("defaultModel", "")),
     }
+
+
+def _print_json(document: dict) -> None:
+    """Emit a display document that must already exclude credential material."""
+    print(json.dumps(document, ensure_ascii=False))
 
 
 async def _list(as_json: bool, verbose: bool) -> int:
     connections, _ = await _load_runtime()
     from data_dir import resolve_data_dir
 
-    rows = [_public(row) for row in connections.values()]
+    # Build the printable listing away from the stored rows (which may hold a vault reference).
+    listing = [_public(row) for row in connections.values()]
     if as_json:
-        print(json.dumps({"schemaVersion": SCHEMA_VERSION, "command": "list", "dataDir": _shown_dir(resolve_data_dir(create=False), verbose), "connections": rows}, ensure_ascii=False))
+        shown_dir = _shown_dir(resolve_data_dir(create=False), verbose)
+        _print_json({
+            "schemaVersion": SCHEMA_VERSION,
+            "command": "list",
+            "dataDir": shown_dir,
+            "connections": listing,
+        })
         return EXIT_OK
-    if not rows:
+    if not listing:
         print("no connections yet: add one in the OHarness app (Providers)")
         return EXIT_OK
-    for row in rows:
-        keyed = "key stored" if row["hasSecret"] else "-"
-        state = "enabled" if row["enabled"] else "disabled"
-        print(f"{_clean(row['id'])}\t{row['provider']}\t{row['credentialKind']}\t{state}\t{keyed}\t{_clean(row['label'])}")
+    for item in listing:
+        keyed = "key stored" if item["hasSecret"] else "-"
+        state = "enabled" if item["enabled"] else "disabled"
+        line_id = _clean(item["id"])
+        line_label = _clean(item["label"])
+        print(f"{line_id}\t{item['provider']}\t{item['credentialKind']}\t{state}\t{keyed}\t{line_label}")
     return EXIT_OK
 
 
@@ -220,6 +242,7 @@ def _connection_config(row: dict) -> dict:
     default_endpoint = _endpoint((spec or {}).get("endpoint", {}).get("default", ""))
     # a stored value that is not a plain http(s) URL is the app's and broken (`null`): it never hides behind the catalog default
     endpoint = _field(_endpoint(stored) or None, "app") if stored else _field(default_endpoint, "default")
+    recorded = _key_recorded(row)
     return {
         "id": _mask_typed(row["id"]),
         "provider": _mask_typed(row["provider"]),
@@ -230,35 +253,55 @@ def _connection_config(row: dict) -> dict:
             "endpoint": endpoint,
             "defaultModel": _field(_mask_typed(row["defaultModel"]), "app") if row.get("defaultModel") else _field("", "default"),
             "credentialKind": _field(_kind(row["provider"]), "default"),  # the catalog decides it, not the user
-            "secretStored": _field(bool(row.get("secretRef")), "app"),
+            "secretStored": _field(recorded, "app"),
         },
     }
 
 
 def _shown_value(item: dict, words: dict, limit: int = 80) -> str:
     """One field as a safe terminal word: every value goes through `_clean` (printable only, cut short), whatever field it is."""
-    if item["value"] is None:
+    raw = item.get("value")
+    if raw is None:
         return words["invalid"] if item["origin"] == "app" else "-"  # `null` from the app is a stored value that cannot be used
-    return _clean(item["value"], limit)
+    # Bools and other non-strings become plain text via `_clean` (never a vault reference).
+    return _clean(raw, limit)
+
+
+def _print_dump_text(environment: dict, connections: list, words: dict) -> None:
+    """Text dump from already-sanitized display fields only (no stored connection objects)."""
+    for name, item in environment.items():
+        shown = _shown_value(item, words)
+        origin = words[item["origin"]]
+        print(f"{name}\t{shown}\t({origin})")
+    if not connections:
+        print(words["none"])
+    for conn in connections:
+        heading_id = _clean(conn["id"])
+        heading_provider = _clean(conn["provider"])
+        print(f"{heading_id} ({heading_provider})")
+        for name, item in conn["fields"].items():
+            # an endpoint is already cut to 200 by `safe_endpoint`
+            shown = _shown_value(item, words, 200 if name == "endpoint" else 80)
+            origin = words[item["origin"]]
+            print(f"  {name}\t{shown}\t({origin})")
 
 
 async def _dump_config(as_json: bool) -> int:
     """Every connection's effective fields and their origin, plus the environment that locates the data. Never a secret."""
     connections, _ = await _load_runtime()
-    doc = {"schemaVersion": SCHEMA_VERSION, "command": "dump-config", "environment": _environment(),
-           "connections": [_connection_config(row) for row in connections.values()]}
+    environment = _environment()
+    # Display views only — stored rows (and any vault reference) stay out of the printable document.
+    display_connections = [_connection_config(row) for row in connections.values()]
+    document = {
+        "schemaVersion": SCHEMA_VERSION,
+        "command": "dump-config",
+        "environment": environment,
+        "connections": display_connections,
+    }
     if as_json:
-        print(json.dumps(doc, ensure_ascii=False))
+        _print_json(document)
         return EXIT_OK
-    words = DUMP_TEXT[_language()]
-    for name, item in doc["environment"].items():
-        print(f"{name}	{_shown_value(item, words)}	({words[item['origin']]})")
-    if not doc["connections"]:
-        print(words["none"])
-    for conn in doc["connections"]:
-        print(f"{_clean(conn['id'])} ({_clean(conn['provider'])})")
-        for name, item in conn["fields"].items():
-            print(f"  {name}	{_shown_value(item, words, 200 if name == 'endpoint' else 80)}	({words[item['origin']]})")  # an endpoint is already cut to 200 by `safe_endpoint`
+    _print_dump_text(environment, display_connections, DUMP_TEXT[_language()])
     return EXIT_OK
 
 

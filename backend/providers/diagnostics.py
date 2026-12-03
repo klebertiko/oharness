@@ -32,12 +32,22 @@ _CLI_FAILURE = {
 
 # Short in-process cache so a burst of GETs does not spawn up to six CLI probes each time.
 DIAGNOSTICS_CACHE_TTL_S = 5.0
-_report_cache: tuple[float, int, dict] | None = None
+
+
+class _ReportCache:
+    """Mutable holder so the slot is read and written without a module-level global rebind."""
+
+    __slots__ = ("entry",)
+
+    def __init__(self) -> None:
+        self.entry: tuple[float, int, dict] | None = None
+
+
+_REPORT_CACHE = _ReportCache()
 
 
 def clear_diagnostics_cache() -> None:
-    global _report_cache
-    _report_cache = None
+    _REPORT_CACHE.entry = None
 
 
 def _cli_path(cli: str, runner: Callable[..., Any]) -> str | None:
@@ -49,10 +59,10 @@ def _cli_path(cli: str, runner: Callable[..., Any]) -> str | None:
 
 
 async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[..., Any], app_version: str, *, cwd: Path | None = None, use_cache: bool = False) -> dict:
-    global _report_cache
     cache_key = hash((app_version, tuple(sorted((r.get("id"), r.get("enabled"), r.get("secretRef"), r.get("endpoint")) for r in connections.values())), id(runner), str(cwd)))
-    if use_cache and _report_cache is not None:
-        stored_at, stored_key, stored = _report_cache
+    cached = _REPORT_CACHE.entry
+    if use_cache and cached is not None:
+        stored_at, stored_key, stored = cached
         if stored_key == cache_key and (time.monotonic() - stored_at) < DIAGNOSTICS_CACHE_TTL_S:
             return stored
     detected = {d["provider"]: d for d in await detect_clis(runner, cwd=cwd)}
@@ -84,5 +94,5 @@ async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[
         rows.append(entry)
     report = {"app": {"version": app_version, "os": platform.system() or "unknown"}, "connections": rows}
     if use_cache:
-        _report_cache = (time.monotonic(), cache_key, report)
+        _REPORT_CACHE.entry = (time.monotonic(), cache_key, report)
     return report
