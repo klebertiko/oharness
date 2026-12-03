@@ -109,7 +109,10 @@ def _wsl_agent_path(linux_home: str) -> str:
 def _cursor_present_in_wsl(wsl: str, distro: str, agent_path: str) -> bool:
     """True when ``agent_path`` is executable inside ``distro`` (argv only, scrubbed env)."""
     try:
-        completed = subprocess.run(
+        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
+        # argv is a list (no shell); wsl comes from find_cli on PATH, distro and home are validated by
+        # _safe_wsl_distro/_safe_wsl_home; scrubbed env, short timeout, only the exit code is read.
+        completed = subprocess.run(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
             [wsl, "-d", distro, "--", "test", "-x", agent_path],
             capture_output=True,
             timeout=_WSL_DETECT_TIMEOUT_S,
