@@ -171,8 +171,9 @@ describe("ActivityRail", () => {
   it("marks only the current destination with aria-current=page", () => {
     useShellStore.setState({ section: "providers", hydrated: true });
     render(<ActivityRail variant="open" />);
+    const foot = screen.getByRole("navigation", { name: "Connections and settings" });
     const nav = screen.getByRole("navigation", { name: "Destinations" });
-    expect(within(nav).getByRole("button", { name: "Providers" }).getAttribute("aria-current")).toBe("page");
+    expect(within(foot).getByRole("button", { name: "Providers" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("button", { name: "Chats" }).getAttribute("aria-current")).toBeNull();
   });
 

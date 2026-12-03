@@ -6,7 +6,7 @@ import { useThreadStore } from "@/store/threadStore";
  * Sidebar contract (no RTL): New chat / createThread must select the new thread.
  * Full DOM coverage waits on a later UI harness; store seam is the AC for Task 3.
  */
-describe("ThreadsSidebar create → select contract", () => {
+describe("session list create → select contract", () => {
   beforeEach(async () => {
     localStorage.clear();
     useThreadStore.setState({ threads: [], activeThreadId: null });
