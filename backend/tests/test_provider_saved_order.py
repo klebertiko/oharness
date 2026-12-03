@@ -176,10 +176,22 @@ class _FailsFirst(AgentAdapter):
     async def invoke(self, prompt: str, config: AdapterConfig) -> AdapterResult:
         raise AssertionError("not used")
 
-    async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
+    def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
         self.calls += 1
+        return _Raising(self.exc)
+
+
+class _Raising:
+    """An async iterator whose first step raises: a stream that fails before any text."""
+
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def __aiter__(self) -> "_Raising":
+        return self
+
+    async def __anext__(self) -> str:
         raise self.exc
-        yield  # pragma: no cover
 
 
 class _Works(AgentAdapter):
