@@ -78,7 +78,7 @@ Testável: com Flow desligado, ligado e ligado com adaptador adversarial, são *
 
 ### 3. Contrato de camada: FlowGovernor e FlowAdapter
 
-Abaixo de harness, provider, modelo, agents e skills, no ponto por onde toda chamada passa. Todo adaptador nasce de `adapters.get_adapter()` (`engine.py`, `providers/resolution.py`, rotas de execução e sondagem) e `AdapterConfig.system_prompt` é honrado por todos (Claude CLI `--system-prompt`, Codex por prefixo, OpenAI-compatível por mensagem `system`, mock).
+Abaixo de harness, provider, modelo, agents e skills, no ponto por onde toda chamada passa. Todo adaptador nasce de `adapters.get_adapter()` (`engine.py`, `providers/resolution.py`, rotas de execução e sondagem) e `AdapterConfig.system_prompt` é honrado por todos (Claude CLI `--system-prompt`, Codex e Cursor por prefixo delimitado no stdin, OpenAI-compatível por mensagem `system`, mock).
 
 - **`backend/flow/governor.py`** (puro): `FlowState{enabled, epoch}`, lido **a cada chamada**, persistido em `flow_config` do #336 (`GET/PUT /flow/config`). Uma só fonte de verdade.
 - **`FlowAdapter`**: decorador de `AgentAdapter` aplicado dentro de `get_adapter`; ligado, acrescenta ao `system_prompt` o preâmbulo (A) e, quando o ponto de chamada informar, o enquadramento (B) em `config.extra["flow"]`. `probe` passa direto. Subagentes e broker herdam; o `replace(system_prompt=…)` do broker acrescenta depois, então o texto entra **uma vez** (teste). Sem `extra["flow"]` o enquadramento B é omitido e A funciona sozinho: **independente de harness**.

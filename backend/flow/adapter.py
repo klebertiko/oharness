@@ -1,8 +1,8 @@
 """FlowAdapter: decorates every AgentAdapter from get_adapter (ADR 0066).
 
 When Flow is on, the only allowed mutation of AdapterConfig is a suffix on
-`system_prompt`. Permission, tools, ceilings and sampling are never read or
-written here. `probe` always passes through unchanged.
+`system_prompt` (layer A preamble). Permission, tools, ceilings and sampling
+are never read or written here. `probe` always passes through unchanged.
 """
 from __future__ import annotations
 
@@ -12,22 +12,26 @@ from typing import AsyncIterator
 from adapters.base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 
 from flow.governor import FlowState, current_state
+from flow.preamble import PREAMBLE_MARKER, choose_preamble
 
 
-def preamble_suffix(_state: FlowState) -> str:
-    """Layer A text. Empty until S2 lands the paraphrases; the hook exists so
-    S1 can already prove the only mutation site is this suffix."""
-    return ""
+def preamble_suffix(state: FlowState) -> str:
+    """Layer A text when Flow is on; empty when off."""
+    if not state.enabled:
+        return ""
+    return choose_preamble().text
 
 
 def apply_flow_to_config(config: AdapterConfig, state: FlowState) -> AdapterConfig:
-    """Return a config with at most a system_prompt suffix when Flow is on."""
+    """Return a config with at most one system_prompt preamble suffix when Flow is on."""
     if not state.enabled:
         return config
     suffix = preamble_suffix(state)
     if not suffix:
         return config
     base = config.system_prompt or ""
+    if PREAMBLE_MARKER in base:
+        return config  # already applied (broker/subagent may append after us)
     joined = f"{base}\n\n{suffix}" if base else suffix
     return replace(config, system_prompt=joined)
 
