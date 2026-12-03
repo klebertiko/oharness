@@ -73,6 +73,18 @@ try {
   await button('Open harness: Agent + review').click();
   await page.locator('.react-flow__node[data-id="impl"]').waitFor();
   assert.deepEqual(errors, []); checks.push('Current BaseNode sample renders without historical Play error');
+  // The canvas library's own colours follow the app theme (html[data-theme]), not a theme of its own.
+  for (const theme of ['light', 'dark']) {
+    const scheme = await page.evaluate((t) => {
+      const root = document.documentElement, was = root.dataset.theme;
+      root.dataset.theme = t;
+      const seen = getComputedStyle(document.querySelector('.react-flow')).colorScheme;
+      root.dataset.theme = was;
+      return seen;
+    }, theme);
+    assert.equal(scheme, theme);
+  }
+  checks.push('Canvas colour scheme follows the app theme');
   await page.locator('.react-flow__node[data-id="impl"]').click();
   await page.getByLabel('Label', { exact: true }).fill('Codex draft preserved');
   // The pin is a Combobox (eced171), not a <select>.
