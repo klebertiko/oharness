@@ -40,9 +40,9 @@ from .cli_shared import (
     CliMissing,
     CliRunResult,
     failure_result,
+    apply_reported_usage,
     completed_result_events,
     reported_model,
-    reported_tokens,
     cli_model_args,
     find_cli,
     resolve_cwd,
@@ -145,11 +145,12 @@ class ClaudeCliAdapter(AgentAdapter):
             reported = str(payload.get("result") or "claude CLI reported an error")
             return failure_result(returncode=1, text=reported, fallback_error=reported)
 
-        return AdapterResult(
+        result = AdapterResult(
             content=str(payload.get("result", "")),
-            tokens_used=reported_tokens(payload.get("usage")),
             model=reported_model(_main_model(payload.get("modelUsage")), config.model),
         )
+        apply_reported_usage(result, payload.get("usage"))
+        return result
 
     async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
         # claude -p --output-format json is a single completed result, not a

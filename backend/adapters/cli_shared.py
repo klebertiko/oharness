@@ -532,25 +532,65 @@ class CliMissing(CliFailure, FileNotFoundError):
 MAX_REPORTED_TOKENS = 10**9
 
 
+def _reported_part(usage: dict, snake: str, camel: str) -> int | None:
+    """One in/out part, or None when that key is missing or unusable."""
+    if snake not in usage and camel not in usage:
+        return None
+    value = usage.get(snake, usage.get(camel))
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if value < 0 or value > MAX_REPORTED_TOKENS:
+        return None
+    return int(value)
+
+
+def reported_usage(usage: object) -> dict | None:
+    """`{"tokens", "input_tokens"?, "output_tokens"?}` from a CLI usage object,
+    or None when nothing usable was reported. Never invents a missing half as
+    0 just to fill the split (#300)."""
+    if not isinstance(usage, dict):
+        return None
+    input_tokens = _reported_part(usage, "input_tokens", "inputTokens")
+    output_tokens = _reported_part(usage, "output_tokens", "outputTokens")
+    if input_tokens is None and output_tokens is None:
+        return None
+    # A malformed half poisons the whole report — same rule as before (#418).
+    if ("input_tokens" in usage or "inputTokens" in usage) and input_tokens is None:
+        return None
+    if ("output_tokens" in usage or "outputTokens" in usage) and output_tokens is None:
+        return None
+    total = (input_tokens or 0) + (output_tokens or 0)
+    if total <= 0 or total > MAX_REPORTED_TOKENS:
+        return None
+    out: dict = {"tokens": total}
+    if input_tokens is not None:
+        out["input_tokens"] = input_tokens
+    if output_tokens is not None:
+        out["output_tokens"] = output_tokens
+    return out
+
+
 def reported_tokens(usage: object) -> int:
     """Input + output tokens a CLI reported, in snake_case (claude, codex) or
     camelCase (cursor-agent). 0 when nothing usable was reported (not a dict,
     a bool, a string, negative, NaN/Inf, or above ``MAX_REPORTED_TOKENS``): the
     caller then keeps its honest length estimate instead of an invented count."""
-    if not isinstance(usage, dict):
-        return 0
-    total = 0
-    for snake, camel in (("input_tokens", "inputTokens"), ("output_tokens", "outputTokens")):
-        value = usage.get(snake, usage.get(camel, 0))
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return 0
-        # isfinite only on a float: on a huge int it would itself overflow.
-        if isinstance(value, float) and not math.isfinite(value):
-            return 0
-        if value < 0 or value > MAX_REPORTED_TOKENS:
-            return 0
-        total += int(value)
-    return total if total <= MAX_REPORTED_TOKENS else 0
+    parts = reported_usage(usage)
+    return int(parts["tokens"]) if parts else 0
+
+
+def apply_reported_usage(result: AdapterResult, usage: object) -> None:
+    """Copy a CLI usage report onto an AdapterResult, including the in/out split."""
+    parts = reported_usage(usage)
+    if not parts:
+        return
+    result.tokens_used = int(parts["tokens"])
+    if "input_tokens" in parts:
+        result.input_tokens = int(parts["input_tokens"])
+    if "output_tokens" in parts:
+        result.output_tokens = int(parts["output_tokens"])
 
 
 def reported_model(value: object, fallback: str = "") -> str:
@@ -566,11 +606,17 @@ async def completed_result_events(adapter, prompt: str, config) -> AsyncIterator
     """`stream_events` for a single-shot CLI: one completed answer, then the
     usage and effective model the CLI itself reported (#418). No usage event
     when the CLI reported no tokens — the engine then marks its count as an
-    estimate. A failure raises `CliFailure` with only the closed class."""
+    estimate. A failure raises `CliFailure` with only the closed class.
+    When the CLI split input/output, those travel on the usage event too (#300)."""
     yield {"kind": "phase", "phase": "writing", "detail": config.model or config.adapter}
     result = await adapter.invoke(prompt, config)
     if result.error:
         raise CliFailure(result.failure, reset_at=result.reset_at or None)
     yield {"kind": "text", "text": result.content}
     if result.tokens_used > 0:
-        yield {"kind": "usage", "tokens": result.tokens_used, "model": result.model}
+        usage: dict = {"kind": "usage", "tokens": result.tokens_used, "model": result.model}
+        if result.input_tokens is not None:
+            usage["input_tokens"] = result.input_tokens
+        if result.output_tokens is not None:
+            usage["output_tokens"] = result.output_tokens
+        yield usage

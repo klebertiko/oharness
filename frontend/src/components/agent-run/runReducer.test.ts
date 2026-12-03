@@ -427,6 +427,63 @@ it("node_done carries token provenance only when the backend states it", () => {
   expect(unknown.plan[0].tokensEstimated).toBeUndefined();
 });
 
+it("node_done keeps measured cost, in/out split and TTFT when the backend reports them", () => {
+  const s = runReducer(started(), {
+    type: "sse",
+    event: "node_done",
+    data: {
+      node_id: "n",
+      tokens: 120,
+      output: "x",
+      tokens_estimated: false,
+      cost_usd: 0.0042,
+      input_tokens: 100,
+      output_tokens: 20,
+      first_token_ms: 240,
+      billing: "metered",
+    },
+  });
+  expect(s.plan[0]).toMatchObject({
+    costUsd: 0.0042,
+    inputTokens: 100,
+    outputTokens: 20,
+    firstTokenMs: 240,
+    billing: "metered",
+  });
+});
+
+it("node_done leaves cost/in/out/TTFT absent when unmeasured — never invents 0", () => {
+  const s = runReducer(started(), {
+    type: "sse",
+    event: "node_done",
+    data: { node_id: "n", tokens: 12, output: "x", tokens_estimated: true, first_token_ms: 0, cost_usd: null },
+  });
+  expect(s.plan[0].costUsd).toBeUndefined();
+  expect(s.plan[0].inputTokens).toBeUndefined();
+  expect(s.plan[0].outputTokens).toBeUndefined();
+  expect(s.plan[0].firstTokenMs).toBeUndefined();
+});
+
+it("node_done keeps subscription billing without inventing a USD cost", () => {
+  const s = runReducer(started(), {
+    type: "sse",
+    event: "node_done",
+    data: {
+      node_id: "n",
+      tokens: 40,
+      output: "x",
+      tokens_estimated: false,
+      billing: "subscription",
+      input_tokens: 30,
+      output_tokens: 10,
+    },
+  });
+  expect(s.plan[0].billing).toBe("subscription");
+  expect(s.plan[0].costUsd).toBeUndefined();
+  expect(s.plan[0].inputTokens).toBe(30);
+  expect(s.plan[0].outputTokens).toBe(10);
+});
+
 it("harness_done records the run's token provenance from its own payload", () => {
   const done = (data: Record<string, unknown>) =>
     runReducer(started(), { type: "sse", event: "harness_done", data: { status: "complete", total_tokens: 19, nodes_run: 1, ...data } });

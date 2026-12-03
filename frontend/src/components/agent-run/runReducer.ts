@@ -42,6 +42,23 @@ function finite(raw: unknown): number | undefined {
   return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
 }
 
+/** Non-negative int from the wire, or undefined when absent/unusable (#300). */
+function nonnegInt(raw: unknown): number | undefined {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) return undefined;
+  return Math.trunc(raw);
+}
+
+/** Finite number including a real 0 (free local cost). Absent otherwise. */
+function finiteNumber(raw: unknown): number | undefined {
+  return typeof raw === "number" && Number.isFinite(raw) ? raw : undefined;
+}
+
+const BILLING = new Set(["subscription", "credits", "metered", "none"]);
+
+function billingFromWire(raw: unknown): Segment["billing"] | undefined {
+  return typeof raw === "string" && BILLING.has(raw) ? (raw as Segment["billing"]) : undefined;
+}
+
 function capturedMs(raw: unknown, allowZero = false): number | undefined {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return undefined;
   return raw > 0 || (allowZero && raw === 0) ? raw : undefined;
@@ -365,6 +382,10 @@ export function runReducer(state: RunState, action: Action): RunState {
 
     case "node_done": {
       const tokens = Number(action.data.tokens ?? 0);
+      const inputTokens = nonnegInt(action.data.input_tokens);
+      const outputTokens = nonnegInt(action.data.output_tokens);
+      const costUsd = finiteNumber(action.data.cost_usd);
+      const billing = billingFromWire(action.data.billing);
       const next = patch(state, String(d.node_id), (s) => ({
         ...s,
         state: "done",
@@ -373,7 +394,12 @@ export function runReducer(state: RunState, action: Action): RunState {
         output: String(action.data.output ?? ""),
         tokens,
         tokensEstimated: typeof action.data.tokens_estimated === "boolean" ? action.data.tokens_estimated : undefined,
+        ...(inputTokens !== undefined ? { inputTokens } : {}),
+        ...(outputTokens !== undefined ? { outputTokens } : {}),
+        ...(costUsd !== undefined ? { costUsd } : {}),
+        ...(billing ? { billing } : {}),
         latencyMs: capturedMs(action.data.latency_ms),
+        firstTokenMs: capturedMs(action.data.first_token_ms),
         endedAt: Date.now(),
       }));
       return {
