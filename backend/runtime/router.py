@@ -15,6 +15,9 @@ class RuntimeChoice:
     kind: Literal["cli", "api"]
     name: str
     reason: str = ""
+    # Closed discriminator for i18n (`runtime.event_codes.RUNTIME_SELECTED_CODES`).
+    # Empty when the preferred runtime was used (or preferred=api with no fallback).
+    code: str = ""
 
 
 def _as_mapping(bundle_runtime: Any) -> Mapping[str, Any]:
@@ -37,8 +40,8 @@ def select_runtime(
     """
     Prefer an official CLI when the bundle/user asks for it and the binary exists.
 
-    Probe failure (or preferred=api) → API choice plus a human-readable `reason`
-    suitable for a UI toast when falling back from a missing CLI.
+    Probe failure → API choice with `code=cli_not_found` and a short `reason`
+    that never echoes probe paths or adapter stderr. preferred=api skips the probe.
     """
     data = _as_mapping(bundle_runtime)
     preferred = (user_pref or data.get("preferred") or "cli").strip().lower()
@@ -56,10 +59,11 @@ def select_runtime(
     # preferred cli (default when unset / "cli" / unknown non-api)
     path = probe_fn(cli_name)
     if path:
-        return RuntimeChoice(kind="cli", name=cli_name, reason="")
+        return RuntimeChoice(kind="cli", name=cli_name, reason="", code="")
 
+    # Fixed copy only — never interpolate the probe path or any process output.
     reason = (
         f"{cli_name} CLI not found on PATH; falling back to API. "
         "Install the CLI or switch the runtime preference to API."
     )
-    return RuntimeChoice(kind="api", name=cli_name, reason=reason)
+    return RuntimeChoice(kind="api", name=cli_name, reason=reason, code="cli_not_found")
