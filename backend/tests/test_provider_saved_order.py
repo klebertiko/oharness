@@ -271,3 +271,25 @@ def test_direct_chat_resolution_failure_falls_back_too(client: TestClient, monke
     assert start["connection_id"] == "openrouter"
     assert start["failover"] == {"attempts": [{"connection_id": "anthropic", "reason_class": "unavailable"}]}
     assert works.calls == 1
+
+
+class _WorksCapturing(_Works):
+    def __init__(self) -> None:
+        super().__init__()
+        self.system_prompts: list[str] = []
+
+    async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
+        self.system_prompts.append(config.system_prompt)
+        async for chunk in super().stream(prompt, config):
+            yield chunk
+
+
+def test_direct_chat_after_failover_still_speaks_as_nilo(client: TestClient, monkeypatch) -> None:
+    from nilo.voice import nilo_system_prompt
+
+    assert client.put("/providers/preference", json={"order": ["openrouter", "anthropic"]}).status_code == 200
+    limited, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _WorksCapturing()
+    _direct(client, monkeypatch, {"claude": limited, "openrouter": works})
+
+    soul_head = nilo_system_prompt(None, "", "").splitlines()[0]
+    assert works.system_prompts and works.system_prompts[0].startswith(soul_head)
