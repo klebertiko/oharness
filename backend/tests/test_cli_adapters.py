@@ -690,15 +690,24 @@ def test_codex_probe_setup_when_cli_missing(monkeypatch: pytest.MonkeyPatch) -> 
 # ── Registry wiring ──────────────────────────────────────────────────────────
 
 
+def _registered(name: str):
+    """get_adapter wraps every adapter in FlowAdapter (ADR 0066); the registry entry is the inner one."""
+    from flow.adapter import FlowAdapter
+
+    adapter = get_adapter(name)
+    assert isinstance(adapter, FlowAdapter)
+    return adapter.inner
+
+
 def test_get_adapter_claude_is_cli_backed_not_mock() -> None:
-    assert isinstance(get_adapter("claude"), ClaudeCliAdapter)
+    assert isinstance(_registered("claude"), ClaudeCliAdapter)
 
 
 def test_get_adapter_cursor_is_cli_backed_not_mock() -> None:
     # Prior to this change "cursor" had no entry at all and silently fell
     # through to MockAdapter — a chat/harness node pointed at Cursor ran
     # canned mock output with no indication anything was wrong.
-    assert isinstance(get_adapter("cursor"), CursorCliAdapter)
+    assert isinstance(_registered("cursor"), CursorCliAdapter)
 
 
 def test_get_adapter_codex_openai_and_ollama() -> None:
@@ -708,6 +717,6 @@ def test_get_adapter_codex_openai_and_ollama() -> None:
     # "openai" stays resolvable to the metered path for a direct caller — it's
     # the "openai" *connection*'s ADAPTER_BY_PROVIDER translation (tested in
     # test_provider_resolution.py) that now points at codex instead.
-    assert isinstance(get_adapter("codex"), CodexCliAdapter)
-    assert isinstance(get_adapter("openai"), OpenAICompatibleAdapter)
-    assert isinstance(get_adapter("ollama"), OpenAICompatibleAdapter)
+    assert isinstance(_registered("codex"), CodexCliAdapter)
+    assert isinstance(_registered("openai"), OpenAICompatibleAdapter)
+    assert isinstance(_registered("ollama"), OpenAICompatibleAdapter)
