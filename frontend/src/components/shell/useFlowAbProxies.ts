@@ -15,7 +15,6 @@ export function useFlowAbProxies(section: Destination, now: () => number = Date.
   const active = useFlowAbProxyStore((s) => s.active);
   const entered = useRef<{ section: Destination; at: number } | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Hydration runs once, deliberately
   useEffect(() => {
     void useFlowAbProxyStore.getState().hydrate();
   }, []);

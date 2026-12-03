@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const postEvent = vi.fn(async (raw: Record<string, unknown>) => raw);
-const getSession = vi.fn(async () => ({ active: false, session_id: null }));
+const getSession = vi.fn(async (): Promise<{ active: boolean; session_id: string | null }> => ({ active: false, session_id: null }));
 
 vi.mock("@/lib/flowAbApi", () => ({
   flowAbApi: {

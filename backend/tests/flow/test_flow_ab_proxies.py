@@ -174,3 +174,21 @@ def test_persisted_jsonl_never_holds_message_bodies(store: AbProxyStore) -> None
             continue
         obj = json.loads(line)
         assert not (FORBIDDEN_CONTENT_KEYS & set(obj))
+
+
+def test_proxy_module_has_no_network_path() -> None:
+    """Nothing leaves the device: the store only touches files under its root."""
+    import ast
+    import inspect
+
+    import flow.ab_proxies as mod
+
+    tree = ast.parse(inspect.getsource(mod))
+    imported = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            imported.update(alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module.split(".")[0])
+    network = {"socket", "http", "urllib", "httpx", "requests", "aiohttp", "smtplib", "ftplib", "websockets", "ssl"}
+    assert not (imported & network), imported & network
