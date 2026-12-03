@@ -58,6 +58,7 @@ export function ConnectionDetail({ c, offline, onBack }: { c: Connection; offlin
   const showTest = !offline && c.enabled && (!step || step.kind === "model" || step.kind === "replaceKey" || step.thenRetest);
   const agentOnly = spec.catalogue === "agent-only";
   const textKeys = PROVIDER_TEXT_KEY[providerKey(c)];
+  const guide = setupGuideUrl(c.provider);
   const primaryWord = step && actions.copied === step.copy && step.copy ? t("action.copied") : step?.label;
   const connections = useProviderStore((s) => s.connections);
   // "Use another account" with nowhere to go is turned off, and the reason is said beside it.
@@ -137,15 +138,17 @@ export function ConnectionDetail({ c, offline, onBack }: { c: Connection; offlin
                   <WithCode text={t(textKeys.caveat)} />
                 </Notice>
               )}
-              <a
-                href={setupGuideUrl(c.provider)}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-control-md items-center gap-1.5 rounded-control px-2 text-body text-ink-dim transition-colors hover:bg-sub-200 hover:text-ink pointer-coarse:h-control-touch"
-              >
-                {t("providers.guide.how")}
-                <ExternalLink size={12} strokeWidth={1.7} aria-hidden />
-              </a>
+              {guide && (
+                <a
+                  href={guide}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-control-md items-center gap-1.5 rounded-control px-2 text-body text-ink-dim transition-colors hover:bg-sub-200 hover:text-ink pointer-coarse:h-control-touch"
+                >
+                  {t("providers.guide.how")}
+                  <ExternalLink size={12} strokeWidth={1.7} aria-hidden />
+                </a>
+              )}
             </div>
           </Panel>
         </div>

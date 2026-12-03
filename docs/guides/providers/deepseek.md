@@ -1,7 +1,8 @@
-# How to configure
+# DeepSeek
 
-DeepSeek
+1. Create an API key on the DeepSeek site. It starts with `sk-`.
+2. In Forja, open Providers and choose the DeepSeek account.
+3. Paste the key into the key field and choose Save key.
+4. Choose Test. Forja lists the models the account can use.
 
-1. Create a key that starts with `sk-`.
-2. In Providers, add a DeepSeek account and paste the key.
-3. Test and save. The default endpoint is `https://api.deepseek.com`.
+Forja talks to `https://api.deepseek.com`. The key is stored once and never shown again.

@@ -220,7 +220,7 @@ export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
     endpoint: { default: "https://api.x.ai/v1", editable: false },
     summary: "Chat models behind one API key.",
     caveat: "The key is stored once and never shown again.",
-    docs: "",
+    docs: "https://docs.x.ai",
   },
   deepseek: {
     id: "deepseek",
@@ -234,7 +234,7 @@ export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
     endpoint: { default: "https://api.deepseek.com", editable: false },
     summary: "Chat models behind one API key.",
     caveat: "The key is stored once and never shown again.",
-    docs: "",
+    docs: "https://api-docs.deepseek.com",
   },
   gemini: {
     id: "gemini",
@@ -248,7 +248,7 @@ export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
     endpoint: { default: "https://generativelanguage.googleapis.com/v1beta/openai", editable: false },
     summary: "Chat models behind one API key.",
     caveat: "The key is stored once and never shown again.",
-    docs: "",
+    docs: "https://ai.google.dev/gemini-api/docs/openai",
   },
   // Generic protocols, mirrored from backend/adapters/catalog.py. Metered keys,
   // never the subscription (I13); the endpoint is whatever the person typed.
