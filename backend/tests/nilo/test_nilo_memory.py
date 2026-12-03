@@ -87,7 +87,8 @@ def test_a_person_can_edit_and_forget_one_memory(client: TestClient) -> None:
     assert edited.status_code == 200
     assert edited.json()["text"] == "gosta de café"
     assert edited.json()["pinned"] is True
-    assert client.delete(f"/nilo/memory/{created['id']}").status_code == 204
+    deleted = client.delete(f"/nilo/memory/{created['id']}")
+    assert deleted.status_code == 204
     assert all(item["id"] != created["id"] for item in client.get("/nilo/memory").json())
 
 
