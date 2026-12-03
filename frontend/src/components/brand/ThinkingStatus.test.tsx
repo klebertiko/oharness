@@ -83,4 +83,13 @@ describe("ThinkingStatus", () => {
     render(<ThinkingStatus detail="Walking the harness graph." />);
     expect(screen.getByText("Walking the harness graph.")).toBeTruthy();
   });
+
+  it("under sober Flow mode shows running, not per-second digits", () => {
+    render(<ThinkingStatus sober elapsed={45000} />);
+    const text = screen.getByRole("status").textContent ?? "";
+    expect(text).toMatch(/running/i);
+    expect(text).not.toMatch(/\b45s\b/);
+    expect(screen.getByRole("status").getAttribute("data-flow-sober")).toBe("on");
+  });
 });
+

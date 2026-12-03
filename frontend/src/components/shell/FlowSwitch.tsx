@@ -86,11 +86,23 @@ export function FlowStatusCell({ available }: { available: boolean }) {
   const runId = useActiveRunStore((s) => s.runId);
   const activeRuns = runId ? 1 : 0;
   if (!available) {
-    return <span role="status">{t("flow.unavailable")}</span>;
+    return (
+      <span role="status" data-flow-status="cell">
+        {t("flow.unavailable")}
+      </span>
+    );
   }
   if (!enabled) {
-    return <span role="status">{`${t("flow.switch.label")} · ${t("flow.state.off")}`}</span>;
+    return (
+      <span role="status" data-flow-status="cell">
+        {`${t("flow.switch.label")} · ${t("flow.state.off")}`}
+      </span>
+    );
   }
   const shared = activeRuns === 0 ? t("flow.shared.you") : plural("flow.shared", activeRuns);
-  return <span role="status">{`${t("flow.switch.label")} · ${shared}`}</span>;
+  return (
+    <span role="status" data-flow-status="cell">
+      {`${t("flow.switch.label")} · ${shared}`}
+    </span>
+  );
 }

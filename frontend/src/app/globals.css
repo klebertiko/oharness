@@ -470,6 +470,42 @@
   background: var(--sub-000);
 }
 
+/* ── Flow co-flow chrome (ADR 0066 / S6) ───────────────────────────────────
+   Calm secondary chrome with tokens (never opacity on text). Mode enter/exit
+   may fade panels via opacity; sustained calm uses ink-mute / ink-faint. */
+.oh-shell[data-flow="on"] .oh-side,
+.oh-shell[data-flow="on"] .oh-dock-col,
+.oh-shell[data-flow="on"] #oh-dock {
+  transition: opacity var(--duration-enter) var(--ease-enter);
+}
+
+.oh-shell[data-flow="on"] .oh-side .oh-rail-label,
+.oh-shell[data-flow="on"] .oh-side button:not([aria-current="page"]):not(:focus-visible) {
+  color: var(--ink-mute);
+}
+
+.oh-shell[data-flow="on"] footer > span.t-meta:not(:has([data-flow-status])) {
+  color: var(--ink-faint);
+}
+
+.oh-shell[data-flow="on"] .oh-running::after {
+  animation: none;
+  opacity: 0;
+}
+
+.oh-shell[data-flow="on"] .animate-pulse {
+  animation: none;
+}
+
+.oh-flow-active-run {
+  outline: 1px solid var(--signal);
+  outline-offset: 0;
+}
+
+.oh-flow-goal {
+  transition: opacity var(--duration-enter) var(--ease-enter);
+}
+
 /* Quiet, contextual header; native window actions are desktop-only. */
 .oh-header-brand { width: var(--w-rail); }
 .oh-work-overlay { background: var(--overlay-backdrop); }

@@ -27,6 +27,7 @@ import {
   type SidebarMode,
 } from "./frame";
 import { DockHost } from "@/components/dock/DockHost";
+import { FlowDeferredNotices } from "./FlowDeferredNotices";
 import { useModeStore } from "@/store/modeStore";
 import { useProviderStore } from "@/components/providers/providerStore";
 import { useLocaleStore, useT } from "@/i18n/store";
@@ -368,6 +369,7 @@ export function AppShell({
       <CommandPalette open={paletteOpen} commands={allCommands} onClose={() => setPaletteOpen(false)} />
       <ShortcutsModal open={keymapOpen} commands={allCommands} onClose={() => setKeymapOpen(false)} />
       <HarnessLibrarySheet />
+      <FlowDeferredNotices />
       <StatusBar
         mode={mode}
         running={running}

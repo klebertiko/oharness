@@ -54,6 +54,8 @@ import { useChatHarness } from "./useChatHarness";
 import { canForkForHarness, useThreadStore } from "@/store/threadStore";
 import { Button, KbdChord, Notice } from "@/components/ui";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
+import { useFlowStore } from "@/store/flowStore";
+import { useFlowDeferredStore } from "@/store/flowDeferredStore";
 
 /* Hallmark · genre: modern-minimal editorial workspace
    macrostructure: Quiet Desk · design-system: design.md · designed-as-app */
@@ -262,6 +264,17 @@ export function AgentStage() {
   // A queue restored after a reload waits for a person, exactly like one behind a stopped turn.
   const queueRestored = useMessageQueueStore((state) => Boolean(state.pausedThreads[queueKey]));
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
+  const flowOn = useFlowStore((s) => s.enabled);
+  const deferNotice = useFlowDeferredStore((s) => s.defer);
+  /** Queue warnings are non-blocking: under Flow they wait in the deferred chip (S6). */
+  const showQueueNotice = (text: string) => {
+    if (useFlowStore.getState().enabled) {
+      deferNotice({ title: text, tone: "warn" });
+      setQueueNotice(null);
+      return;
+    }
+    setQueueNotice(text);
+  };
   // A queue warning describes the text that was refused; it goes when that text, or the conversation, changes.
   useEffect(() => { setQueueNotice(null); }, [instruction, queueKey]);
 
@@ -294,8 +307,8 @@ export function AgentStage() {
     if (canQueue) {
       // A turn is running: the message waits, visibly, and runs after it.
       const refusal = queueRefusal(queueKey, instruction);
-      if (refusal === "full") setQueueNotice(t("chat.queue.full", { n: MAX_QUEUED }));
-      else if (refusal === "long") setQueueNotice(t("chat.queue.long", { n: MAX_QUEUED_CHARS }));
+      if (refusal === "full") showQueueNotice(t("chat.queue.full", { n: MAX_QUEUED }));
+      else if (refusal === "long") showQueueNotice(t("chat.queue.long", { n: MAX_QUEUED_CHARS }));
       else if (useMessageQueueStore.getState().enqueue(queueKey, instruction)) { setQueueNotice(null); setInstruction(""); }
       return;
     }
@@ -377,7 +390,7 @@ ${text}` : text);
   const sendNextQueued = () => {
     if (!activeThreadId || live) return; // one turn at a time
     // Taking the message and then failing to send it would lose it: with no provider it stays queued.
-    if (!provider) { setQueueNotice(t("chat.queue.noProvider")); return; }
+    if (!provider) { showQueueNotice(t("chat.queue.noProvider")); return; }
     const next = useMessageQueueStore.getState().takeNext(activeThreadId);
     if (next) send(next.text, next.text, undefined, true);
   };
@@ -519,11 +532,22 @@ ${text}` : text);
 
             {live && runInCurrentChat && (
               <div className="flex flex-col gap-1">
+                {flowOn && runOwner.current?.instruction && (
+                  <div
+                    className="oh-flow-goal sticky top-0 z-10 mb-2 border-b border-line-soft bg-sub-000 px-1 py-2"
+                    data-flow-goal="on"
+                  >
+                    <p className="t-meta text-ink-mute">{t("flow.goal.label")}</p>
+                    <p className="t-body wrap-anywhere text-ink">{runOwner.current.instruction}</p>
+                  </div>
+                )}
+                <div className={flowOn && live ? "oh-flow-active-run rounded-control border border-signal px-2 py-2" : undefined}>
                 <ThinkingStatus
                   state={gateSeg ? "waiting" : "thinking"}
                   detail={enabled ? "Walking the harness graph." : "Waiting on the provider."}
                   elapsed={elapsed}
                   tokens={run.totals.tokens}
+                  sober={flowOn}
                 />
                 {liveAnswer && (
                   <div role="region" aria-label="Live answer" className="mt-3">
@@ -535,6 +559,7 @@ ${text}` : text);
                     <Gate segment={gateSeg} onResolve={resolveGate} />
                   </div>
                 )}
+                </div>
               </div>
             )}
 

@@ -9,11 +9,12 @@ import { useProviderStore, type Connection } from "@/components/providers/provid
 import css from "./agentRun.module.css";
 import { SubagentTree } from "./SubagentTree";
 import { TurnDiffPanel } from "./TurnDiffPanel";
-import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens } from "./format";
+import { clock, latency as fmtLatency, paragraphs, soberMinutes, tokens as fmtTokens } from "./format";
 import { groupActivity, segmentActivity, summarizeGroup } from "./activity";
 import { Gate } from "./Gate";
 import { ToolCard } from "./ToolCard";
 import { useActiveRunStore } from "@/store/activeRunStore";
+import { useFlowStore } from "@/store/flowStore";
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { connectionLabel, isPinnedMismatch } from "./pinnedConnection";
 import { rollupTotals, type TokenSource } from "./rollup";
@@ -522,10 +523,19 @@ const TOKEN_SOURCE_COPY: Record<TokenSource, { label: string; title: string }> =
 };
 
 function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
+  const { t, plural } = useI18n();
+  const flowOn = useFlowStore((s) => s.enabled);
   if (!run.startedAt) return null; // nothing has run yet — no honest total to show
   const totals = rollupTotals(run, elapsed);
   const copy = TOKEN_SOURCE_COPY[totals.tokenSource];
-  const pulsing = totals.tokenSource === "live";
+  // Under Flow: no pulse, no per-second clock (S6).
+  const pulsing = !flowOn && totals.tokenSource === "live";
+  const elapsedValue =
+    totals.elapsedState === "running" && flowOn
+      ? t("flow.time.running")
+      : totals.elapsedState !== "unrecorded" && flowOn
+        ? plural("flow.time.minutes", soberMinutes(totals.elapsedMs ?? 0))
+        : clock(totals.elapsedMs ?? 0);
   return (
     <div className="mb-2 flex items-center divide-x divide-line-soft border-b border-line-soft pb-2">
       {totals.elapsedState === "unrecorded" ? (
@@ -537,7 +547,7 @@ function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
           <span className="text-ink-mute">duration</span>
         </span>
       ) : (
-        <Metric value={clock(totals.elapsedMs ?? 0)} unit="elapsed" />
+        <Metric value={elapsedValue} unit={flowOn ? "" : "elapsed"} />
       )}
       <Metric value={fmtTokens(totals.tokens)} unit="tok" />
       <Metric
