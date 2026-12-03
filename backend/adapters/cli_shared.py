@@ -496,17 +496,19 @@ def classify_cli_failure(*, returncode: int, text: str = "", timed_out: bool = F
     return classify_cli_outcome(returncode=returncode, text=text, timed_out=timed_out).failure
 
 
-def failure_result(*, returncode: int, text: str, fallback_error: str, timed_out: bool = False) -> AdapterResult:
-    """An adapter result for a CLI failure. A usage limit keeps the fixed message and the reset instant, never ``text``."""
+def failure_result(*, returncode: int, text: str, fallback_error: str = "", timed_out: bool = False) -> AdapterResult:
+    """An adapter result for a CLI failure.
+
+    When ``failure`` is set, ``error`` is always ``CLI_FAILURE_MESSAGES[failure]`` — never raw stderr
+    or a JSON payload field. ``fallback_error`` is accepted for call-site compatibility and ignored.
+    """
     outcome = classify_cli_outcome(returncode=returncode, text=text, timed_out=timed_out)
-    if outcome.failure == CLI_USAGE_LIMIT:
-        return AdapterResult(
-            content="",
-            error=CLI_FAILURE_MESSAGES[CLI_USAGE_LIMIT],
-            failure=CLI_USAGE_LIMIT,
-            reset_at=outcome.reset_at or "",
-        )
-    return AdapterResult(content="", error=fallback_error, failure=outcome.failure)
+    return AdapterResult(
+        content="",
+        error=CLI_FAILURE_MESSAGES[outcome.failure],
+        failure=outcome.failure,
+        reset_at=(outcome.reset_at or "") if outcome.failure == CLI_USAGE_LIMIT else "",
+    )
 
 
 class CliFailure(RuntimeError):

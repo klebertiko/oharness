@@ -41,7 +41,7 @@ def test_every_state_changing_route_is_classified():
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as c:
         yield c
 

@@ -62,11 +62,50 @@ def _sandbox() -> tuple[dict, dict]:
     return facts, _check("sandbox", "ok")
 
 
+def _owned_by_self(path: Path) -> bool:
+    """True when ``path`` belongs to the current user (CWE-427: do not trust a redirected HOME)."""
+    try:
+        st = path.stat()
+    except OSError:
+        return False
+    if hasattr(os, "getuid"):
+        return st.st_uid == os.getuid()
+    # Windows: pathlib may honour a hostile HOME; only trust a directory that resolves under USERPROFILE.
+    profile = os.environ.get("USERPROFILE") or ""
+    if not profile:
+        return False
+    try:
+        resolved, root = path.resolve(), Path(profile).resolve()
+        return resolved == root or root in resolved.parents
+    except (OSError, ValueError):
+        return False
+
+
+def _private_detection_dir() -> Path:
+    """A process-owned temp directory with owner-only access for CLI detection cwd."""
+    import tempfile
+
+    path = Path(tempfile.mkdtemp(prefix="oharness-doctor-"))
+    try:
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
+    return path
+
+
 def _detection_dir() -> Path:
-    """The working directory for running the installed CLIs: the person's home, which already exists. A CLI reads its project settings (hooks, rules)
-    from its working directory, so it must not be one another process could have planted files in (the shared temp folder); the home is private to the
-    user, and nothing is created or removed (a throwaway folder cannot be removed on Windows while the child process still holds it as its cwd)."""
-    return Path.home()
+    """Working directory for installed CLI probes.
+
+    Prefer the user's home when it is owned by this process's user; otherwise a private
+    ``oharness-doctor-*`` directory (never an untrusted HOME — CWE-427).
+    """
+    home = Path.home()
+    try:
+        if home.is_dir() and _owned_by_self(home):
+            return home
+    except OSError:
+        pass
+    return _private_detection_dir()
 
 
 async def _report() -> dict:

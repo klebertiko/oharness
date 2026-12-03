@@ -57,32 +57,43 @@ def _endpoint(raw: str) -> str:
 
 
 def _shown_dir(path, verbose: bool) -> str:
-    """The OS user name lives in the profile path: show it as `~/...` unless asked for in full."""
+    """The OS user name lives in the profile path: show it as `~/...` unless asked for in full.
+
+    Decision (#490 item 6): keep masking ``dataDir`` on the CLI the same way as diagnostics —
+    never print the raw profile path in the default (non-verbose) output.
+    """
     from providers.display import mask_home
 
     return str(path) if verbose else mask_home(str(path))
 
 
+def _mask_typed(value) -> str:
+    """E-mails and home-style paths in free text a person typed (JSON and text share this)."""
+    from providers.display import mask_user_text
+
+    return mask_user_text(str(value))
+
+
 def _clean(value, limit: int = 80) -> str:
     """Free text a person typed (a label, an id) as one safe terminal line: printable characters only, cut short.
 
-    A terminal escape or a pasted key must not reach the screen. JSON output keeps the data as it is (it escapes control characters itself).
+    E-mails and home-style paths are masked first (#505). A terminal escape or a pasted key must not reach the screen.
     """
-    text = "".join(ch if ch.isprintable() else "?" for ch in str(value))
+    text = "".join(ch if ch.isprintable() else "?" for ch in _mask_typed(value))
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 def _public(row: dict) -> dict:
     return {
-        "id": row["id"],
-        "provider": row["provider"],
-        "label": row["label"],
+        "id": _mask_typed(row["id"]),
+        "provider": _mask_typed(row["provider"]),
+        "label": _mask_typed(row["label"]),
         "residence": row["residence"],
         "endpoint": _endpoint(row.get("endpoint", "")),
         "enabled": bool(row.get("enabled", False)),
         "credentialKind": _kind(row["provider"]),
         "hasSecret": bool(row.get("secretRef")),
-        "defaultModel": row.get("defaultModel", ""),
+        "defaultModel": _mask_typed(row.get("defaultModel", "")),
     }
 
 
@@ -210,14 +221,14 @@ def _connection_config(row: dict) -> dict:
     # a stored value that is not a plain http(s) URL is the app's and broken (`null`): it never hides behind the catalog default
     endpoint = _field(_endpoint(stored) or None, "app") if stored else _field(default_endpoint, "default")
     return {
-        "id": row["id"],
-        "provider": row["provider"],
+        "id": _mask_typed(row["id"]),
+        "provider": _mask_typed(row["provider"]),
         "fields": {
-            "label": _field(row["label"], "app"),
+            "label": _field(_mask_typed(row["label"]), "app"),
             "residence": _field(row["residence"], "app"),
             "enabled": _field(bool(row.get("enabled", False)), "app"),
             "endpoint": endpoint,
-            "defaultModel": _field(row["defaultModel"], "app") if row.get("defaultModel") else _field("", "default"),
+            "defaultModel": _field(_mask_typed(row["defaultModel"]), "app") if row.get("defaultModel") else _field("", "default"),
             "credentialKind": _field(_kind(row["provider"]), "default"),  # the catalog decides it, not the user
             "secretStored": _field(bool(row.get("secretRef")), "app"),
         },

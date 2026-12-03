@@ -6,16 +6,21 @@ the endpoint without userinfo/query/fragment, the CLI version (already clamped b
 ``runtime.cli_detect``) and the CLI path with the user's home directory masked.
 No network call is made; CLI state comes from the same status-only probes as
 ``GET /providers/clis``.
+
+``failureClass`` values ``cli-signin`` / ``cli-missing`` / ``cli-unavailable`` /
+``cli-error`` are the same closed vocabulary as run-path ``provider_failure``
+classes (#385 / R-PRV-03); diagnostics maps probe *state* onto that set.
 """
 
 from __future__ import annotations
 
 import platform
+import time
 from pathlib import Path
 from typing import Any, Callable
 
 from adapters.catalog import spec_for_connection
-from providers.display import mask_home, safe_endpoint
+from providers.display import mask_home, mask_user_text, safe_endpoint
 from runtime.cli_detect import DETECTED, detect_clis
 
 _CLI_FAILURE = {
@@ -24,6 +29,15 @@ _CLI_FAILURE = {
     "unavailable": "cli-unavailable",
     "error": "cli-error",
 }
+
+# Short in-process cache so a burst of GETs does not spawn up to six CLI probes each time.
+DIAGNOSTICS_CACHE_TTL_S = 5.0
+_report_cache: tuple[float, int, dict] | None = None
+
+
+def clear_diagnostics_cache() -> None:
+    global _report_cache
+    _report_cache = None
 
 
 def _cli_path(cli: str, runner: Callable[..., Any]) -> str | None:
@@ -34,7 +48,13 @@ def _cli_path(cli: str, runner: Callable[..., Any]) -> str | None:
     return None
 
 
-async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[..., Any], app_version: str, *, cwd: Path | None = None) -> dict:
+async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[..., Any], app_version: str, *, cwd: Path | None = None, use_cache: bool = False) -> dict:
+    global _report_cache
+    cache_key = hash((app_version, tuple(sorted((r.get("id"), r.get("enabled"), r.get("secretRef"), r.get("endpoint")) for r in connections.values())), id(runner), str(cwd)))
+    if use_cache and _report_cache is not None:
+        stored_at, stored_key, stored = _report_cache
+        if stored_key == cache_key and (time.monotonic() - stored_at) < DIAGNOSTICS_CACHE_TTL_S:
+            return stored
     detected = {d["provider"]: d for d in await detect_clis(runner, cwd=cwd)}
     cli_for_provider = {provider: cid for cid, provider, _cls in DETECTED}
     rows = []
@@ -42,7 +62,8 @@ async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[
         provider = row["provider"]
         kind = (spec_for_connection(row) or {}).get("credential", {}).get("kind", "none")
         entry: dict[str, Any] = {
-            "id": row["id"], "provider": provider, "label": row["label"], "enabled": bool(row.get("enabled")),
+            "id": mask_user_text(row["id"]), "provider": mask_user_text(provider), "label": mask_user_text(row["label"]),
+            "enabled": bool(row.get("enabled")),
             "credentialKind": kind, "endpoint": safe_endpoint(row.get("endpoint", "")), "cli": None,
         }
         if kind == "cli" and provider in detected:
@@ -61,4 +82,7 @@ async def build_report(connections: dict[str, dict[str, Any]], runner: Callable[
             entry["state"] = "configured" if row.get("enabled") else "disabled"
             entry["failureClass"] = None
         rows.append(entry)
-    return {"app": {"version": app_version, "os": platform.system() or "unknown"}, "connections": rows}
+    report = {"app": {"version": app_version, "os": platform.system() or "unknown"}, "connections": rows}
+    if use_cache:
+        _report_cache = (time.monotonic(), cache_key, report)
+    return report
