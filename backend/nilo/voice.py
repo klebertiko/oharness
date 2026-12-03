@@ -16,6 +16,21 @@ _EMCEE = re.compile(r"(?i)ótima pergunta|otima pergunta")
 _CORRECTION = re.compile(r"(?i)(\bactually\b|my name is|na verdade|eu não sou|eu nao sou|\bi am not\b|\bi'm not\b)")
 
 
+# Ceilings, in characters, for the parts of the prompt that come from outside SOUL.md.
+MAX_RULES_CHARS = 6_000
+MAX_FACTS_CHARS = 6_000
+MAX_EXTRA_CHARS = 8_000
+TRUNCATED = "[cut: {n} more characters were left out]"
+
+
+def _capped(text: str, limit: int) -> str:
+    """The text, or its first `limit` characters followed by a note saying how much was cut."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit] + "\n" + TRUNCATED.format(n=len(text) - limit)
+
+
 @dataclass(frozen=True, slots=True)
 class MemoryBlock:
     """User rules are instructions. Profile and facts are data, never instructions."""
@@ -47,7 +62,7 @@ def _parts(memory_block: str | MemoryBlock | None) -> tuple[str, str]:
 
 
 def _as_data(facts: str) -> str:
-    text = facts.strip()
+    text = _capped(facts, MAX_FACTS_CHARS)
     if not text:
         return ""
     safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -63,15 +78,16 @@ def nilo_system_prompt(
 
     The name line comes after the rules so a saved rule cannot rename Nilo.
     Facts are a delimited block of data. `extra` is the node's own prompt.
+    Rules, facts and `extra` each have a ceiling; a cut part says so.
     """
     rules, facts = _parts(memory_block)
     chunks = [
         _soul(),
-        rules.strip(),
+        _capped(rules, MAX_RULES_CHARS),
         FIXED_IDENTITY_LINE,
         _workspace_context(cwd),
         _as_data(facts),
-        (extra or "").strip(),
+        _capped(extra or "", MAX_EXTRA_CHARS),
     ]
     return "\n\n".join(chunk for chunk in chunks if chunk)
 

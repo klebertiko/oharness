@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { type Dirent, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { createElement } from "react";
 import { cleanup, render } from "@testing-library/react";
@@ -9,14 +9,15 @@ import { ptBR } from "@/i18n/messages.pt-BR";
 const ROOT = path.resolve(__dirname, "..");
 const PHRASE = /rename|nickname|nome do assistente|assistant name/i;
 const NAME_LABEL = /rename|nickname|nome do assistente|assistant name|^(name|nome)$/i;
+const NOT_FOUND = /Failed to (load|resolve|fetch dynamically imported)|Cannot find module|does the file exist/i;
 
 function filesUnder(dir: string): string[] {
-  if (!existsSync(dir)) return [];
   const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = path.join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...filesUnder(full));
-    else out.push(full);
+  const entries: Dirent[] = readdirSync(dir, { withFileTypes: true });
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...filesUnder(full));
+    else if (entry.isFile()) out.push(full);
   }
   return out;
 }
@@ -33,22 +34,6 @@ function fieldLabel(el: Element): string {
   ].join(" ");
 }
 
-async function renderSurface(relative: string, exportName: string) {
-  const file = path.join(ROOT, relative);
-  if (!existsSync(file)) return;
-  const mod = await import(/* @vite-ignore */ file);
-  const Component = mod[exportName];
-  if (typeof Component !== "function") return;
-  const view = render(createElement(Component));
-  try {
-    for (const el of view.container.querySelectorAll("input, textarea")) {
-      expect(fieldLabel(el).trim(), relative).not.toMatch(NAME_LABEL);
-    }
-  } finally {
-    cleanup();
-  }
-}
-
 it("nilo copy never offers a rename and spells Nilo the same in both languages", () => {
   const keys = (Object.keys(en) as string[]).filter((key) => key.startsWith("nilo."));
   for (const key of keys) {
@@ -63,12 +48,36 @@ it("nilo copy never offers a rename and spells Nilo the same in both languages",
   }
 });
 
-it("the Nilo page and the settings section have no name field", async () => {
+it("no Nilo source offers a rename", () => {
   for (const file of filesUnder(ROOT)) {
     if (file.includes(`${path.sep}__tests__${path.sep}`)) continue;
     if (!/\.(tsx|ts)$/.test(file)) continue;
     expect(readFileSync(file, "utf8"), file).not.toMatch(PHRASE);
   }
-  await renderSurface("profile/NiloPage.tsx", "NiloPage");
-  await renderSurface("profile/NiloSettingsSection.tsx", "NiloSettingsSection");
 });
+
+for (const [relative, exportName] of [
+  ["profile/NiloPage.tsx", "NiloPage"],
+  ["profile/NiloSettingsSection.tsx", "NiloSettingsSection"],
+] as const) {
+  it(`${exportName} has no name field`, async (ctx) => {
+    let mod: Record<string, unknown>;
+    try {
+      mod = await import(/* @vite-ignore */ path.join(ROOT, relative));
+    } catch (error) {
+      // Only a surface that is not shipped yet is skipped, and the report says so. Any other import error fails.
+      if (error instanceof Error && NOT_FOUND.test(error.message)) return ctx.skip(`${relative} is not shipped yet`);
+      throw error;
+    }
+    const Component = mod[exportName];
+    expect(typeof Component, `${relative} must export ${exportName}`).toBe("function");
+    const view = render(createElement(Component as () => null));
+    try {
+      for (const el of view.container.querySelectorAll("input, textarea")) {
+        expect(fieldLabel(el).trim(), relative).not.toMatch(NAME_LABEL);
+      }
+    } finally {
+      cleanup();
+    }
+  });
+}
