@@ -49,6 +49,7 @@ import { useProviderStore } from "@/components/providers/providerStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
+import { useFlowAbProxyStore } from "@/store/flowAbProxyStore";
 import { NO_HARNESS, type ThreadHarness } from "@/lib/chatHarness";
 import { useChatHarness } from "./useChatHarness";
 import { canForkForHarness, useThreadStore } from "@/store/threadStore";
@@ -410,6 +411,24 @@ ${text}` : text);
   const queuePaused = !live && (queueRestored || (runInCurrentChat && (run.status === "error" || run.status === "stopped")));
 
   const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
+  // Flow A/B proxies (S10): how long a waiting Gate sat before the person acted,
+  // and each operator stop. No-ops unless an A/B session is active.
+  const gateSince = useRef<number | null>(null);
+  useEffect(() => {
+    if (!gateSeg) gateSince.current = null;
+    else if (gateSince.current === null) gateSince.current = Date.now();
+  }, [gateSeg]);
+  const resolveGateTimed = (...args: Parameters<typeof resolveGate>) => {
+    if (gateSince.current !== null) {
+      void useFlowAbProxyStore.getState().recordTimeToFirstAction({ wait_ms: Math.max(0, Date.now() - gateSince.current) });
+      gateSince.current = null;
+    }
+    return resolveGate(...args);
+  };
+  const stopRun = () => {
+    void useFlowAbProxyStore.getState().recordInterruption({ reason: "operator_stop" });
+    stop();
+  };
   const suggestions = [
     {
       icon: Code2,
@@ -556,7 +575,7 @@ ${text}` : text);
                 )}
                 {gateSeg && (
                   <div className="mt-2">
-                    <Gate segment={gateSeg} onResolve={resolveGate} />
+                    <Gate segment={gateSeg} onResolve={resolveGateTimed} />
                   </div>
                 )}
                 </div>
@@ -601,7 +620,7 @@ ${text}` : text);
 
             {showStageDetailControl && showRunDetail && (
               <RunDetailRegion id={stageDetailId}>
-                <Transcript run={run} onResolve={resolveGate} elapsed={elapsed} />
+                <Transcript run={run} onResolve={resolveGateTimed} elapsed={elapsed} />
               </RunDetailRegion>
             )}
 
@@ -677,7 +696,7 @@ ${text}` : text);
               <>
                 <Button size="lg" disabled={!canQueue} onClick={onStart} aria-label="Queue message"
                   title={canQueue ? "Queue this message to run after the current turn" : "Type a message to queue it"}>Queue</Button>
-                <Button iconOnly size="lg" onClick={stop} aria-label="Stop run" title="Stop run" icon={<Square size={11} strokeWidth={2} fill="currentColor" aria-hidden />} />
+                <Button iconOnly size="lg" onClick={stopRun} aria-label="Stop run" title="Stop run" icon={<Square size={11} strokeWidth={2} fill="currentColor" aria-hidden />} />
               </>
             ) : (
               <Button

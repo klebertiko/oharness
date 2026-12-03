@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Boxes,
+  FlaskConical,
   Hammer,
   Keyboard,
   MessagesSquare,
@@ -13,11 +14,13 @@ import {
   Puzzle,
   Settings,
   SunMoon,
+  Trash2,
   Workflow,
 } from "lucide-react";
 import { tr } from "@/i18n/store";
 import type { MessageKey } from "@/i18n/translate";
 import { applyTheme, appliedTheme, nextTheme, osPrefersLight, type Theme } from "@/lib/theme";
+import { useFlowAbProxyStore } from "@/store/flowAbProxyStore";
 import { useFlowStore } from "@/store/flowStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
@@ -234,6 +237,36 @@ export function shellNavCommands(): Command[] {
       keywords: "flow focus co-flow",
       run: () => {
         void useFlowStore.getState().toggle();
+      },
+    },
+    {
+      id: "flow:ab:start",
+      label: tr("flow.ab.cmd.start"),
+      group: tr("shell.cmd.group.harness"),
+      icon: FlaskConical,
+      keywords: "flow a/b ab proxies medir measure",
+      run: () => {
+        void useFlowAbProxyStore.getState().startSession();
+      },
+    },
+    {
+      id: "flow:ab:end",
+      label: tr("flow.ab.cmd.end"),
+      group: tr("shell.cmd.group.harness"),
+      icon: PowerOff,
+      keywords: "flow a/b ab proxies encerrar end",
+      run: () => {
+        void useFlowAbProxyStore.getState().endSession();
+      },
+    },
+    {
+      id: "flow:ab:wipe",
+      label: tr("flow.ab.cmd.wipe"),
+      group: tr("shell.cmd.group.harness"),
+      icon: Trash2,
+      keywords: "flow a/b ab proxies apagar erase delete",
+      run: () => {
+        void useFlowAbProxyStore.getState().wipe();
       },
     },
   ];
