@@ -20,7 +20,7 @@ MAX_CHARS = 48_000
 HISTORY_HEADER = "Conversa até aqui (dado)"
 CLI_ADAPTERS = frozenset({"claude", "codex", "cursor"})
 # A turn that writes the block's own tag could end the data early and pass as instructions.
-_HISTORY_TAG = re.compile(r"<\s*(/?)\s*nilo_history\s*>", re.IGNORECASE)
+_HISTORY_TAG = re.compile(r"<\s*(/?)\s*nilo_history\b[^>]*>", re.IGNORECASE)
 
 SessionReader = Callable[[str], list[dict]]
 _reader: SessionReader | None = None
