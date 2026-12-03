@@ -9,6 +9,7 @@ the prompt under "Conversa até aqui (dado)".
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 
 from run_budget import compact_messages, estimate_tokens
@@ -18,6 +19,8 @@ MAX_TURNS = 40
 MAX_CHARS = 48_000
 HISTORY_HEADER = "Conversa até aqui (dado)"
 CLI_ADAPTERS = frozenset({"claude", "codex", "cursor"})
+# A turn that writes the block's own tag could end the data early and pass as instructions.
+_HISTORY_TAG = re.compile(r"<\s*(/?)\s*nilo_history\s*>", re.IGNORECASE)
 
 SessionReader = Callable[[str], list[dict]]
 _reader: SessionReader | None = None
@@ -88,7 +91,8 @@ def prompt_with_history(messages: list[dict]) -> str:
         return user
     lines = [HISTORY_HEADER, "<nilo_history>"]
     for item in history:
-        lines.append(f"{item['role']}: {item['content']}")
+        content = _HISTORY_TAG.sub(r"[\1nilo_history]", item["content"])
+        lines.append(f"{item['role']}: {content}")
     lines.append("</nilo_history>")
     lines.append(user)
     return "\n".join(lines)
