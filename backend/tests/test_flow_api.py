@@ -29,13 +29,18 @@ def client():
 def test_flow_is_off_by_default(client: TestClient) -> None:
     resp = client.get("/flow/config")
     assert resp.status_code == 200
-    assert resp.json() == {"enabled": False}
+    assert resp.json() == {"enabled": False, "epoch": 0}
 
 
 def test_put_round_trips_and_can_turn_it_off_again(client: TestClient) -> None:
-    assert client.put("/flow/config", json={"enabled": True}).json() == {"enabled": True}
-    assert client.get("/flow/config").json() == {"enabled": True}
-    assert client.put("/flow/config", json={"enabled": False}).json() == {"enabled": False}
+    assert client.put("/flow/config", json={"enabled": True}).json() == {"enabled": True, "epoch": 1}
+    assert client.get("/flow/config").json() == {"enabled": True, "epoch": 1}
+    assert client.put("/flow/config", json={"enabled": False}).json() == {"enabled": False, "epoch": 2}
+
+
+def test_epoch_stays_put_when_enabled_does_not_change(client: TestClient) -> None:
+    assert client.put("/flow/config", json={"enabled": True}).json()["epoch"] == 1
+    assert client.put("/flow/config", json={"enabled": True}).json() == {"enabled": True, "epoch": 1}
 
 
 def test_put_rejects_anything_but_a_boolean(client: TestClient) -> None:

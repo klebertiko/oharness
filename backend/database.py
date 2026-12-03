@@ -109,9 +109,23 @@ def _migrate_provider_connections(conn) -> None:
         conn.execute(text("ALTER TABLE provider_connections ADD COLUMN rank INTEGER"))
 
 
+def _migrate_flow_config(conn) -> None:
+    """Flow gained an `epoch` counter (ADR 0066). Idempotent; existing rows keep epoch 0."""
+    if conn.dialect.name != "sqlite":
+        return
+    from sqlalchemy import inspect, text
+
+    if "flow_config" not in inspect(conn).get_table_names():
+        return
+    columns = {column["name"] for column in inspect(conn).get_columns("flow_config")}
+    if "epoch" not in columns:
+        conn.execute(text("ALTER TABLE flow_config ADD COLUMN epoch INTEGER NOT NULL DEFAULT 0"))
+
+
 async def init_db():
     async with engine.begin() as conn:
         await conn.run_sync(_migrate_usage_records)
         await conn.run_sync(_migrate_factory_scores)
         await conn.run_sync(_migrate_provider_connections)
+        await conn.run_sync(_migrate_flow_config)
         await conn.run_sync(Base.metadata.create_all)
