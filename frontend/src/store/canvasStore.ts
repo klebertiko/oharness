@@ -1,10 +1,8 @@
 "use client";
 import { create } from "zustand";
 import {
-  applyNodeChanges,
-  applyEdgeChanges,
-  type NodeChange,
-  type EdgeChange,
+  type NodeChangeset,
+  type EdgeChangeset,
   type Connection,
 } from "@xyflow/react";
 import type { HarnessNode, HarnessEdge, NodeData, ExecutionMode } from "@/lib/types";
@@ -56,8 +54,8 @@ export interface CanvasState {
 
   setNodes: (nodes: HarnessNode[]) => void;
   setEdges: (edges: HarnessEdge[]) => void;
-  onNodesChange: (changes: NodeChange[]) => void;
-  onEdgesChange: (changes: EdgeChange[]) => void;
+  onNodesChange: (changes: NodeChangeset) => void;
+  onEdgesChange: (changes: EdgeChangeset) => void;
   onConnect: (connection: Connection) => void;
 
   addNode: (node: HarnessNode) => void;
@@ -210,9 +208,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
   // Change streams are high-frequency (every drag frame), so they do NOT push
   // history — only the discrete verbs below do.
   onNodesChange: (changes) =>
-    set({ nodes: applyNodeChanges(changes, get().nodes as never) as unknown as HarnessNode[] }),
+    set({ nodes: changes.applyTo(get().nodes as never) as unknown as HarnessNode[] }),
   onEdgesChange: (changes) =>
-    set({ edges: applyEdgeChanges(changes, get().edges as never) as unknown as HarnessEdge[] }),
+    set({ edges: changes.applyTo(get().edges as never) as unknown as HarnessEdge[] }),
 
   /* A new wire inherits its meaning from the port it leaves (see
      lib/edges.ts, shared with Copilot ops). */
