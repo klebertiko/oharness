@@ -413,3 +413,27 @@ def test_direct_chat_after_failover_still_speaks_as_nilo(client: TestClient, mon
 
     soul_head = nilo_system_prompt(None, "", "").splitlines()[0]
     assert works.system_prompts and works.system_prompts[0].startswith(soul_head)
+
+
+class _WorksSeeingPrompt(_Works):
+    def __init__(self) -> None:
+        super().__init__()
+        self.prompts: list[str] = []
+
+    async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
+        self.prompts.append(prompt)
+        async for chunk in super().stream(prompt, config):
+            yield chunk
+
+
+def test_direct_chat_after_failover_keeps_the_conversation(client: TestClient, monkeypatch) -> None:
+    assert client.put("/providers/preference", json={"order": ["openrouter", "anthropic"]}).status_code == 200
+    limited, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _WorksSeeingPrompt()
+    monkeypatch.setattr("providers.resolution.get_adapter", lambda name: {"claude": limited, "openrouter": works}[name])
+    resp = client.post("/execute/direct", json={
+        "instruction": "e agora?", "mode": "live", "step": False, "connection_id": "anthropic",
+        "context": {"thread_id": "thread-failover", "turns": [{"role": "user", "content": "meu gato se chama Bento"}]},
+    })
+    assert resp.status_code == 200
+    assert works.prompts and "meu gato se chama Bento" in works.prompts[0]
+    assert works.prompts[0].rstrip().endswith("e agora?")
