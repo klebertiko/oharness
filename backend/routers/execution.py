@@ -1,6 +1,6 @@
 import asyncio
 import json
-from dataclasses import dataclass, replace as dc_replace
+from dataclasses import dataclass, replace
 import logging
 import re
 import time
@@ -25,6 +25,7 @@ from adapters import get_adapter, AdapterConfig
 from adapters.cli_shared import reported_model
 from run_budget import STATUS_BUDGET_EXCEEDED, HarnessCeiling, parse_run_budget
 from engine import RUNS, RunControl, STATUS_COMPLETE, STATUS_ERROR, STATUS_STOPPED, _sse, execute_harness
+from nilo.voice import memory_block_for, nilo_system_prompt
 from triage import decide_with_laya, route_message
 from usage_tracking import BudgetExceededError
 from providers.resolution import FailoverAttempt, ProviderResolutionError, ResolvedProvider, resolve_node_provider
@@ -719,7 +720,7 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
         config = AdapterConfig(adapter="mock", model=body.model or "mock-1")
         turn_flow = build_flow_extra(meta=prompt or None)
         if turn_flow:
-            config = dc_replace(config, extra=attach_flow_extra(config.extra, turn_flow))
+            config = replace(config, extra=attach_flow_extra(config.extra, turn_flow))
     else:
         secrets = getattr(request.app.state, "secrets_store", None)
         # The chat's own account is always tried first. Only when a person saved an order on the
@@ -743,7 +744,7 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
         adapter_name, adapter, config = resolved.adapter_name, resolved.adapter, resolved.config
         turn_flow = build_flow_extra(meta=prompt or None)
         if turn_flow:
-            config = dc_replace(config, extra=attach_flow_extra(config.extra, turn_flow))
+            config = replace(config, extra=attach_flow_extra(config.extra, turn_flow))
         connection_id = resolved.connection_id
         residence, billing = usage_tracking.connection_billing(connections.get(connection_id))
         try:
@@ -796,13 +797,17 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
     mark_failover()
     writer = RunWriter(run_id)
 
+    async def nilo_voiced(cfg: AdapterConfig) -> AdapterConfig:
+        """Every direct turn speaks as Nilo, the failover peek included."""
+        return replace(cfg, system_prompt=nilo_system_prompt(cwd, await memory_block_for(cwd), cfg.system_prompt))
+
     async def first_answer():
         """Pull past the phase lead-in until the account in use proves it answers. One that fails first is
         passed over for the next account of the saved order, before `node_start`, so it is never shown as
         the one answering. Returns the buffered events, the live stream, and the error when none answered."""
         nonlocal adapter_name, adapter, config, connection_id, residence, billing, model
         while True:
-            live = control.stream_until_stopped(adapter.stream_events(prompt, config))
+            live = control.stream_until_stopped(adapter.stream_events(prompt, await nilo_voiced(config)))
             head: list[dict] = []
             try:
                 while True:
@@ -895,7 +900,8 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                     if peeked:
                         events = replay(head, live)
                     else:
-                        stream = broker.stream(prompt, adapter, config) if broker else adapter.stream_events(prompt, config)
+                        voiced = await nilo_voiced(config)
+                        stream = broker.stream(prompt, adapter, voiced) if broker else adapter.stream_events(prompt, voiced)
                         events = control.stream_until_stopped(stream)
                     async for ev in events:
                         kind = ev.get("kind")
