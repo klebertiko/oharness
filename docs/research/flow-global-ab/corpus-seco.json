@@ -1,0 +1,37 @@
+{
+  "tasks": [
+    {
+      "id": "com-gate",
+      "model": "mock",
+      "harness": {
+        "nodes": [
+          {"id": "in", "type": "input", "data": {"label": "In", "prompt": "write a short status line"}},
+          {"id": "agent", "type": "agent", "data": {"label": "Agent", "adapter": "mock", "goal": "a short status line"}},
+          {"id": "gate", "type": "gate", "data": {"label": "Gate", "mockOutcome": ["fail", "pass"]}},
+          {"id": "out", "type": "output", "data": {"label": "Out"}}
+        ],
+        "edges": [
+          {"id": "e0", "source": "in", "target": "agent"},
+          {"id": "e1", "source": "agent", "target": "gate", "sourceHandle": "out"},
+          {"id": "e2", "source": "gate", "target": "out", "sourceHandle": "pass"},
+          {"id": "e3", "source": "gate", "target": "agent", "sourceHandle": "fail"}
+        ]
+      }
+    },
+    {
+      "id": "sem-gate",
+      "model": "mock",
+      "harness": {
+        "nodes": [
+          {"id": "in", "type": "input", "data": {"label": "In", "prompt": "list two risks"}},
+          {"id": "agent", "type": "agent", "data": {"label": "Agent", "adapter": "mock"}},
+          {"id": "out", "type": "output", "data": {"label": "Out"}}
+        ],
+        "edges": [
+          {"id": "e0", "source": "in", "target": "agent"},
+          {"id": "e1", "source": "agent", "target": "out"}
+        ]
+      }
+    }
+  ]
+}
