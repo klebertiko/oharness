@@ -14,6 +14,7 @@ import pytest
 
 from adapters.cli_shared import (
     MAX_STREAM_BYTES,
+    find_cli,
     run_cli,
     scrub_env,
 )
@@ -70,3 +71,55 @@ def test_run_cli_caps_large_stdout_without_deadlock(tmp_path: Path) -> None:
     assert result.stdout == "A" * cap
     assert result.stderr == "B" * 100
     assert MAX_STREAM_BYTES == 1 * 1024 * 1024
+
+
+# ── #456 find_cli ignores cwd ─────────────────────────────────────────────────
+
+
+def _plant_fake_cli(directory: Path, name: str = "oh-fake-cli") -> Path:
+    if os.name == "nt":
+        path = directory / f"{name}.exe"
+        path.write_bytes(b"MZ fake")
+    else:
+        path = directory / name
+        path.write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+    return path
+
+
+def test_find_cli_ignores_cwd_executable(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    planted = _plant_fake_cli(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", "")
+    if os.name == "nt":
+        monkeypatch.setenv("PATHEXT", ".EXE;.CMD;.BAT")
+    assert find_cli(planted.stem if os.name == "nt" else planted.name) is None
+
+
+def test_find_cli_finds_executable_on_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    planted = _plant_fake_cli(bin_dir)
+    monkeypatch.chdir(tmp_path)  # cwd must not matter
+    monkeypatch.setenv("PATH", str(bin_dir))
+    if os.name == "nt":
+        monkeypatch.setenv("PATHEXT", ".EXE;.CMD;.BAT")
+        found = find_cli(planted.stem)
+    else:
+        found = find_cli(planted.name)
+    assert found is not None
+    assert Path(found).resolve() == planted.resolve()
+
+
+def test_find_cli_skips_relative_and_dot_path_entries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    planted = _plant_fake_cli(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    # Relative PATH entries and "." must not surface the cwd plant.
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", "relative-bin"]))
+    if os.name == "nt":
+        monkeypatch.setenv("PATHEXT", ".EXE;.CMD;.BAT")
+        assert find_cli(planted.stem) is None
+    else:
+        assert find_cli(planted.name) is None

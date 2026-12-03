@@ -33,7 +33,6 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from shutil import which
 from typing import AsyncIterator
 
 from .base import AdapterResult
@@ -165,8 +164,43 @@ def resolve_cwd(requested: str | None, *, root: Path | str | None = None) -> Pat
 
 
 def find_cli(name: str) -> str | None:
-    """`which`-style PATH lookup for a directly-executable binary."""
-    return which(name)
+    """PATH lookup for a directly-executable binary that never considers cwd.
+
+    Only absolute entries on ``PATH`` are searched (empty, ``.``, and relative
+    directories are skipped). The match is resolved to an absolute path and
+    must be a regular file. On Windows, ``PATHEXT`` extensions are tried the
+    same way ``CreateProcess`` would — without the cwd-first search that
+    ``shutil.which`` performs (#456).
+    """
+    if not name or os.sep in name or (os.altsep and os.altsep in name):
+        return None
+    windows = is_windows()
+    if windows:
+        pathext = [e for e in os.environ.get("PATHEXT", ".COM;.EXE;.BAT;.CMD").split(";") if e]
+        lower = name.lower()
+        if any(lower.endswith(ext.lower()) for ext in pathext):
+            candidates = (name,)
+        else:
+            candidates = tuple(name + ext for ext in pathext)
+    else:
+        candidates = (name,)
+    for raw in os.environ.get("PATH", "").split(os.pathsep):
+        if not raw or raw == ".":
+            continue
+        directory = Path(raw)
+        if not directory.is_absolute():
+            continue
+        for candidate in candidates:
+            path = directory / candidate
+            try:
+                if not path.is_file():
+                    continue
+                if not windows and not os.access(path, os.X_OK):
+                    continue
+                return str(path.resolve(strict=True))
+            except OSError:
+                continue
+    return None
 
 
 def find_cli_script(name: str, ext: str) -> str | None:
