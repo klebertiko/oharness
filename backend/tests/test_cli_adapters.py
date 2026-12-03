@@ -31,7 +31,13 @@ from adapters.base import AdapterConfig
 from adapters.cli_claude import ClaudeCliAdapter
 from adapters.cli_codex import CodexCliAdapter
 from adapters.cli_cursor import CursorCliAdapter
-from adapters.cli_shared import CliRunResult, default_cli_cwd, resolve_cwd, scrub_env
+from adapters.cli_shared import (
+    CLI_FAILURE_MESSAGES,
+    CliRunResult,
+    default_cli_cwd,
+    resolve_cwd,
+    scrub_env,
+)
 
 
 def _config(**extra: object) -> AdapterConfig:
@@ -169,28 +175,34 @@ def test_claude_invoke_sends_the_prompt_on_stdin_not_argv(monkeypatch: pytest.Mo
 
 def test_claude_invoke_surfaces_cli_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("adapters.cli_claude.find_cli", lambda name: "/usr/local/bin/claude")
+    raw = "line1\nauth expired"
 
     async def fake_runner(argv, *, cwd, env, timeout, stdin=None):
-        return CliRunResult(returncode=1, stdout="", stderr="line1\nauth expired")
+        return CliRunResult(returncode=1, stdout="", stderr=raw)
 
     adapter = ClaudeCliAdapter(runner=fake_runner)
     result = asyncio.run(adapter.invoke("ping", _config()))
 
     assert result.content == ""
-    assert "auth expired" in result.error
+    assert result.failure == "cli-error"
+    assert result.error == CLI_FAILURE_MESSAGES["cli-error"]
+    assert "auth expired" not in (result.error or "") and raw not in (result.error or "")
 
 
 def test_claude_invoke_surfaces_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("adapters.cli_claude.find_cli", lambda name: "/usr/local/bin/claude")
+    raw = "timed out after 1s"
 
     async def fake_runner(argv, *, cwd, env, timeout, stdin=None):
-        return CliRunResult(returncode=-1, stdout="", stderr="timed out after 1s", timed_out=True)
+        return CliRunResult(returncode=-1, stdout="", stderr=raw, timed_out=True)
 
     adapter = ClaudeCliAdapter(runner=fake_runner)
     result = asyncio.run(adapter.invoke("ping", _config()))
 
     assert result.content == ""
-    assert "timed out" in result.error
+    assert result.failure == "cli-timeout"
+    assert result.error == CLI_FAILURE_MESSAGES["cli-timeout"]
+    assert raw not in (result.error or "")
 
 
 def test_claude_stream_yields_single_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -574,29 +586,35 @@ def test_codex_invoke_errors_when_no_agent_message_in_stream(monkeypatch: pytest
 def test_codex_invoke_surfaces_cli_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("adapters.cli_codex.find_cli", lambda name: "codex")
     monkeypatch.setattr("adapters.cli_codex.is_windows", lambda: True)
+    raw = "line1\nnot logged in"
 
     async def fake_runner(argv, *, cwd, env, timeout, stdin=None):
-        return CliRunResult(returncode=1, stdout="", stderr="line1\nnot logged in")
+        return CliRunResult(returncode=1, stdout="", stderr=raw)
 
     adapter = CodexCliAdapter(runner=fake_runner)
     result = asyncio.run(adapter.invoke("ping", _codex_config()))
 
     assert result.content == ""
-    assert "not logged in" in result.error
+    assert result.failure == "cli-signin"
+    assert result.error == CLI_FAILURE_MESSAGES["cli-signin"]
+    assert "not logged in" not in (result.error or "") and raw not in (result.error or "")
 
 
 def test_codex_invoke_surfaces_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("adapters.cli_codex.find_cli", lambda name: "codex")
     monkeypatch.setattr("adapters.cli_codex.is_windows", lambda: True)
+    raw = "timed out after 1s"
 
     async def fake_runner(argv, *, cwd, env, timeout, stdin=None):
-        return CliRunResult(returncode=-1, stdout="", stderr="timed out after 1s", timed_out=True)
+        return CliRunResult(returncode=-1, stdout="", stderr=raw, timed_out=True)
 
     adapter = CodexCliAdapter(runner=fake_runner)
     result = asyncio.run(adapter.invoke("ping", _codex_config()))
 
     assert result.content == ""
-    assert "timed out" in result.error
+    assert result.failure == "cli-timeout"
+    assert result.error == CLI_FAILURE_MESSAGES["cli-timeout"]
+    assert raw not in (result.error or "")
 
 
 def test_codex_stream_yields_single_chunk(monkeypatch: pytest.MonkeyPatch) -> None:
