@@ -24,6 +24,7 @@ from providers.resolution import resolve_node_provider_with_failover
 from providers import store as connection_store
 from providers.store import load_all
 from secret_store.memory import MemorySecrets
+import usage_tracking
 
 
 def _rows() -> dict[str, dict]:
@@ -316,3 +317,71 @@ def test_direct_chat_resolution_failure_falls_back_too(client: TestClient, monke
     assert start["connection_id"] == "openrouter"
     assert start["failover"] == {"attempts": [{"connection_id": "anthropic", "reason_class": "unavailable"}]}
     assert works.calls == 1
+
+
+def test_engine_names_a_usage_limit_as_such_in_the_failover_signal(monkeypatch) -> None:
+    connections = _rows()
+    connections["anthropic"]["rank"] = 0
+    connections["openrouter"]["rank"] = 1
+    limited, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _Works()
+    monkeypatch.setattr(
+        "providers.resolution.get_adapter",
+        lambda name: {"openrouter": works, "claude": limited}[name],
+    )
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "input", "data": {"prompt": "hi"}},
+            {"id": "draft", "type": "llm", "data": {"label": "Draft", "providerIds": ["anthropic", "openrouter"]}},
+        ],
+        "edges": [{"source": "in", "target": "draft"}],
+    }
+
+    async def collect() -> list[str]:
+        return [
+            chunk async for chunk in execute_harness(
+                graph, execution_mode="live", control=RunControl("t"),
+                connections=connections, secrets_store=_secrets(),
+            )
+        ]
+
+    events = _events_from_chunks(asyncio.run(collect()))
+    done = next(d for n, d in events if n == "node_done" and d["node_id"] == "draft")
+    assert done["connection_id"] == "openrouter"
+    assert [(a["connection_id"], a["reason_class"]) for a in done["failover"]["attempts"]] == [("anthropic", "usage_limit")]
+
+
+async def _set_budget(limit_usd: float | None) -> None:
+    async with SessionLocal() as session:
+        await usage_tracking.set_budget_limit(session, limit_usd)
+
+
+def test_direct_chat_fallback_whose_spend_cannot_be_counted_is_held_to_the_spend_cap(client: TestClient, monkeypatch) -> None:
+    # A spend cap is set and the first fallback key account runs a model with no catalog price, so its
+    # spend could not be counted: it is passed over as "budget", not run un-enforced, and
+    # the next account of the saved order (a subscription, outside the cap) answers.
+    seat = {
+        "id": "openai", "provider": "openai", "label": "ChatGPT",
+        "residence": "cloud", "endpoint": "", "enabled": True,
+        "secretRef": None, "defaultModel": "",
+    }
+    app.state.provider_connections["openai"] = seat
+    asyncio.run(_persist({"openai": seat}))
+    assert client.put("/providers/preference", json={"order": ["anthropic", "openrouter", "openai"]}).status_code == 200
+    app.state.provider_connections["openrouter"]["defaultModel"] = "unpriced/model-with-no-catalog-price"
+    asyncio.run(_set_budget(5))
+    try:
+        limited, skipped, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _Works(), _Works()
+        events = _direct(client, monkeypatch, {"claude": limited, "openrouter": skipped, "codex": works})
+    finally:
+        asyncio.run(_set_budget(None))
+        asyncio.run(_delete_row("openai"))
+
+    assert limited.calls == 1
+    assert skipped.calls == 0
+    assert works.calls == 1
+    start = next(d for n, d in events if n == "node_start")
+    assert start["connection_id"] == "openai"
+    assert start["failover"] == {"attempts": [
+        {"connection_id": "anthropic", "reason_class": "usage_limit"},
+        {"connection_id": "openrouter", "reason_class": "budget"},
+    ]}
