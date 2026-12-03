@@ -195,7 +195,7 @@ def test_stopping_keeps_the_worktree_and_a_steer_is_redacted(ready, store, tmp_p
 
 
 def test_routes_list_runs_and_refuse_a_stranger(ready, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as client:
         listed = client.get('/factory/runs')
         assert listed.status_code == 200
@@ -260,7 +260,7 @@ def test_the_board_keeps_only_the_latest_finished_runs():
 
 
 def test_run_and_item_ids_in_the_path_are_checked(ready, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as client:
         assert client.post('/factory/runs/not a run/stop', headers=HUMAN).status_code == 422
         assert client.post('/factory/runs/x' * 3 + '/steer', json={'text': 'hi'}, headers=HUMAN).status_code in (404, 422)
@@ -361,7 +361,7 @@ def test_a_run_still_starting_counts_as_the_items_run(ready, store, tmp_path, mo
 
 
 def test_the_routes_answer_a_full_queue_a_credential_a_finishing_run_and_a_bad_item_id(ready, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     run_id = '00000000-0000-0000-0000-00000000000a'
     late_id = '00000000-0000-0000-0000-00000000000b'
     row = loop.BOARD.open(loop.LiveRun(run_id=run_id, item_id='i', title='t', stage='implement', agent_id='a', status='running',
@@ -396,7 +396,7 @@ def _forja_project(root: Path, name: str) -> Path:
 
 def test_the_run_goes_only_to_a_project_of_the_items_forja(ready, monkeypatch, tmp_path):
     from models import CoworkProject
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     mine = _forja_project(tmp_path / 'mine', 'payments')
     theirs = _forja_project(tmp_path / 'theirs', 'other')
     (tmp_path / 'plain').mkdir()
