@@ -64,9 +64,12 @@ from typing import Any, AsyncIterator, Callable, Coroutine
 
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .cli_shared import (
+    CLI_ERROR,
+    CLI_FAILURE_MESSAGES,
     CliFailure,
     CliMissing,
     CliRunResult,
+    classify_cli_failure,
     failure_result,
     completed_result_events,
     reported_model,
@@ -277,13 +280,9 @@ class CursorCliAdapter(AgentAdapter):
         result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=stdin_text)
 
         if result.timed_out:
-            return AdapterResult(content="", error=f"cursor-agent timed out after {timeout:.0f}s", failure="cli-timeout")
+            return failure_result(returncode=-1, text="", timed_out=True)
         if result.returncode != 0:
-            return failure_result(
-                returncode=result.returncode,
-                text=result.stderr,
-                fallback_error=_last_line(result.stderr) or f"cursor-agent exited {result.returncode}",
-            )
+            return failure_result(returncode=result.returncode, text=result.stderr)
 
         return _parse_result(result.stdout, model=config.model)
 
@@ -324,11 +323,12 @@ class CursorCliAdapter(AgentAdapter):
         if result.timed_out:
             return ProbeResult(ok=False, health="fault", code="timeout", detail="cursor-agent did not respond to `status`.")
         if result.returncode != 0:
+            failure = classify_cli_failure(returncode=result.returncode, text=result.stderr)
             return ProbeResult(
                 ok=False,
                 health="fault",
                 code="error",
-                detail=_last_line(result.stderr) or f"cursor-agent status exited {result.returncode}.",
+                detail=CLI_FAILURE_MESSAGES[failure],
             )
 
         try:
@@ -389,7 +389,7 @@ def _parse_result(stdout: str, *, model: str = "") -> AdapterResult:
     if isinstance(payload, dict):
         if payload.get("is_error") or payload.get("error"):
             reported = str(payload.get("error") or payload.get("result") or "cursor-agent reported an error")
-            return failure_result(returncode=1, text=reported, fallback_error=reported)
+            return failure_result(returncode=1, text=reported)
         for key in ("result", "output", "text", "message", "response"):
             value = payload.get(key)
             if isinstance(value, str) and value:
