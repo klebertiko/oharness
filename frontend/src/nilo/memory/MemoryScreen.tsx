@@ -13,7 +13,6 @@ const KIND_KEY: Record<MemoryKind, MessageKey> = {
   fact: "nilo.memory.kind.fact",
 };
 const ERRORS = new Set<string>([
-  "nilo.memory.error.fixedName",
   "nilo.memory.error.tooLong",
   "nilo.memory.error.tooMany",
   "nilo.memory.error.empty",

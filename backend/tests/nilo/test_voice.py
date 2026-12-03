@@ -187,3 +187,25 @@ def test_direct_plan_starts_with_soul(client: TestClient, tmp_path: Path, monkey
     assert prompt.startswith(SOUL)
     assert "Plan mode:" in prompt
     assert prompt.index(FIXED_IDENTITY_LINE) < prompt.index("Plan mode:")
+
+
+def test_each_part_of_the_prompt_has_a_ceiling_and_says_it_was_cut() -> None:
+    from nilo.voice import MAX_EXTRA_CHARS, MAX_FACTS_CHARS, MAX_RULES_CHARS, TRUNCATED
+
+    rules = "r" * (MAX_RULES_CHARS + 500)
+    facts = "f" * (MAX_FACTS_CHARS + 500)
+    extra = "e" * (MAX_EXTRA_CHARS + 500)
+    prompt = nilo_system_prompt(None, MemoryBlock(rules=rules, facts=facts), extra)
+    assert "r" * MAX_RULES_CHARS in prompt and "r" * (MAX_RULES_CHARS + 1) not in prompt
+    assert "f" * MAX_FACTS_CHARS in prompt and "f" * (MAX_FACTS_CHARS + 1) not in prompt
+    assert "e" * MAX_EXTRA_CHARS in prompt and "e" * (MAX_EXTRA_CHARS + 1) not in prompt
+    assert prompt.count(TRUNCATED.format(n=500)) == 3
+    assert FIXED_IDENTITY_LINE in prompt
+
+
+def test_a_part_within_its_ceiling_is_untouched() -> None:
+    from nilo.voice import TRUNCATED
+
+    prompt = nilo_system_prompt(None, MemoryBlock(rules="frases curtas", facts="gosta de chá"), "seja breve")
+    assert "frases curtas" in prompt and "gosta de chá" in prompt and "seja breve" in prompt
+    assert TRUNCATED.split("{")[0] not in prompt

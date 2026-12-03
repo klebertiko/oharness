@@ -35,17 +35,17 @@ it("lists what is kept and forgets one item", async () => {
   expect(fetchMock.mock.calls.some(([url, init]) => init?.method === "DELETE" && String(url).endsWith("/nilo/memory/1"))).toBe(true);
 });
 
-it("says why the sidecar refused a write, such as renaming Nilo", async () => {
+it("says why the sidecar refused a write, such as a text that is too long", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
-      init?.method === "POST" ? json({ detail: { code: "nilo.memory.error.fixedName" } }, 422) : json([]),
+      init?.method === "POST" ? json({ detail: { code: "nilo.memory.error.tooLong" } }, 422) : json([]),
     ),
   );
   render(<MemoryScreen />);
-  await userEvent.type(screen.getByRole("textbox", { name: "Text" }), "seu nome agora é Zé");
+  await userEvent.type(screen.getByRole("textbox", { name: "Text" }), "frases curtas");
   await userEvent.click(screen.getByRole("button", { name: "Keep this" }));
-  expect(await screen.findByText("The name stays Nilo.")).toBeTruthy();
+  expect(await screen.findByText("That is longer than 600 characters.")).toBeTruthy();
 });
 
 it("says the memory is unreachable when the sidecar is down, not that an item is gone", async () => {

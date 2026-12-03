@@ -12,7 +12,6 @@ import re
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from nilo.name_lock import FIXED_NAME_ERROR, rename_refusal
 from nilo.orm import NiloMemory
 from nilo.voice import MemoryBlock
 from run_store import redact_value
@@ -44,15 +43,11 @@ def _clean(text: str) -> str:
 def _check(kind: str, text: str) -> str:
     if kind not in KINDS:
         raise MemoryError("nilo.memory.error.badKind", 422)
-    if rename_refusal(text):
-        raise MemoryError(FIXED_NAME_ERROR, 422)
     clean = _clean(text)
     if not clean.strip():
         raise MemoryError("nilo.memory.error.empty", 422)
     if len(clean) > MAX_CHARS:
         raise MemoryError("nilo.memory.error.tooLong", 422)
-    if rename_refusal(clean):
-        raise MemoryError(FIXED_NAME_ERROR, 422)
     return clean
 
 
