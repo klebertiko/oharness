@@ -127,23 +127,39 @@ def _redact_text(value: object) -> str:
     return cleaned
 
 
+def _lines_from_runner(runner: Runner) -> LineRunner:
+    """Adapt a buffered ``Runner`` to the ``LineRunner`` shape (tests, custom runners)."""
+
+    async def lines(argv, *, cwd, env, timeout, stdin=None, **_limits) -> AsyncIterator[str | CliRunResult]:
+        result = await runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=stdin)
+        for line in result.stdout.splitlines():
+            yield line
+        yield result
+
+    return lines
+
 class CodexCliAdapter(AgentAdapter):
     """Chat-only: read-only sandbox and no personal config on every call.
 
     ``runner`` is injectable so tests can assert on the exact argv/cwd/env a
     call would spawn without actually starting a process — the default is the
     real `cli_shared.run_cli`. ``line_runner`` drives live JSONL streaming for
-    ``stream_events`` (default ``stream_cli_stdout_lines``).
+    ``stream_events`` (default ``stream_cli_stdout_lines``; when only ``runner``
+    is injected, its buffered stdout is replayed line by line).
     """
 
     def __init__(
         self,
         *,
         runner: Runner = run_cli,
-        line_runner: LineRunner = stream_cli_stdout_lines,
+        line_runner: LineRunner | None = None,
         timeout: float = DEFAULT_TIMEOUT_S,
     ) -> None:
         self._runner = runner
+        if line_runner is None:
+            # A caller that injects only ``runner`` gets the same output through
+            # stream_events, line by line, once the run finishes.
+            line_runner = stream_cli_stdout_lines if runner is run_cli else _lines_from_runner(runner)
         self._line_runner = line_runner
         self._timeout = timeout
 
@@ -277,7 +293,7 @@ class CodexCliAdapter(AgentAdapter):
             if isinstance(item, CliRunResult):
                 final = item
                 break
-            for event in _events_from_jsonl_line(item):
+            for event in _events_from_jsonl_line(item, model=config.model):
                 yield event
 
         if final is None:
@@ -349,7 +365,7 @@ class CodexCliAdapter(AgentAdapter):
         )
 
 
-def _events_from_jsonl_line(line: str) -> list[dict]:
+def _events_from_jsonl_line(line: str, *, model: str = "") -> list[dict]:
     """Map one ``codex exec --json`` line to zero or more contract events.
 
     Known ``item.type`` values from codex-cli 0.154.0; anything else is ignored.
@@ -366,7 +382,8 @@ def _events_from_jsonl_line(line: str) -> list[dict]:
     kind = payload.get("type")
     if kind == "turn.completed":
         tokens = reported_tokens(payload.get("usage"))
-        return [{"kind": "usage", "tokens": tokens}] if tokens > 0 else []
+        # Codex names no model in its JSONL; the requested one is the effective one (#418).
+        return [{"kind": "usage", "tokens": tokens, "model": model or ""}] if tokens > 0 else []
     if kind in ("turn.failed", "error"):
         # Live stream still finishes via returncode / CliRunResult; ignore here.
         return []
