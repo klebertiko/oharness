@@ -30,6 +30,7 @@ from adapters import get_adapter, AdapterConfig
 from adapters.base import ProbeResult
 from adapters.cli_shared import reported_model
 from flow.advice import OutputTrail, advice_event, run_facts
+from flow.mode import FlowModeTracker
 from flow.policy import advise_facts
 from providers.resolution import (
     FailoverAttempt,
@@ -411,6 +412,10 @@ async def execute_harness(
       node_skipped      {node_id, reason}             — a PASS/FAIL branch this run didn't take
       flow_advice       {node_id, action, reason, takes_step, authority, facts}
                                                      — Flow switch on only; evidence, never a gate (ADR 0065)
+      flow_mode         {on, epoch, layers, paraphrase, version}
+                                                     — at run start and whenever the effective Flow
+                                                       state changes mid-run (ADR 0066); never filters
+                                                       or delays any other engine event
       gate_retry        {node_id, attempt, cap, target} — a Gate's `fail` port looped back;
                                                           `target` is where execution resumed
       hitl_pause        {node_id, label, question, context}
@@ -458,6 +463,11 @@ async def execute_harness(
         },
     )
 
+    flow_mode = FlowModeTracker()
+    initial_mode = flow_mode.poll()
+    if initial_mode is not None:
+        yield _sse("flow_mode", initial_mode)
+
     bundle_runtime = harness_json.get("runtime")
     choice = select_runtime(bundle_runtime, user_pref, probe=probe)
     yield _sse(
@@ -496,6 +506,10 @@ async def execute_harness(
         node = node_map.get(node_id)
         if not node:
             continue
+
+        mode_change = flow_mode.poll()
+        if mode_change is not None:
+            yield _sse("flow_mode", mode_change)
 
         if flow_advice:
             # Evidence must never cost the run: a failure to build it is dropped, not raised.
