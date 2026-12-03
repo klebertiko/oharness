@@ -87,11 +87,12 @@ def do_read(client, context, cwd, path):
         context["response"] = client.post("/chat/tools/read", json=body)
     else:
         # Bypass conftest's TestClient.request monkeypatch (always injects Bearer)
-        # by calling the next request() in the MRO. The HTTP client base class
-        # differs across Starlette releases, so never name it here.
-        # auth=None keeps the client default out of the unbound call path.
+        # by calling the base client's request. TestClient's base is httpx2.Client
+        # when httpx2 is installed (anthropic pulls it in), httpx.Client otherwise;
+        # the sentinels (UseClientDefault) of one library are rejected by the
+        # other, so never name the library here (httpx2>=2.17 raises TypeError).
         context["response"] = super(TestClient, client).request(
-            "POST", "/chat/tools/read", json=body, auth=None
+            "POST", "/chat/tools/read", json=body
         )
 
 
