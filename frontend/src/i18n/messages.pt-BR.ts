@@ -438,6 +438,8 @@ export const ptBR: Record<MessageKey, string> = {
   "chat.message.reuse": "Reutilizar mensagem",
   "chat.message.copied": "Copiado",
   "chat.message.copyFailed": "Não foi possível copiar. Selecione o texto da mensagem e copie manualmente.",
+  "chat.markdown.table": "Tabela",
+  "chat.markdown.linkHost": "Abre {host}",
   "chat.worktree.on": "Worktree próprio ligado",
   "chat.worktree.off": "Worktree próprio desligado",
   "chat.worktree.title": "Execute o harness em uma cópia própria da sua pasta (um worktree do Git). Sua pasta não é alterada; as mudanças que a execução deixar ficam guardadas em uma ref de resgate. Ferramentas com barra e o modo Plan não são execuções de harness: continuam trabalhando na sua pasta.",
