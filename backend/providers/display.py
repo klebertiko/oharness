@@ -55,7 +55,7 @@ def _looks_like_secret_segment(segment: str) -> bool:
     return False
 
 
-def _mask_secret_segments(path: str) -> str:
+def _redact_sensitive_path_parts(path: str) -> str:
     if not path:
         return path
     leading = path.startswith("/")
@@ -88,7 +88,7 @@ def safe_endpoint(raw: str) -> str:
     path = parts.path.split(";", 1)[0]  # `;params` are not part of the path a person recognises, and they can carry a token
     if len(path) > _MAX_PATH or not path.isprintable():
         return ""
-    path = _mask_secret_segments(path)
+    path = _redact_sensitive_path_parts(path)
     shown = f"[{host}]" if ":" in host else host
     return f"{parts.scheme}://{shown}{f':{port}' if port is not None else ''}{path}"
 
