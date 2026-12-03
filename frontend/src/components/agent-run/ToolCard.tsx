@@ -5,6 +5,7 @@ import { sendControl } from "./runClient";
 import type { ToolCall } from "./types";
 import { Button } from "@/components/ui";
 import { readDisclosure, useReadDisclosureStore, type DisclosureConnection } from "./readDisclosure";
+import { ToolOutput } from "./ToolOutput";
 
 /* ── Tool card (chat tools broker, contract v1.1 §2.5–2.6) ─────────────────
    The approval card is the last line of defence the threat-model names (T5,
@@ -39,7 +40,6 @@ function autoApprovedBy(mode: string): string {
 export function ToolCard({ call, runId, connection }: { call: ToolCall; runId: string | null; connection?: DisclosureConnection | null }) {
   const [sent, setSent] = useState<Decision | null>(null);
   const [note, setNote] = useState("");
-  const [open, setOpen] = useState(false);
   // First read result on a remote provider: this card claims the disclosure
   // for the session, later cards for the same provider see it as already said.
   const disclosure = readDisclosure(connection, call);
@@ -122,21 +122,7 @@ export function ToolCard({ call, runId, connection }: { call: ToolCall; runId: s
         <p className="mt-1.5 text-body text-ink-mute" data-read-disclosure>{disclosure}</p>
       ) : null}
 
-      {(call.result || call.truncated || typeof call.exitCode === "number") && (
-        <div className="mt-2">
-          <div className="flex items-center gap-2 text-meta text-ink-mute">
-            {typeof call.exitCode === "number" && <span>exit {call.exitCode}</span>}
-            {call.truncated && <span style={{ color: "var(--warn-text)" }}>output truncated</span>}
-            {call.redactions ? <span>{call.redactions} secret{call.redactions > 1 ? "s" : ""} redacted</span> : null}
-            {call.result && call.result.length > 240 && (
-              <button type="button" onClick={() => setOpen((v) => !v)} className="text-ink-mute hover:text-ink">{open ? "collapse" : "expand"}</button>
-            )}
-          </div>
-          {call.result && (
-            <pre className={"mt-1 overflow-x-auto rounded-control bg-sub-100 px-3 py-2 font-mono text-body leading-5 text-ink " + (open ? "" : "max-h-40 overflow-y-hidden")}>{call.result}</pre>
-          )}
-        </div>
-      )}
+      <ToolOutput call={call} />
     </div>
   );
 }

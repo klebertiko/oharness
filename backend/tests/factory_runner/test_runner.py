@@ -185,7 +185,7 @@ async def _reset():
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as c:
         app.state.secrets_store = MemorySecrets()
         anyio.run(_reset)

@@ -80,7 +80,44 @@ describe("ThinkingStatus", () => {
   });
 
   it("shows the detail line when provided", () => {
-    render(<ThinkingStatus detail="Walking the harness graph." />);
-    expect(screen.getByText("Walking the harness graph.")).toBeTruthy();
+    render(<ThinkingStatus detail="Waiting on the provider." />);
+    expect(screen.getByText("Waiting on the provider.")).toBeTruthy();
+  });
+
+  it("builds the live action line from only the parts that exist, and shows step time", () => {
+    render(
+      <ThinkingStatus
+        action={{
+          node: "Dev",
+          phase: "tool",
+          phaseDetail: "running checks",
+          tool: "exec",
+          stepElapsedMs: 4500,
+        }}
+        elapsed={12_000}
+      />,
+    );
+    const text = screen.getByRole("status").textContent ?? "";
+    expect(text).toContain("Dev · tool · running checks · running exec");
+    expect(text).toMatch(/this step 4s/);
+  });
+
+  it("renders no detail and no step time when the action has nothing to show", () => {
+    render(<ThinkingStatus action={{}} elapsed={3000} />);
+    const status = screen.getByRole("status");
+    expect(status.querySelectorAll("p")).toHaveLength(1);
+    expect(status.textContent).not.toContain("this step");
+  });
+
+  it("has no axe violations with a full live action line", async () => {
+    const { axeViolations } = await import("@/test/axe");
+    const { container } = render(
+      <ThinkingStatus
+        action={{ node: "PO", phase: "thinking", stepElapsedMs: 2000 }}
+        elapsed={5000}
+        tokens={120}
+      />,
+    );
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

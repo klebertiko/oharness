@@ -27,7 +27,7 @@ async def _reset() -> None:
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as c:
         anyio.run(_reset)
         yield c
