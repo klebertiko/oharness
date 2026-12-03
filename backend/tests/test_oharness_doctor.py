@@ -185,6 +185,17 @@ def test_a_data_directory_that_does_not_exist_yet_is_a_first_run_not_a_failure(w
     assert not (world.home / "first-run").exists()  # a doctor looks, it does not create
 
 
+def test_doctor_does_not_create_the_unified_sidecar_token(world, capsys):
+    """ADR 0073: token lives under dataDir; doctor only looks (never mints sidecar.token)."""
+    token = world.data / "sidecar.token"
+    assert not token.exists()
+    code, out, _ = run(capsys, "--json")
+    doc = json.loads(out)
+    assert code == 0 and doc["dataDir"] == "~/data"
+    assert checks(doc)["sidecar"]["status"] == "skipped"
+    assert not token.exists()
+
+
 def test_the_sidecar_check_is_skipped_never_pretended(world, capsys):
     """The CLI does not know a running sidecar's port or token (#388/#397): it says so instead of reporting ok."""
     _, out, _ = run(capsys, "--json")

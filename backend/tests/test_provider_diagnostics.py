@@ -24,7 +24,9 @@ CLAUDE_OK = json.dumps({"loggedIn": True, "email": EMAIL})
 
 
 @pytest.fixture(autouse=True)
-def _host(monkeypatch: pytest.MonkeyPatch) -> None:
+def _host(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Path.home is faked below, so the default data dir would be unwritable; pin it to tmp.
+    monkeypatch.setenv("OH_DATA_DIR", str(tmp_path / "data"))
     for module in MODULES:
         monkeypatch.setattr(f"{module}.find_cli", lambda name: f"/home/{USER}/bin/{name}")
     monkeypatch.setattr("adapters.cli_cursor.is_windows", lambda: False)

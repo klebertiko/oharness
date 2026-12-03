@@ -27,7 +27,7 @@ from secret_store.file_store import (
     _filename_for_ref,
 )
 from secret_store.memory import MemorySecrets
-from security import sidecar_token
+from security import owner_acl, sidecar_token
 
 SECRET_VALUE = "sk-test-NEVER-LOG-THIS-VALUE-9f3a"
 SECRET_REF = "oharness/test-provider"
@@ -114,7 +114,7 @@ def test_secret_bytes_hit_the_vault_path_only_after_restrict(tmp_path: Path, mon
     restricted with fchmod; on Windows the ACL is set on the staged file. Either
     way the file is still empty when the restriction lands.
     """
-    real = sidecar_token.restrict_to_current_user
+    real = owner_acl.restrict_to_current_user
     seen = {"files": 0, "dirs": 0, "plain": False}
     first_sizes: dict[Path, int] = {}
     writes: list[tuple[int, int]] = []
@@ -138,14 +138,14 @@ def test_secret_bytes_hit_the_vault_path_only_after_restrict(tmp_path: Path, mon
         writes.append((info.st_size, stat.S_IMODE(info.st_mode)))
         real_write(fd, data)
 
-    real_fd = sidecar_token.restrict_fd_to_current_user
+    real_fd = owner_acl.restrict_fd_to_current_user
 
     def fd_spy(fd: int) -> bool:
         seen["files"] += 1
         first_sizes.setdefault(Path(str(fd)), os.fstat(fd).st_size)  # the descriptor, not a name
         return real_fd(fd)
 
-    monkeypatch.setattr(sidecar_token, "restrict_to_current_user", spy)
+    monkeypatch.setattr(owner_acl, "restrict_to_current_user", spy)
     monkeypatch.setattr(file_store, "restrict_to_current_user", spy)
     monkeypatch.setattr(file_store, "restrict_fd_to_current_user", fd_spy)
     monkeypatch.setattr(file_store, "_write_all", write_spy)
@@ -382,7 +382,7 @@ def test_the_windows_vault_directory_must_not_be_a_link(tmp_path: Path, monkeypa
 def _windows_restrict(monkeypatch: pytest.MonkeyPatch, target: Path, result: object) -> list[tuple[Path, bool]]:
     """Run restrict_to_current_user as on Windows with the DACL call replaced; no child process may start."""
     calls: list[tuple[Path, bool]] = []
-    monkeypatch.setattr(sidecar_token.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(owner_acl.platform, "system", lambda: "Windows")
 
     def no_child(*args: object, **kwargs: object) -> None:
         raise AssertionError("the ACL must not need a child process")
@@ -395,7 +395,7 @@ def _windows_restrict(monkeypatch: pytest.MonkeyPatch, target: Path, result: obj
             raise result
         return bool(result)
 
-    monkeypatch.setattr(sidecar_token, "_set_protected_dacl", fake)
+    monkeypatch.setattr(owner_acl, "_set_protected_dacl", fake)
     return calls
 
 
@@ -412,7 +412,7 @@ def test_windows_restrict_is_one_atomic_protected_dacl(tmp_path: Path, monkeypat
     else:
         target.write_text("x")
     calls = _windows_restrict(monkeypatch, target, True)
-    assert sidecar_token.restrict_to_current_user(target) is True
+    assert owner_acl.restrict_to_current_user(target) is True
     assert calls == [(target, as_directory)]
 
 
@@ -423,7 +423,7 @@ def test_windows_restrict_reports_a_failed_dacl_and_changes_nothing_else(
     target = tmp_path / "t"
     target.write_text("x")
     calls = _windows_restrict(monkeypatch, target, failure)
-    assert sidecar_token.restrict_to_current_user(target) is False
+    assert owner_acl.restrict_to_current_user(target) is False
     assert len(calls) == 1  # no second, wider or narrower, step to leave a half state
 
 
@@ -438,13 +438,13 @@ def _token_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 def test_the_token_file_is_restricted_before_a_byte_is_written(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = _token_env(monkeypatch, tmp_path)
     sizes: list[int] = []
-    real_fd = sidecar_token.restrict_fd_to_current_user
+    real_fd = owner_acl.restrict_fd_to_current_user
 
     def spy(fd: int) -> bool:
         sizes.append(os.fstat(fd).st_size)
         return real_fd(fd)
 
-    monkeypatch.setattr(sidecar_token, "restrict_fd_to_current_user", spy)
+    monkeypatch.setattr(owner_acl, "restrict_fd_to_current_user", spy)
     real_write = sidecar_token._write_all
     seen_modes: list[int] = []
 
@@ -469,9 +469,9 @@ def test_the_token_file_is_restricted_before_a_byte_is_written(tmp_path: Path, m
 
 def test_a_token_that_cannot_be_restricted_is_not_left_on_disk(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     path = _token_env(monkeypatch, tmp_path)
-    monkeypatch.setattr(sidecar_token, "restrict_fd_to_current_user", lambda fd: False)
+    monkeypatch.setattr(owner_acl, "restrict_fd_to_current_user", lambda fd: False)
     if os.name != "nt":
-        monkeypatch.setattr(sidecar_token.os, "fchmod", _boom_fchmod)
+        monkeypatch.setattr(owner_acl.os, "fchmod", _boom_fchmod)
     token = sidecar_token.get_or_create_token()
     assert token
     assert not path.exists()  # it lives in this process only: no unrestricted copy
