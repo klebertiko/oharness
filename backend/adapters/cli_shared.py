@@ -263,11 +263,13 @@ async def _feed_stdin(proc: "asyncio.subprocess.Process", data: bytes | None) ->
         proc.stdin.write(data)
         await proc.stdin.drain()
     except (BrokenPipeError, ConnectionResetError):
+        # The child exited or closed stdin before reading it all: not an error here.
         pass
     finally:
         try:
             proc.stdin.close()
         except (BrokenPipeError, ConnectionResetError):
+            # Already closed by the child; nothing left to release.
             pass
 
 

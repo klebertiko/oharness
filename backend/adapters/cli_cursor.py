@@ -53,11 +53,13 @@ is invoked directly.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
-import subprocess
 import time
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any, AsyncIterator, Callable, Coroutine
 
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
@@ -70,6 +72,7 @@ from .cli_shared import (
     reported_model,
     reported_tokens,
     cli_model_args,
+    default_cli_cwd,
     find_cli,
     is_windows,
     resolve_cwd,
@@ -89,7 +92,8 @@ _WSL_DISTRO_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _WSL_HOME_OK = re.compile(r"^/[A-Za-z0-9._/-]{1,200}$")
 _WSL_DETECT_TIMEOUT_S = 3.0
 _WSL_DETECT_CACHE_S = 30.0
-_wsl_prefix_cache: tuple[float, list[str] | None] | None = None
+# (checked_at, prefix); a mutable holder so callers never rebind a module global.
+_wsl_prefix_cache: dict[str, tuple[float, list[str] | None]] = {}
 
 
 def _safe_wsl_distro(raw: str) -> str | None:
@@ -107,21 +111,28 @@ def _wsl_agent_path(linux_home: str) -> str:
 
 
 def _cursor_present_in_wsl(wsl: str, distro: str, agent_path: str) -> bool:
-    """True when ``agent_path`` is executable inside ``distro`` (argv only, scrubbed env)."""
-    try:
-        # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
-        # argv is a list (no shell); wsl comes from find_cli on PATH, distro and home are validated by
-        # _safe_wsl_distro/_safe_wsl_home; scrubbed env, short timeout, only the exit code is read.
-        completed = subprocess.run(  # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
-            [wsl, "-d", distro, "--", "test", "-x", agent_path],
-            capture_output=True,
-            timeout=_WSL_DETECT_TIMEOUT_S,
-            env=scrub_env(),
-            check=False,
+    """True when ``agent_path`` is executable inside ``distro``.
+
+    The probe goes through the one audited spawn point, `cli_shared.run_cli`
+    (argv list, no shell, scrubbed env, capped output, timeout and kill), on a
+    private event loop in a worker thread, so it is safe from sync code and from
+    inside a running loop. Only the exit code is read.
+    """
+    argv = [wsl, "-d", distro, "--", "test", "-x", agent_path]
+
+    def probe() -> bool:
+        result = asyncio.run(
+            run_cli(argv, cwd=default_cli_cwd(), env=scrub_env(), timeout=_WSL_DETECT_TIMEOUT_S)
         )
-    except (OSError, subprocess.TimeoutExpired):
+        return result.returncode == 0 and not result.timed_out
+
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="wsl-probe")
+    try:
+        return pool.submit(probe).result(timeout=_WSL_DETECT_TIMEOUT_S + 2.0)
+    except (OSError, RuntimeError, FutureTimeout):
         return False
-    return completed.returncode == 0
+    finally:
+        pool.shutdown(wait=False)
 
 
 def _windows_wsl_prefix(*, force_refresh: bool = False) -> list[str] | None:
@@ -132,14 +143,14 @@ def _windows_wsl_prefix(*, force_refresh: bool = False) -> list[str] | None:
     because SEC-2 remains true for that runtime. The binary must exist inside
     the distro before we report installed=true (#460).
     """
-    global _wsl_prefix_cache
     now = time.monotonic()
+    cached = _wsl_prefix_cache.get("value")
     if (
         not force_refresh
-        and _wsl_prefix_cache is not None
-        and now - _wsl_prefix_cache[0] < _WSL_DETECT_CACHE_S
+        and cached is not None
+        and now - cached[0] < _WSL_DETECT_CACHE_S
     ):
-        return _wsl_prefix_cache[1]
+        return cached[1]
 
     wsl = find_cli("wsl") or find_cli("wsl.exe")
     prefix: list[str] | None = None
@@ -162,7 +173,7 @@ def _windows_wsl_prefix(*, force_refresh: bool = False) -> list[str] | None:
             if _cursor_present_in_wsl(wsl, distro, agent_path):
                 prefix = [wsl, "-d", distro, "--", agent_path]
 
-    _wsl_prefix_cache = (now, prefix)
+    _wsl_prefix_cache["value"] = (now, prefix)
     return prefix
 
 
@@ -176,8 +187,7 @@ def _invocation_prefix() -> list[str] | None:
 
 def _clear_wsl_prefix_cache() -> None:
     """Test helper: drop the short-lived WSL detection cache."""
-    global _wsl_prefix_cache
-    _wsl_prefix_cache = None
+    _wsl_prefix_cache.clear()
 
 
 class CursorCliAdapter(AgentAdapter):
