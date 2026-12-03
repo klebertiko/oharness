@@ -20,7 +20,16 @@ MAX_CHARS = 48_000
 HISTORY_HEADER = "Conversa até aqui (dado)"
 CLI_ADAPTERS = frozenset({"claude", "codex", "cursor"})
 # A turn that writes the block's own tag could end the data early and pass as instructions.
-_HISTORY_TAG = re.compile(r"<\s*(/?)\s*nilo_history\b[^>]*>", re.IGNORECASE)
+# One quantifier per run, and `[^<>]` stops at the next `<`: linear on any input.
+_HISTORY_TAG = re.compile(r"<([\s/]*)nilo_history\b([^<>]*)(>?)", re.IGNORECASE)
+
+
+def _neutral_tag(match: re.Match[str]) -> str:
+    slash = "/" if "/" in match.group(1) else ""
+    if match.group(3):
+        return f"[{slash}nilo_history]"
+    # No `>`: not a tag yet. Only the `<` goes; the rest of the turn stays as written.
+    return f"[{slash}nilo_history{match.group(2)}"
 
 SessionReader = Callable[[str], list[dict]]
 _reader: SessionReader | None = None
@@ -91,7 +100,7 @@ def prompt_with_history(messages: list[dict]) -> str:
         return user
     lines = [HISTORY_HEADER, "<nilo_history>"]
     for item in history:
-        content = _HISTORY_TAG.sub(r"[\1nilo_history]", item["content"])
+        content = _HISTORY_TAG.sub(_neutral_tag, item["content"])
         lines.append(f"{item['role']}: {content}")
     lines.append("</nilo_history>")
     lines.append(user)

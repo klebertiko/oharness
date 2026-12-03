@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -231,3 +232,24 @@ def test_a_neutralized_tag_stays_readable() -> None:
         {"role": "user", "content": "agora"},
     ])
     assert "user: a [/nilo_history] b [nilo_history] c" in prompt
+
+
+def _history_of(text: str) -> str:
+    return prompt_with_history([{"role": "user", "content": text}, {"role": "user", "content": "agora"}])
+
+
+def test_a_longer_name_is_not_the_history_tag() -> None:
+    assert "<nilo_historyX>" in _history_of("veja <nilo_historyX> aqui")
+
+
+def test_an_unclosed_tag_keeps_the_rest_of_the_turn() -> None:
+    prompt = _history_of("a <nilo_history segue o texto todo")
+    assert "segue o texto todo" in prompt
+    assert prompt.count("<nilo_history") == 1
+
+
+@pytest.mark.parametrize("attack", ["<nilo_history " * 20_000, "<" + " " * 20_000, "</" * 20_000])
+def test_neutralizing_tags_stays_linear(attack: str) -> None:
+    started = time.perf_counter()
+    _history_of(attack)
+    assert time.perf_counter() - started < 0.5
