@@ -55,7 +55,9 @@ from __future__ import annotations
 
 import json
 import os
-from shutil import which
+import re
+import subprocess
+import time
 from typing import Any, AsyncIterator, Callable, Coroutine
 
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
@@ -82,30 +84,83 @@ DEFAULT_TIMEOUT_S = 600.0
 Runner = Callable[..., Coroutine[Any, Any, CliRunResult]]
 
 WSL_DISTRO = "Ubuntu-24.04"
+# Distro names and Linux home paths accepted into argv — never interpolated into a shell (#460).
+_WSL_DISTRO_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_WSL_HOME_OK = re.compile(r"^/[A-Za-z0-9._/-]{1,200}$")
+_WSL_DETECT_TIMEOUT_S = 3.0
+_WSL_DETECT_CACHE_S = 30.0
+_wsl_prefix_cache: tuple[float, list[str] | None] | None = None
 
 
-def _windows_wsl_prefix() -> list[str] | None:
+def _safe_wsl_distro(raw: str) -> str | None:
+    return raw if _WSL_DISTRO_OK.fullmatch(raw) else None
+
+
+def _safe_wsl_home(raw: str) -> str | None:
+    if not _WSL_HOME_OK.fullmatch(raw) or ".." in raw or "//" in raw:
+        return None
+    return raw
+
+
+def _wsl_agent_path(linux_home: str) -> str:
+    return f"{linux_home}/.local/bin/cursor-agent"
+
+
+def _cursor_present_in_wsl(wsl: str, distro: str, agent_path: str) -> bool:
+    """True when ``agent_path`` is executable inside ``distro`` (argv only, scrubbed env)."""
+    try:
+        completed = subprocess.run(
+            [wsl, "-d", distro, "--", "test", "-x", agent_path],
+            capture_output=True,
+            timeout=_WSL_DETECT_TIMEOUT_S,
+            env=scrub_env(),
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return completed.returncode == 0
+
+
+def _windows_wsl_prefix(*, force_refresh: bool = False) -> list[str] | None:
     """Run Cursor in WSL2, where its Linux filesystem sandbox is real.
 
     The Linux executable is invoked directly (no shell); prompts still travel
     over stdin. Native Windows cursor-agent is intentionally never returned
-    because SEC-2 remains true for that runtime.
+    because SEC-2 remains true for that runtime. The binary must exist inside
+    the distro before we report installed=true (#460).
     """
-    wsl = which("wsl") or which("wsl.exe")
-    if not wsl:
-        return None
-    distro = (
-        os.environ.get("OHARNESS_CURSOR_WSL_DISTRO")
-        or os.environ.get("OPENHARNESS_CURSOR_WSL_DISTRO")  # legacy name
-        or WSL_DISTRO
-    )
-    windows_user = os.environ.get("USERNAME", "")
-    linux_home = (
-        os.environ.get("OHARNESS_CURSOR_WSL_HOME")
-        or os.environ.get("OPENHARNESS_CURSOR_WSL_HOME")  # legacy name
-        or f"/home/{windows_user}"
-    )
-    return [wsl, "-d", distro, "--", f"{linux_home}/.local/bin/cursor-agent"]
+    global _wsl_prefix_cache
+    now = time.monotonic()
+    if (
+        not force_refresh
+        and _wsl_prefix_cache is not None
+        and now - _wsl_prefix_cache[0] < _WSL_DETECT_CACHE_S
+    ):
+        return _wsl_prefix_cache[1]
+
+    wsl = find_cli("wsl") or find_cli("wsl.exe")
+    prefix: list[str] | None = None
+    if wsl:
+        distro_raw = (
+            os.environ.get("OHARNESS_CURSOR_WSL_DISTRO")
+            or os.environ.get("OPENHARNESS_CURSOR_WSL_DISTRO")  # legacy name
+            or WSL_DISTRO
+        )
+        windows_user = os.environ.get("USERNAME", "")
+        home_raw = (
+            os.environ.get("OHARNESS_CURSOR_WSL_HOME")
+            or os.environ.get("OPENHARNESS_CURSOR_WSL_HOME")  # legacy name
+            or f"/home/{windows_user}"
+        )
+        distro = _safe_wsl_distro(distro_raw)
+        linux_home = _safe_wsl_home(home_raw)
+        if distro and linux_home:
+            agent_path = _wsl_agent_path(linux_home)
+            if _cursor_present_in_wsl(wsl, distro, agent_path):
+                prefix = [wsl, "-d", distro, "--", agent_path]
+
+    _wsl_prefix_cache = (now, prefix)
+    return prefix
 
 
 def _invocation_prefix() -> list[str] | None:
@@ -114,6 +169,12 @@ def _invocation_prefix() -> list[str] | None:
         return _windows_wsl_prefix()
     direct = find_cli(CLI_NAME)
     return [direct] if direct else None
+
+
+def _clear_wsl_prefix_cache() -> None:
+    """Test helper: drop the short-lived WSL detection cache."""
+    global _wsl_prefix_cache
+    _wsl_prefix_cache = None
 
 
 class CursorCliAdapter(AgentAdapter):

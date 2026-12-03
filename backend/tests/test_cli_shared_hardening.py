@@ -160,3 +160,72 @@ def test_kill_taskkill_env_omits_sidecar_tokens(monkeypatch: pytest.MonkeyPatch)
     assert env is not None
     assert "OH_HUMAN_TOKEN" not in env
     assert "OH_SIDECAR_TOKEN" not in env
+
+
+# ── #460 WSL cursor-agent presence ────────────────────────────────────────────
+
+
+@pytest.fixture(autouse=True)
+def _clear_wsl_cache() -> None:
+    cli_cursor._clear_wsl_prefix_cache()
+    yield
+    cli_cursor._clear_wsl_prefix_cache()
+
+
+def test_windows_wsl_prefix_none_when_wsl_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_cursor, "find_cli", lambda _name: None)
+    assert cli_cursor._windows_wsl_prefix(force_refresh=True) is None
+
+
+def test_windows_wsl_prefix_when_agent_present(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_cursor, "find_cli", lambda name: r"C:\Windows\System32\wsl.exe")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_DISTRO", "Ubuntu-24.04")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_HOME", "/home/dev")
+    monkeypatch.setattr(cli_cursor, "_cursor_present_in_wsl", lambda *_a, **_k: True)
+    prefix = cli_cursor._windows_wsl_prefix(force_refresh=True)
+    assert prefix is not None
+    assert prefix[0] == r"C:\Windows\System32\wsl.exe"
+    assert prefix[1:3] == ["-d", "Ubuntu-24.04"]
+    assert prefix[-1] == "/home/dev/.local/bin/cursor-agent"
+
+
+def test_windows_wsl_prefix_none_when_agent_absent(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_cursor, "find_cli", lambda name: r"C:\Windows\System32\wsl.exe")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_DISTRO", "Ubuntu-24.04")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_HOME", "/home/dev")
+    monkeypatch.setattr(cli_cursor, "_cursor_present_in_wsl", lambda *_a, **_k: False)
+    assert cli_cursor._windows_wsl_prefix(force_refresh=True) is None
+
+
+def test_windows_wsl_prefix_rejects_unsafe_distro(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cli_cursor, "find_cli", lambda name: r"C:\Windows\System32\wsl.exe")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_DISTRO", "Ubuntu; rm -rf /")
+    monkeypatch.setenv("OHARNESS_CURSOR_WSL_HOME", "/home/dev")
+    monkeypatch.setattr(cli_cursor, "_cursor_present_in_wsl", lambda *_a, **_k: True)
+    assert cli_cursor._windows_wsl_prefix(force_refresh=True) is None
+
+
+def test_cursor_present_in_wsl_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    def boom(*_a, **_k):
+        raise cli_cursor.subprocess.TimeoutExpired(cmd="wsl", timeout=1)
+
+    monkeypatch.setattr(cli_cursor.subprocess, "run", boom)
+    assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
+
+
+def test_cursor_present_in_wsl_ok(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        cli_cursor.subprocess,
+        "run",
+        lambda *_a, **_k: MagicMock(returncode=0),
+    )
+    assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is True
+
+
+def test_cursor_present_in_wsl_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        cli_cursor.subprocess,
+        "run",
+        lambda *_a, **_k: MagicMock(returncode=1),
+    )
+    assert cli_cursor._cursor_present_in_wsl("wsl", "Ubuntu-24.04", "/home/x/.local/bin/cursor-agent") is False
