@@ -28,6 +28,7 @@ import {
 } from "./frame";
 import { DockHost } from "@/components/dock/DockHost";
 import { FlowDeferredNotices } from "./FlowDeferredNotices";
+import { useFlowAbProxies } from "./useFlowAbProxies";
 import { useModeStore } from "@/store/modeStore";
 import { useProviderStore } from "@/components/providers/providerStore";
 import { useLocaleStore, useT } from "@/i18n/store";
@@ -94,6 +95,7 @@ export function AppShell({
   const shellMode = useModeStore((s) => s.mode);
   const hydrateProviders = useProviderStore((s) => s.hydrate);
   const flowEnabled = useFlowStore((s) => s.enabled);
+  useFlowAbProxies(shell.section);
   const [viewport, setViewport] = useState(1280);
   const [ready, setReady] = useState(false);
 

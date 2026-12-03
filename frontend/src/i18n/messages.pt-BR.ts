@@ -902,6 +902,9 @@ export const ptBR: Record<MessageKey, string> = {
   "flow.cmd.on": "Ligar Flow",
   "flow.cmd.off": "Desligar Flow",
   "flow.cmd.toggle": "Alternar Flow",
+  "flow.ab.cmd.start": "Iniciar sessão A/B do Flow (medição local)",
+  "flow.ab.cmd.end": "Encerrar a sessão A/B do Flow",
+  "flow.ab.cmd.wipe": "Apagar as medições A/B do Flow",
   "shell.keymap.toggleFlow": "Alternar Flow",
 
   "run.ceiling.label": "Teto de tokens",

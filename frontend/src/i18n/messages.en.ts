@@ -900,6 +900,9 @@ export const en = {
   "flow.cmd.on": "Turn Flow on",
   "flow.cmd.off": "Turn Flow off",
   "flow.cmd.toggle": "Toggle Flow",
+  "flow.ab.cmd.start": "Start a Flow A/B session (local measurement)",
+  "flow.ab.cmd.end": "End the Flow A/B session",
+  "flow.ab.cmd.wipe": "Erase Flow A/B measurements",
   "shell.keymap.toggleFlow": "Toggle Flow",
 
   "run.ceiling.label": "Token ceiling",
