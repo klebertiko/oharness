@@ -47,6 +47,13 @@ class FlowAdapter(AgentAdapter):
         """The wrapped adapter (registry wiring and diagnostics check its concrete type)."""
         return self._inner
 
+    @property
+    def __class__(self):  # type: ignore[override]
+        # isinstance() falls back to ``__class__`` after the real type, so a wrapped
+        # adapter still reads as its concrete class (I13 contract: Claude/Codex/Cursor
+        # stay CLI-backed) while isinstance(x, FlowAdapter) keeps holding too.
+        return type(self._inner)
+
     def __getattr__(self, name: str):
         # Anything that is not one of the four calls above reads through to the
         # wrapped adapter unchanged (attributes, helpers), so wrapping is invisible.
