@@ -8,6 +8,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
+from factory import definition_rules as rules
+from factory import json_limits
 from factory.auth import actor_for
 from factory.runner import MIN_SECRET_LENGTH
 from factory.secrets_orm import SecretIndex
@@ -37,8 +39,10 @@ async def list_secrets(db: AsyncSession = Depends(get_db)):
 async def put_secret(request: Request, name: str = Path(pattern=NAME), db: AsyncSession = Depends(get_db)):
     _human(request)
     try:  # parsed by hand: a validation error from the framework would echo the value back
-        value = (await request.json()).get('value')
-    except (ValueError, AttributeError):
+        body = await request.json()
+        # The depth is measured without recursion before the body is used; a body too deep to decode is refused the same way.
+        value = body.get('value') if json_limits.depth(body) <= rules.MAX_YAML_DEPTH else None
+    except (ValueError, AttributeError, RecursionError):
         value = None
     if not isinstance(value, str) or not MIN_VALUE_CHARS <= len(value) <= MAX_VALUE_CHARS:  # a shorter value could not be removed from output
         raise HTTPException(status_code=422, detail={'code': 'invalid_value', 'message': f'The value must be text of {MIN_VALUE_CHARS} to {MAX_VALUE_CHARS} characters.'})
