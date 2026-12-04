@@ -42,7 +42,7 @@ export function Toolbar({ onRun, onStop, inline = false }: Props) {
   const redoCaps = chordCaps("Mod+Shift+Z", mac).join(" ");
 
   const controls = (
-      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className={inline ? "flex flex-none items-center gap-2" : "flex min-h-control-lg flex-wrap items-center gap-2 px-2 py-1"}>
+      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className={inline ? "flex flex-none items-center gap-2" : "flex min-h-control-lg flex-wrap items-center gap-2 px-3 py-1"}>
         {isRunning ? (
           <Button onClick={onStop} icon={<Square size={10} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.stop")}

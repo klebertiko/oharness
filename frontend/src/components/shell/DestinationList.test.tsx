@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { DestinationList } from "./DestinationList";
+import { DestinationList, settingsSectionLabel } from "./DestinationList";
 import { useShellStore } from "./shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
 
@@ -61,4 +61,15 @@ it("on Settings the list is the settings sections", () => {
   expect(screen.getByRole("button", { name: "General" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Shortcuts" })).toBeTruthy();
   expect(screen.queryByText(/Your sessions/i)).toBeNull();
+});
+
+it("on Providers the list title appears once", () => {
+  useShellStore.setState({ section: "providers" });
+  render(<DestinationList />);
+  expect(screen.getAllByRole("heading", { name: "Connections" })).toHaveLength(1);
+});
+
+it("settingsSectionLabel maps the path slug to the section name key", () => {
+  expect(settingsSectionLabel("advanced")).toBe("shell.settings.advanced");
+  expect(settingsSectionLabel(undefined)).toBe("shell.settings.general");
 });

@@ -35,12 +35,15 @@ export function ConnectionList({
   onSelect,
   offline,
   loading,
+  hideHeader = false,
 }: {
   connections: Connection[];
   selectedId: string;
   onSelect: (id: string) => void;
   offline: boolean;
   loading: boolean;
+  /** When the shell list already shows the destination title. */
+  hideHeader?: boolean;
 }) {
   const t = useT();
   const groups = groupViews(connections, offline);
@@ -48,10 +51,12 @@ export function ConnectionList({
   const nothing = !loading && !offline && ready === 0;
   return (
     <div className="flex h-full min-h-0 flex-col" aria-busy={loading || undefined}>
+      {!hideHeader && (
       <header className="flex-none px-4 pb-2 pt-4">
-        <h2 className="t-title text-ink">{t("list.title")}</h2>
+        <h2 className="t-heading text-ink">{t("list.title")}</h2>
         {!loading && !offline && <p className="t-body text-ink-mute">{t("list.summary", { ready, total: connections.length })}</p>}
       </header>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {nothing && (
           <Notice tone="info" title={t("list.empty.title")} className="mx-2 mb-2">

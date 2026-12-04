@@ -16,7 +16,7 @@ import { openSavedHarness, useStudioDocsStore } from "@/lib/studioDocuments";
 import { currentPath, navigate } from "./routes";
 import { useShellStore } from "./shellStore";
 
-const SETTINGS: { path: string; label: MessageKey }[] = [
+export const SETTINGS: { path: string; label: MessageKey }[] = [
   { path: "/settings/general", label: "shell.settings.general" },
   { path: "/settings/providers", label: "shell.settings.providers" },
   { path: "/settings/shortcuts", label: "shell.settings.shortcuts" },
@@ -35,6 +35,12 @@ const FORJA: { id: ForjaTab; label: MessageKey }[] = [
   { id: "improvements", label: "forja.nav.improvements" },
   { id: "setup", label: "forja.tab.setup" },
 ];
+
+
+export function settingsSectionLabel(section: string | undefined): MessageKey {
+  const path = `/settings/${section || "general"}`;
+  return SETTINGS.find((item) => item.path === path)?.label ?? "shell.settings.general";
+}
 
 function ListShell({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -127,6 +133,7 @@ function ProvidersList() {
         onSelect={select}
         offline={loadState === "offline"}
         loading={loadState === "loading"}
+        hideHeader
       />
     </ListShell>
   );

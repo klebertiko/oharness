@@ -79,6 +79,8 @@ const screens = [
   { id: "studio", path: "/studio" },
   { id: "providers", path: "/providers" },
   { id: "settings", path: "/settings/general" },
+  { id: "forja", path: "/forja" },
+  { id: "plugins", path: "/plugins" },
   // The Studio editor with its right panel, to check the center keeps its minimum width.
   { id: "studio-editor", path: "/studio", click: [/^(Começar em branco|Start blank)$/] },
   { id: "studio-panel", path: "/studio", click: [/^(Começar em branco|Start blank)$/, /^(Pedir ao Nilo|Ask Nilo)$/] },
