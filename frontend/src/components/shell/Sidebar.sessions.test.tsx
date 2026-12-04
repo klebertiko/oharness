@@ -51,14 +51,15 @@ describe("Sidebar sessions", () => {
     }
   });
 
-  it("makes New session the primary action on Chats only, so another screen keeps its own", () => {
+  it("makes New session the primary action on Chats only, so another screen keeps its own (Studio's list has none)", () => {
     render(<Sidebar variant="open" />);
     expect(screen.getByRole("button", { name: "New session" }).className).toContain("bg-signal");
     cleanup();
     useShellStore.setState({ section: "studio" });
     render(<Sidebar variant="open" />);
     expect(screen.queryByRole("button", { name: "New session" })).toBeNull();
-    expect(screen.getByRole("button", { name: "New harness" }).className).toContain("bg-signal");
+    // Studio's own primary is the composer or the editor's empty card, so the list's button stays plain.
+    expect(screen.getByRole("button", { name: "New harness" }).className).not.toContain("bg-signal");
   });
 
   it("shows the list alone for the hover peek, without a second strip", () => {

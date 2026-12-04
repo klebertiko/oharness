@@ -1,17 +1,20 @@
 "use client";
 /* The Studio editor's header, one row: back, where this harness came from and whether
-   it is saved, then the actions, grouped by intent. The name lives in the title bar, and
-   starting a new harness in the destination list, so neither is repeated here. Run belongs
-   to the run bar above and file checks to the dock below. Rare and destructive actions
-   are icon-only and sit apart; discarding and deleting always confirm. */
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, Layers, MessageSquare, Save, SaveAll, Sparkles, Trash2, Undo2 } from "lucide-react";
+   it is saved, then the actions. The name lives in the title bar, and starting a new
+   harness in the destination list, so neither is repeated here. Run belongs to the run
+   bar above and file checks to the dock below. Save is a plain button: the editor's one
+   primary is "ask Nilo" on an empty canvas and Run once there is a flow. Everything that
+   is about the file (open a bundled harness, save a copy, discard, delete) sits in one
+   File menu; discarding and deleting always confirm. An empty canvas already asks Nilo in
+   its own card, so the header does not repeat it. */
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, MessageSquare, Save, Sparkles } from "lucide-react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { Badge, Button, Notice } from "@/components/ui";
-import { Combobox, type ComboOption } from "@/components/ui/Combobox";
+import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { useT } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import { openStudioExample, useStudioInChat } from "@/lib/studio";
@@ -19,14 +22,6 @@ import { discardStudioChanges, removeSavedHarness, saveHarnessAs, saveHarnessNow
 import { fetchStudioExamples, studioOrigin, type StudioExample } from "@/lib/studioExamples";
 
 const ORIGIN_LABEL = { saved: "studio.origin.saved", example: "studio.origin.example", draft: "studio.origin.draft" } as const;
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
-      {children}
-    </div>
-  );
-}
 
 /** A label that gives way to the icon when the bar is narrow; the name stays for assistive tech. */
 const Label = ({ children, at }: { children: ReactNode; at: "3xl" | "6xl" }) => (
@@ -70,9 +65,16 @@ export function StudioActionsBar() {
     }
   };
 
-  const loadExamples = () => {
-    if (!examples) void fetchStudioExamples().then(setExamples, () => setExamples([]));
-  };
+  useEffect(() => {
+    let alive = true;
+    void fetchStudioExamples().then(
+      (list) => alive && setExamples(list),
+      () => alive && setExamples([]),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
   const chooseExample = (id: string) => {
     const example = examples?.find((e) => e.id === id);
     if (!example) return;
@@ -84,7 +86,12 @@ export function StudioActionsBar() {
       setNote({ tone: "error", text: (e as Error).message });
     }
   };
-  const exampleOptions: ComboOption[] = (examples ?? []).map((ex) => ({ id: ex.id, label: ex.name, detail: ex.description || undefined }));
+  const exampleItems: MenuItem[] =
+    examples === null
+      ? [{ id: "loading", label: t("studio.bar.loadingBundled"), disabled: true }]
+      : examples.length === 0
+        ? [{ id: "none", label: t("studio.bar.noBundled"), disabled: true }]
+        : examples.map((ex) => ({ id: ex.id, label: ex.name, onSelect: () => chooseExample(ex.id) }));
 
   const startSaveAs = () => {
     setCopyName(harnessMeta.id ? t("studio.bar.copySuffix", { name: harnessMeta.name }) : harnessMeta.name);
@@ -100,6 +107,13 @@ export function StudioActionsBar() {
   const deleteLabel = origin === "draft" ? t("studio.bar.deleteDraft") : t("studio.bar.delete");
   const canDelete = origin !== "example";
   const canDiscard = origin !== "saved" || dirty || saveState === "error";
+  const fileItems: MenuItem[] = [
+    { id: "bundled", label: t("studio.bar.openBundled"), disabled: locked, items: exampleItems },
+    { id: "saveas", label: t("studio.bar.saveAs"), disabled: locked, onSelect: startSaveAs },
+    { id: "discard", label: t("studio.bar.discard"), disabled: locked || !canDiscard, onSelect: () => { setPending("discard"); setNote(null); } },
+    ...(canDelete ? [{ id: "delete", label: deleteLabel, disabled: locked, onSelect: () => { setPending("delete"); setNote(null); } }] : []),
+  ];
+  const hasBlocks = nodes.length > 0;
   const confirmAction = () => {
     if (pending === "discard" || origin !== "saved") return run(discardStudioChanges);
     return run(() => removeSavedHarness(harnessMeta.id!));
@@ -123,61 +137,20 @@ export function StudioActionsBar() {
           </div>
         </div>
 
-        <Combobox
-          label={t("studio.bar.bundledList")}
-          triggerLabel={t("studio.bar.openBundled")}
-          title={t("studio.bar.openBundled")}
-          value={null}
-          options={exampleOptions}
-          onChange={chooseExample}
-          onOpenChange={(open) => open && loadExamples()}
-          status={examples ? "ready" : "loading"}
-          loadingText={t("studio.bar.loadingBundled")}
-          emptyText={t("studio.bar.noBundled")}
-          header={t("studio.bar.bundledHeader")}
-          width={320}
-          disabled={locked}
-          triggerClassName="h-control-md px-3 text-title font-medium text-ink-dim hover:text-ink max-sm:h-control-lg"
-          trigger={
-            <>
-              <Layers size={14} aria-hidden />
-              <Label at="6xl">{t("studio.bar.openBundled")}</Label>
-              <ChevronDown size={12} aria-hidden className="@max-6xl:hidden" />
-            </>
-          }
-        />
-        <Button onClick={openStudioNilo} title={t("studio.bar.askNilo")} icon={<Sparkles size={14} aria-hidden />}>
-          <Label at="3xl">{t("studio.bar.askNilo")}</Label>
-        </Button>
-        <Button onClick={useStudioInChat} disabled={nodes.length === 0 || isRunning} title={t("studio.bar.useInChat")} icon={<MessageSquare size={14} aria-hidden />}>
-          <Label at="6xl">{t("studio.bar.useInChat")}</Label>
-        </Button>
-
-        <span aria-hidden className="mx-0.5 h-5 w-px flex-none bg-line" />
-
-        <Group label={t("studio.bar.groupRemove")}>
-          <Button
-            iconOnly
-            variant="ghost"
-            aria-label={t("studio.bar.discard")}
-            title={t("studio.bar.discard")}
-            onClick={() => { setPending("discard"); setNote(null); }}
-            disabled={locked || !canDiscard}
-            icon={<Undo2 size={14} aria-hidden />}
-          />
-          {canDelete && (
-            <Button iconOnly variant="ghost" aria-label={deleteLabel} title={deleteLabel} onClick={() => { setPending("delete"); setNote(null); }} disabled={locked} icon={<Trash2 size={14} aria-hidden />} />
-          )}
-        </Group>
-        <Group label={t("studio.bar.groupSave")}>
-          <Button onClick={startSaveAs} disabled={locked} title={t("studio.bar.saveAs")} icon={<SaveAll size={14} aria-hidden />}>
-            <Label at="6xl">{t("studio.bar.saveAs")}</Label>
+        {hasBlocks && (
+          <Button onClick={openStudioNilo} title={t("studio.bar.askNilo")} icon={<Sparkles size={14} aria-hidden />}>
+            <Label at="3xl">{t("studio.bar.askNilo")}</Label>
           </Button>
-          <Button variant="primary" onClick={() => void run(saveHarnessNow, t("studio.bar.saved"))} disabled={locked} icon={<Save size={14} aria-hidden />}>
-            {t("studio.bar.save")}
+        )}
+        {hasBlocks && (
+          <Button onClick={useStudioInChat} disabled={isRunning} title={t("studio.bar.useInChat")} icon={<MessageSquare size={14} aria-hidden />}>
+            <Label at="6xl">{t("studio.bar.useInChat")}</Label>
           </Button>
-        </Group>
-      </div>
+        )}
+        <Button onClick={() => void run(saveHarnessNow, t("studio.bar.saved"))} disabled={locked} icon={<Save size={14} aria-hidden />}>
+          {t("studio.bar.save")}
+        </Button>
+        <Menu label={t("studio.bar.fileMenu")} hint={t("studio.bar.fileMenuHint")} items={fileItems} align="end" />      </div>
       {pending === "saveas" && (
         <form onSubmit={submitSaveAs} className="flex flex-wrap items-center gap-2 border-t border-line-soft px-3 py-2">
           <label htmlFor="studio-copy-name" className="text-body text-ink-mute">{t("studio.bar.saveCopyAs")}</label>

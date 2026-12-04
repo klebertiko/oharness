@@ -26,6 +26,8 @@ const mutants = [
   ["Menu ignores Escape", "Menu.tsx", '} else if (event.key === "Escape") {', '} else if (event.key === "__none__") {'],
   ["Menu stays open on Tab", "Menu.tsx", '} else if (event.key === "Tab") {', '} else if (event.key === "__none__") {'],
   ["Menu trigger ignores ArrowDown", "Menu.tsx", 'if (event.key !== "ArrowDown" || open) return;', "return;"],
+  ["Menu aligned to the end loses its right edge", "Menu.tsx", "style={{ top: box.top, left: box.left, right: box.right }}", "style={{ top: box.top, left: box.left }}"],
+  ["Menu submenus never open to the left", "Menu.tsx", 'flip ? "right-full pe-(--pad-1)" : "left-full ps-(--pad-1)"', '"left-full ps-(--pad-1)"'],
   ["Tabs forget the disabled tab", "Tabs.tsx", "disabled={tab.disabled}", "disabled={false}"],
   ["Tooltip ignores Escape", "Tooltip.tsx", "<TooltipPrimitive.Content", "<TooltipPrimitive.Content onEscapeKeyDown={(event) => event.preventDefault()}"],
   ["Toast leaves while focused", "Toast.tsx", "onFocus={() => hold(item.id)}", "onFocus={() => {}}"],

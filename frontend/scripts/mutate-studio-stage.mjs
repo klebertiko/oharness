@@ -1,0 +1,68 @@
+/**
+ * Mutation check for the Studio screen's one-primary and Portuguese-copy contracts. Each mutant puts
+ * back one defect an independent review found (a second primary, a header that repeats the empty
+ * card, a footer over an empty canvas, a composer that cannot send offline, English left in a
+ * proposal); the Studio tests must fail for every one of them. Runs in a temp copy of src/, so the
+ * working tree is never touched.
+ *
+ *   node scripts/mutate-studio-stage.mjs
+ */
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const frontend = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// The tests read the engine's frozen examples from ../backend, so the copy keeps that layout.
+const root = realpathSync.native(mkdtempSync(join(tmpdir(), "oharness-studio-mutation-")));
+const sandbox = join(root, "frontend");
+mkdirSync(sandbox);
+cpSync(join(frontend, "..", "backend", "studio_nilo"), join(root, "backend", "studio_nilo"), { recursive: true });
+cpSync(join(frontend, "src"), join(sandbox, "src"), { recursive: true });
+for (const file of ["package.json", "tsconfig.json", "vitest.config.ts"]) cpSync(join(frontend, file), join(sandbox, file));
+symlinkSync(join(frontend, "node_modules"), join(sandbox, "node_modules"), process.platform === "win32" ? "junction" : "dir");
+
+const tests = ["src/components/studio", "src/components/studio-nilo", "src/components/toolbar", "src/components/shell/DestinationList.test.tsx", "src/lib/studioNilo"];
+const mutants = [
+  ["header asks Nilo again on an empty canvas", "src/components/studio/StudioActionsBar.tsx", "{hasBlocks && (\n          <Button onClick={openStudioNilo}", "{true && (\n          <Button onClick={openStudioNilo}"],
+  ["Save becomes a primary again", "src/components/studio/StudioActionsBar.tsx", "<Button onClick={() => void run(saveHarnessNow", '<Button variant="primary" onClick={() => void run(saveHarnessNow'],
+  ["Run stays primary with nothing to run", "src/components/toolbar/Toolbar.tsx", 'variant={runnable ? "primary" : "secondary"}', 'variant="primary"'],
+  ["the mode switch shows with nothing to run", "src/components/toolbar/Toolbar.tsx", "{runnable && (\n          <>", "{true && (\n          <>"],
+  ["the file footer covers an empty canvas", "src/components/studio/ValidateDock.tsx", "const idle = nodes.length === 0 && !(fresh && message);", "const idle = false;"],
+  ["the list forgets the open draft", "src/components/shell/DestinationList.tsx", "const showCurrent = inEditor && !currentSaved;", "const showCurrent = false;"],
+  ["New harness turns teal again", "src/components/shell/DestinationList.tsx", '<Button\n          size="md"', '<Button\n          variant="primary"\n          size="md"'],
+  ["the offline switch no longer makes Send the primary", "src/components/studio-nilo/StudioNiloPanel.tsx", "const canSend = Boolean(provider) || offline;", "const canSend = Boolean(provider);"],
+  ["the composer says Ligar again", "src/components/studio-nilo/StudioNiloPanel.tsx", 'const connectLabel = target ? t("nilo.connect", { label: target.label }) : t("nilo.connectGeneric");', 'const connectLabel = missing?.text ?? "";'],
+  ["a refusal comes back in English", "src/lib/studioNilo/ops.ts", 'tr("nilo.val.selfLoop", { label: src.label })', "`" + "$" + "{src.label} cannot connect to itself`"],
+  ["a proposal line comes back in English", "src/lib/studioNilo/ops.ts", 'tr("nilo.line.node", { type: typeLabel(op.type), label: op.label.trim() })', "`" + "$" + "{op.type} \"" + "$" + "{op.label.trim()}\"`"],
+];
+
+const run = () =>
+  spawnSync(process.execPath, [join(frontend, "node_modules/vitest/vitest.mjs"), "run", ...tests], { cwd: sandbox, encoding: "utf8" });
+
+let survived = 0;
+try {
+  const baseline = run();
+  if (baseline.status !== 0) throw new Error(`baseline fails before any mutation:\n${baseline.stdout}${baseline.stderr}`);
+  for (const [name, file, from, to] of mutants) {
+    const path = join(sandbox, file);
+    const original = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+    if (!original.includes(from)) throw new Error(`${name}: the code to mutate is gone from ${file}; update this script`);
+    writeFileSync(path, original.replace(from, to));
+    const result = run();
+    writeFileSync(path, original);
+    const killed = result.status !== 0;
+    if (!killed) survived += 1;
+    console.log(`${killed ? "KILLED  " : "SURVIVED"} ${name}`);
+  }
+} finally {
+  // Drop the node_modules link first: a recursive delete must never walk into the real install.
+  unlinkSync(join(sandbox, "node_modules"));
+  rmSync(root, { recursive: true, force: true });
+}
+if (survived) {
+  console.error(`${survived} of ${mutants.length} mutants survived`);
+  process.exit(1);
+}
+console.log(`PASS ${mutants.length} of ${mutants.length} mutants killed`);

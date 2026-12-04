@@ -12,9 +12,10 @@ import { useT } from "@/i18n/store";
  * Which provider Nilo and Assist will use, as one quiet line. Clicking it
  * opens the same picker the chat composer has, so a provider is chosen and
  * fixed in one place everywhere. With none ready, the line offers the honest
- * offline draft instead of a dead end.
+ * offline draft instead of a dead end: a switch, so the composer's own button
+ * is "send" while it is on.
  */
-export function ProviderLine({ onUseOffline, canUseOffline }: { onUseOffline: () => void; canUseOffline: boolean }) {
+export function ProviderLine({ offline, onToggleOffline, disabled }: { offline: boolean; onToggleOffline: () => void; disabled: boolean }) {
   const { provider } = useAssistProvider();
   const connection = useProviderStore((s) => s.connections.find((c) => c.id === provider?.id));
   const setSection = useShellStore((s) => s.setSection);
@@ -30,12 +31,13 @@ export function ProviderLine({ onUseOffline, canUseOffline }: { onUseOffline: ()
   if (!provider) {
     return (
       <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
-        <span className="t-meta min-w-0 text-ink-mute">{t("nilo.noProvider")}</span>
+        <span className="t-meta min-w-0 text-ink-mute">{offline ? t("nilo.offlineNote") : t("nilo.noProvider")}</span>
         <button
           type="button"
-          disabled={!canUseOffline}
-          onClick={onUseOffline}
-          className="h-6 flex-none whitespace-nowrap rounded-control border border-line px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40"
+          aria-pressed={offline}
+          disabled={disabled}
+          onClick={onToggleOffline}
+          className={`h-6 flex-none whitespace-nowrap rounded-control border px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40 ${offline ? "border-signal bg-sub-300" : "border-line"}`}
         >
           {t("nilo.useOffline")}
         </button>

@@ -46,6 +46,9 @@ jobs:
       # The overlay primitives' keyboard contracts: every mutant (an Escape handler off, a no-op change...) must fail a test.
       - name: UI primitives mutation check
         run: npm run test:ui:mutation
+      # The Studio screen's one primary per view and its Portuguese copy: every mutant (a second primary, a footer over the empty canvas...) must fail a test.
+      - name: Studio stage mutation check
+        run: npm run test:studio:mutation
       - name: Ruleset required checks match job names
         working-directory: .
         run: node --test scripts/required-checks.test.mjs

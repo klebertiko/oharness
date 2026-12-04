@@ -8,11 +8,11 @@ import { useLocaleStore } from "@/i18n/store";
 afterEach(() => act(() => useLocaleStore.getState().setLocale("en")));
 
 describe("sidebar in pt-BR", () => {
-  it("translates the block palette, keeping node names", () => {
+  it("translates the block palette, node kinds included", () => {
     act(() => useLocaleStore.getState().setLocale("pt-BR"));
     render(<NodePalette />);
     expect(screen.getByText("Blocos")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Adicionar Agent" }).getAttribute("title")).toContain("Ator com papel definido");
+    expect(screen.getByRole("button", { name: "Adicionar Agente" }).getAttribute("title")).toContain("Ator com papel definido");
     expect(screen.getAllByText("1 de entrada · 1 de saída").length).toBeGreaterThan(0);
   });
 

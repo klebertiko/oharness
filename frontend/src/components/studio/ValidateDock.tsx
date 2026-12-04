@@ -92,9 +92,11 @@ export function ValidateDock() {
       setImported(true); setStatus("ok"); setMessage(tr("studio.dock.imported", { id: parsed.manifest.id }));
     } catch (error) { if (current()) fail(error); }
   }
-  return <section aria-label={t("studio.dock.title")} className="flex flex-none flex-col border-t border-line bg-sub-100">
+  // An empty canvas has nothing to check or export, and its own card already offers to open a file:
+  // the dock stays out of the way (its import input stays mounted) until there is a flow or a result.
+  const idle = nodes.length === 0 && !(fresh && message);
+  return <section aria-label={t("studio.dock.title")} className={idle ? "hidden" : "flex flex-none flex-col border-t border-line bg-sub-100"}>
     <div className="flex min-h-control-lg flex-wrap items-center gap-1 border-b border-line-soft px-2 py-1">
-      <span className="t-label mr-1 text-ink-mute" aria-hidden>{t("studio.dock.title")}</span>
       <DockAction icon={CheckCircle2} label={t("studio.dock.validate")} onClick={() => void inspect("validate")} disabled={busy || running} />
       <DockAction icon={FlaskConical} label={t("studio.dock.simulate")} onClick={() => void inspect("mock")} disabled={busy || running} />
       <span className="mx-1 h-4 w-px bg-line-soft max-sm:hidden" aria-hidden />

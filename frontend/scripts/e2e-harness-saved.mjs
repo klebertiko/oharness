@@ -118,7 +118,8 @@ for (const theme of ["dark", "light"]) {
     await page.getByRole("button", { name: "Open harness: Agent + review", exact: true }).click();
     await page.locator('.react-flow__node[data-id="impl"]').waitFor();
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.getByRole("button", { name: "Save as…" }).click();
+    await page.getByRole("button", { name: "File", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Save as…" }).click();
     await page.getByRole("textbox", { name: "Name of the copy" }).fill("Review copy");
     await page.getByRole("button", { name: "Save copy" }).click();
     await page.getByRole("button", { name: "Chats", exact: true }).first().click();

@@ -12,6 +12,7 @@
     "test:ohm:e2e": "node scripts/e2e-ohm-roundtrip.mjs",
     "test:ohm:mutation": "node scripts/mutate-ohm-roundtrip.mjs",
     "test:ui:mutation": "node scripts/mutate-ui-primitives.mjs",
+    "test:studio:mutation": "node scripts/mutate-studio-stage.mjs",
     "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {

@@ -7,6 +7,9 @@ import { ConnectionList } from "@/components/providers/ConnectionList";
 import { useProviderStore } from "@/components/providers/providerStore";
 import { useForjaNav, type ForjaTab } from "@/factory/forjaNav";
 import { useT } from "@/i18n/store";
+import { useCanvasStore } from "@/store/canvasStore";
+import { useHarnessSessionStore } from "@/store/harnessSessionStore";
+import { studioOrigin } from "@/lib/studioExamples";
 import type { MessageKey } from "@/i18n/translate";
 import { newStudioHarness } from "@/lib/studio";
 import { openSavedHarness, useStudioDocsStore } from "@/lib/studioDocuments";
@@ -45,21 +48,31 @@ function ListShell({ title, action, children }: { title: string; action?: React.
   );
 }
 
+const CURRENT_ORIGIN = { saved: "studio.list.current", example: "studio.origin.example", draft: "studio.origin.draft" } as const satisfies Record<string, MessageKey>;
+
 function StudioList() {
   const t = useT();
   const items = useStudioDocsStore((s) => s.items);
   const refresh = useStudioDocsStore((s) => s.refresh);
   const setStudioView = useShellStore((s) => s.setStudioView);
+  const studioView = useShellStore((s) => s.studioView);
+  const harnessMeta = useCanvasStore((s) => s.harnessMeta);
+  const bundleId = useHarnessSessionStore((s) => s.activeBundle?.manifest?.id);
   useEffect(() => {
     void refresh();
   }, [refresh]);
+  // The harness open in the editor is always in the list, selected, so an empty draft is not a
+  // blank column; a saved one is simply marked.
+  const inEditor = studioView === "editor";
+  const currentSaved = inEditor && harnessMeta.id ? items.some((item) => item.id === harnessMeta.id) : false;
+  const showCurrent = inEditor && !currentSaved;
+  const origin = studioOrigin(harnessMeta.id, bundleId);
 
   return (
     <ListShell
       title={t("shell.studio.listTitle")}
       action={
         <Button
-          variant="primary"
           size="md"
           icon={<Plus size={16} aria-hidden />}
           className="w-full justify-start"
@@ -72,13 +85,22 @@ function StudioList() {
         </Button>
       }
     >
-      {items.length === 0 ? (
+      {items.length === 0 && !showCurrent ? (
         <p className="px-2 py-3 text-body text-ink-mute">{t("shell.studio.listHint")}</p>
       ) : (
         <ul className="flex flex-col gap-px">
+          {showCurrent && (
+            <li>
+              <ListRow selected title={harnessMeta.name} description={t(CURRENT_ORIGIN[origin])} onClick={() => {}} />
+            </li>
+          )}
           {items.map((item) => (
             <li key={item.id}>
-              <ListRow title={item.name} onClick={() => void openSavedHarness(item.id)} />
+              <ListRow
+                title={item.name}
+                selected={inEditor && item.id === harnessMeta.id}
+                onClick={() => void openSavedHarness(item.id)}
+              />
             </li>
           ))}
         </ul>

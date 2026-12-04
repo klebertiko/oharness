@@ -256,14 +256,17 @@ export function HarnessCanvas({ onNodeClick }: Props) {
         />
 
         <GraphAudit />
-        <CanvasDock
-          snap={snap}
-          onSnap={handleSnapChange}
-          locked={locked}
-          onLock={setLocked}
-          panMode={panMode}
-          onPanMode={setPanMode}
-        />
+        {/* Zoom and layout controls have nothing to act on until there is a block. */}
+        {nodes.length > 0 && (
+          <CanvasDock
+            snap={snap}
+            onSnap={handleSnapChange}
+            locked={locked}
+            onLock={setLocked}
+            panMode={panMode}
+            onPanMode={setPanMode}
+          />
+        )}
 
         {/* An overview of nothing is just a black rectangle in the corner. */}
         {nodes.length > 2 && (

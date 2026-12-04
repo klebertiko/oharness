@@ -81,7 +81,7 @@ const screens = [
   { id: "settings", path: "/settings/general" },
   // The Studio editor with its right panel, to check the center keeps its minimum width.
   { id: "studio-editor", path: "/studio", click: [/^(Novo harness|New harness)$/] },
-  { id: "studio-panel", path: "/studio", click: [/^(Novo harness|New harness)$/, /^(Perguntar ao Nilo|Ask Nilo)$/] },
+  { id: "studio-panel", path: "/studio", click: [/^(Novo harness|New harness)$/, /^(Pedir ao Nilo|Build with Nilo)$/] },
 ];
 
 const launch = process.env.OHM_BROWSER_EXECUTABLE

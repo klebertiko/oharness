@@ -6,6 +6,7 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
 import { FIT_PADDING } from "@/lib/fitPadding";
 import type { LucideIcon } from "lucide-react";
+import { useT } from "@/i18n/store";
 
 /**
  * Viewport dock — bottom centre, floating.
@@ -66,6 +67,7 @@ interface Props {
 }
 
 export function CanvasDock({ snap, onSnap, locked, onLock, panMode, onPanMode }: Props) {
+  const t = useT();
   const { zoomIn, zoomOut, fitView, zoomTo } = useReactFlow();
   const zoom = useViewportStore((s) => s.transform[2]);
   const [flash, setFlash] = useState(false);
@@ -84,11 +86,11 @@ export function CanvasDock({ snap, onSnap, locked, onLock, panMode, onPanMode }:
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-10 flex justify-center">
       <div className="oh-float pointer-events-auto flex h-7 items-stretch overflow-hidden">
-        <DockButton icon={Minus} label="Zoom out" onClick={() => zoomOut({ duration: 140 })} />
+        <DockButton icon={Minus} label={t("canvas.dock.zoomOut")} onClick={() => zoomOut({ duration: 140 })} />
         <button
           type="button"
-          title="Reset zoom to 100%"
-          aria-label={`Reset zoom, now ${Math.round(zoom * 100)}%`}
+          title={t("canvas.dock.resetTitle")}
+          aria-label={t("canvas.dock.resetAria", { pct: Math.round(zoom * 100) })}
           onClick={() => {
             zoomTo(1, { duration: 140 });
             setFlash(true);
@@ -99,35 +101,35 @@ export function CanvasDock({ snap, onSnap, locked, onLock, panMode, onPanMode }:
         >
           {Math.round(zoom * 100)}%
         </button>
-        <DockButton icon={Plus} label="Zoom in" onClick={() => zoomIn({ duration: 140 })} />
+        <DockButton icon={Plus} label={t("canvas.dock.zoomIn")} onClick={() => zoomIn({ duration: 140 })} />
         <Rule />
         <DockButton
           icon={Maximize2}
-          label="Fit graph to view"
+          label={t("canvas.dock.fit")}
           onClick={() => fitView({ padding: FIT_PADDING.dock, duration: 220 })}
         />
         <DockButton
           icon={Network}
-          label={`Auto-arrange graph · ${chordCaps(ARRANGE_CHORD, mac).join(" ")}`}
-          ariaLabel="Auto-arrange graph"
+          label={t("canvas.dock.arrange", { keys: chordCaps(ARRANGE_CHORD, mac).join(" ") })}
+          ariaLabel={t("canvas.dock.arrangeAria")}
           disabled={!canArrange}
           onClick={arrangeGraph}
         />
         <DockButton
           icon={Hand}
-          label={panMode ? "Pan tool on — drag anywhere to move the canvas" : "Pan tool — drag to move the canvas without selecting"}
+          label={panMode ? t("canvas.dock.panOn") : t("canvas.dock.pan")}
           active={panMode}
           onClick={() => onPanMode(!panMode)}
         />
         <DockButton
           icon={Grid2x2}
-          label="Snap to grid"
+          label={t("canvas.dock.snap")}
           active={snap}
           onClick={() => onSnap(!snap)}
         />
         <DockButton
           icon={locked ? Lock : Unlock}
-          label={locked ? "Unlock the canvas" : "Lock the canvas"}
+          label={locked ? t("canvas.dock.unlock") : t("canvas.dock.lock")}
           active={locked}
           onClick={() => onLock(!locked)}
         />

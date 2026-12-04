@@ -3,12 +3,12 @@ import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/ui";
 import { useShellStore } from "@/components/shell/shellStore";
+import { useProviderStore } from "@/components/providers/providerStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { PROPOSAL_STATES } from "@/lib/studioNilo/rules";
 import { useAssistProvider } from "@/lib/studioNilo/useAssistProvider";
 import { useStudioNiloStore, type Turn } from "@/store/studioNiloStore";
 import { useT } from "@/i18n/store";
-import { EMPTY_TABLE } from "@/components/providers/stateTable";
 import { ProposalCard } from "./ProposalCard";
 import { ProviderLine } from "./ProviderLine";
 
@@ -79,6 +79,8 @@ export function StudioNiloPanel() {
   const { mode, connectionId, provider, missing, requestSetup } = useAssistProvider();
   const t = useT();
   const [draft, setDraft] = useState("");
+  const [offlineOn, setOfflineOn] = useState(false);
+  const connections = useProviderStore((s) => s.connections);
   const working = status === "working";
   // A proposal still waiting for review is what this request refines.
   const refining = turns.some((t) => t.proposal && PROPOSAL_STATES[t.proposal.state].pending);
@@ -100,18 +102,22 @@ export function StudioNiloPanel() {
   }, [draft]);
 
   const blocked = working || isRunning;
-  /** `offline` forces the rule-based draft; otherwise the chat's provider answers. */
-  const submit = (text: string, offline = false) => {
+  /** With no provider ready, the offline switch lets the rule-based draft answer; otherwise the chat's provider does. */
+  const offline = !provider && offlineOn;
+  const canSend = Boolean(provider) || offline;
+  const submit = (text: string) => {
     const message = text.trim();
-    if (!message || blocked || (!provider && !offline)) return;
+    if (!message || blocked || !canSend) return;
     setDraft("");
     void send(message, offline ? { mode: "mock", connectionId: null } : { mode, connectionId });
   };
+  const target = missing?.id ? connections.find((c) => c.id === missing.id) : undefined;
+  const connectLabel = target ? t("nilo.connect", { label: target.label }) : t("nilo.connectGeneric");
 
   return (
     <Panel variant="dock" className="h-full">
       <div className="flex h-full min-h-0 flex-col">
-        <ProviderLine onUseOffline={() => submit(draft, true)} canUseOffline={!blocked && draft.trim() !== ""} />
+        <ProviderLine offline={offline} onToggleOffline={() => setOfflineOn((on) => !on)} disabled={blocked} />
         <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
           {turns.length === 0 && (
             <div className="space-y-3">
@@ -125,7 +131,7 @@ export function StudioNiloPanel() {
                     key={key}
                     type="button"
                     disabled={blocked}
-                    onClick={() => (provider ? submit(t(key)) : setDraft(t(key)))}
+                    onClick={() => (canSend ? submit(t(key)) : setDraft(t(key)))}
                     className="rounded-control border border-line px-2.5 py-1.5 text-left text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:opacity-40"
                   >
                     {t(key)}
@@ -179,13 +185,13 @@ export function StudioNiloPanel() {
           />
           <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
             <span className="t-meta min-w-0 flex-1 basis-full text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : t("nilo.hint")}</span>
-            {provider ? (
+            {canSend ? (
               <Button variant="primary" disabled={blocked || draft.trim() === ""} onClick={() => submit(draft)}>
                 {t("nilo.send")}
               </Button>
             ) : (
               <Button variant="primary" onClick={requestSetup}>
-                {missing?.text ?? t(EMPTY_TABLE["no-connection"].text)}
+                {connectLabel}
               </Button>
             )}
           </div>

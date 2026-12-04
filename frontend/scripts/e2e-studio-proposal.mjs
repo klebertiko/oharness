@@ -98,6 +98,7 @@ for (const theme of ["dark", "light"]) {
     // 4. Refine: ask again (offline draft), apply everything, then undo.
     await page.getByRole("textbox", { name: "Ask Nilo" }).fill("Same again");
     await page.getByRole("button", { name: /offline draft/i }).click();
+    await page.getByRole("button", { name: "Send", exact: true }).click();
     const second = page.getByRole("region", { name: "Proposed changes" }).last();
     await second.getByRole("button", { name: "Apply 3 changes" }).click();
     await page.getByRole("region", { name: "Applied changes" }).waitFor();

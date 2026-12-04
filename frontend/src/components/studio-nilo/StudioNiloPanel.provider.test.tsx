@@ -109,13 +109,13 @@ describe("StudioNiloPanel with no provider", () => {
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     await user.type(composer(), "add a reviewer{Enter}");
     expect(mockPlan).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /Paste an OpenRouter key/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect OpenRouter" })).toBeTruthy();
   });
 
   it("the missing-provider action requests the inline setup for that connection", async () => {
     useChatProviderStore.setState({ chosenId: "off" });
     renderPanel();
-    await userEvent.setup().click(screen.getByRole("button", { name: /Paste an OpenRouter key/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect OpenRouter" }));
     expect(useChatSetupRequestStore.getState()).toMatchObject({ id: "off", token: expect.any(Number) });
     expect(useChatSetupRequestStore.getState().token).toBeGreaterThan(0);
   });
@@ -124,7 +124,7 @@ describe("StudioNiloPanel with no provider", () => {
     useProviderStore.setState({ connections: [] });
     useShellStore.setState({ section: "studio" });
     renderPanel();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Connect a provider to send" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Connect a provider" }));
     expect(useShellStore.getState().section).toBe("providers");
   });
 
@@ -136,24 +136,54 @@ describe("StudioNiloPanel with no provider", () => {
         turns: [{ id: "t1", role: "assistant", text: "", error: { text: "Sem verba.", link: "providers" } }],
       });
       renderPanel();
-      expect(screen.getByRole("button", { name: "Conecte um provedor para enviar" })).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Abrir Providers" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Conectar um provedor" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Abrir Conexões" })).toBeTruthy();
+      expect(screen.getByText("Nenhuma conexão")).toBeTruthy();
       expect(screen.queryByText("Open Providers")).toBeNull();
     } finally {
       useLocaleStore.setState({ locale: "en" });
     }
   });
 
-  it("Use offline draft sends the typed prompt in mock mode and tags the answer", async () => {
+  it("Use offline draft turns the composer's primary into Send, which answers in mock mode and tags the answer", async () => {
     mockPlan.mockResolvedValue(ok({ summary: "Offline draft (rule-based, no model): added Writer.", source: "offline" }));
     const user = userEvent.setup();
     renderPanel();
-    expect((screen.getByRole("button", { name: "Use offline draft" }) as HTMLButtonElement).disabled).toBe(true);
+    const toggle = screen.getByRole("button", { name: "Use offline draft" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Connect/ })).toBeNull();
     await user.type(composer(), "write something");
-    await user.click(screen.getByRole("button", { name: "Use offline draft" }));
+    await user.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(mockPlan).toHaveBeenCalledTimes(1));
     expect(mockPlan.mock.calls[0][0]).toMatchObject({ message: "write something", mode: "mock", connection_id: null });
     expect(await screen.findByText("Offline draft")).toBeTruthy();
+  });
+
+  it("with the offline draft on, a starter prompt is sent; turning it off brings the connect action back", async () => {
+    mockPlan.mockResolvedValue(ok({ summary: "Offline draft (rule-based, no model): added Writer.", source: "offline" }));
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(screen.getByRole("button", { name: "Use offline draft" }));
+    await user.click(screen.getByRole("button", { name: "Add an agent and help me define how it should behave" }));
+    await waitFor(() => expect(mockPlan).toHaveBeenCalledTimes(1));
+    expect(mockPlan.mock.calls[0][0]).toMatchObject({ mode: "mock", connection_id: null });
+    await user.click(screen.getByRole("button", { name: "Use offline draft" }));
+    expect(screen.getByRole("button", { name: /^Connect/ })).toBeTruthy();
+  });
+
+  it("names the connection to connect in Portuguese, never 'Ligar'", () => {
+    useLocaleStore.setState({ locale: "pt-BR" });
+    try {
+      renderPanel();
+      expect(screen.getByRole("button", { name: "Conectar OpenRouter" })).toBeTruthy();
+      expect(screen.queryByText(/Ligar/)).toBeNull();
+    } finally {
+      useLocaleStore.setState({ locale: "en" });
+    }
   });
 
   it("a starter prompt fills the composer instead of sending", async () => {

@@ -9,9 +9,11 @@ import type { MessageKey } from "@/i18n/translate";
 
 /**
  * The run bar: the one place for transport and history. Run is the editor's
- * single primary action. File actions live in the actions bar and bundle
- * checks in the dock, so nothing is offered twice; everything here is also in
- * the command palette.
+ * single primary action once there is a flow to run; before that it is a plain,
+ * disabled button (the empty canvas's own card holds the one primary), and the
+ * simulated/connected switch waits for something to run. File actions live in
+ * the actions bar and bundle checks in the dock, so nothing is offered twice;
+ * everything here is also in the command palette.
  */
 
 const MODES: { id: Extract<ExecutionMode, "mock" | "live">; label: MessageKey; hint: MessageKey }[] = [
@@ -28,6 +30,7 @@ export function Toolbar({ onRun, onStop }: Props) {
   const t = useT();
   const mac = useIsMac();
   const { nodes, executionMode, isRunning, setExecutionMode, undo, redo } = useCanvasStore();
+  const runnable = nodes.length > 0;
   const runCaps = chordCaps("Mod+Enter", mac);
   const undoCaps = chordCaps("Mod+Z", mac).join(" ");
   const redoCaps = chordCaps("Mod+Shift+Z", mac).join(" ");
@@ -40,20 +43,24 @@ export function Toolbar({ onRun, onStop }: Props) {
             {t("studio.toolbar.stop")}
           </Button>
         ) : (
-          <Button variant="primary" onClick={onRun} disabled={nodes.length === 0} title={nodes.length === 0 ? t("studio.toolbar.addNode") : undefined} icon={<Play size={11} strokeWidth={0} fill="currentColor" aria-hidden />}>
+          <Button variant={runnable ? "primary" : "secondary"} onClick={onRun} disabled={!runnable} title={runnable ? undefined : t("studio.toolbar.addNode")} icon={<Play size={11} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.run")}
-            <KbdChord caps={runCaps} className="max-sm:hidden [&_kbd]:border-[color-mix(in_oklab,var(--signal-fill-ink)_45%,transparent)] [&_kbd]:bg-transparent [&_kbd]:text-signal-fill-ink" />
+            {runnable && <KbdChord caps={runCaps} className="max-sm:hidden [&_kbd]:border-[color-mix(in_oklab,var(--signal-fill-ink)_45%,transparent)] [&_kbd]:bg-transparent [&_kbd]:text-signal-fill-ink" />}
           </Button>
         )}
 
-        <Segmented
-          label={t("studio.toolbar.mode")}
-          value={executionMode === "mock" ? "mock" : "live"}
-          onChange={setExecutionMode}
-          options={MODES.map((m) => ({ value: m.id, label: t(m.label), hint: t(m.hint), disabled: isRunning }))}
-        />
+        {runnable && (
+          <>
+            <Segmented
+              label={t("studio.toolbar.mode")}
+              value={executionMode === "mock" ? "mock" : "live"}
+              onChange={setExecutionMode}
+              options={MODES.map((m) => ({ value: m.id, label: t(m.label), hint: t(m.hint), disabled: isRunning }))}
+            />
 
-        <span className="mx-1 h-4 w-px bg-line max-sm:hidden" aria-hidden />
+            <span className="mx-1 h-4 w-px bg-line max-sm:hidden" aria-hidden />
+          </>
+        )}
 
         <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.undo")} title={t("studio.toolbar.undoTitle", { keys: undoCaps })} onClick={undo} disabled={isRunning} icon={<Undo2 size={14} strokeWidth={1.6} aria-hidden />} />
         <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.redo")} title={t("studio.toolbar.redoTitle", { keys: redoCaps })} onClick={redo} disabled={isRunning} icon={<Redo2 size={14} strokeWidth={1.6} aria-hidden />} />

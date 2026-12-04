@@ -38,7 +38,7 @@ describe("describeOps", () => {
     );
     expect(lines.map((l) => l.glyph)).toEqual(["~", "~", "−", "×"]);
     expect(lines[0].text).toBe("Review Gate · checklist");
-    expect(lines[1].text).toBe('Writer · renamed "Author"');
+    expect(lines[1].text).toBe('Writer · new name "Author"');
     expect(lines[2].text).toBe('Tool "shell"');
     expect(lines[3].text).toBe("Writer → Review Gate");
   });
