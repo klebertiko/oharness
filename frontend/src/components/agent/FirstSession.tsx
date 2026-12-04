@@ -26,6 +26,8 @@ type Path = "subscription" | "api-key";
 /* Secondary actions: a visible border and ink on the page background in both themes,
    not the grey-on-grey fill of the stock secondary button. */
 const SECONDARY = "border-ink-mute bg-transparent text-ink hover:bg-sub-200 active:bg-sub-300";
+/* A path, not a second call to action: muted text, no fill, no chrome. */
+const OPEN_LIST = "h-auto min-h-0 px-0 py-0 text-meta font-normal text-ink-mute hover:bg-transparent hover:text-ink hover:underline";
 
 type Offer = {
   provider: ProviderId;
@@ -74,12 +76,24 @@ export function connectionStateWord(c: Connection, step: NextStep | null, t: (ke
   return providerReadiness(c).label;
 }
 
-function StageFrame({ title, lead, children }: { title: string; lead?: string; children?: ReactNode }) {
+function LoadingMark() {
   return (
-    <div className="oh-agent-welcome mx-auto flex w-full max-w-[680px] flex-col pt-[clamp(2rem,10vh,7rem)]">
+    <span
+      className="inline-block size-5 shrink-0 rounded-full border-2 border-current border-r-transparent animate-spin motion-reduce:animate-none motion-reduce:border-r-current"
+      aria-hidden
+    />
+  );
+}
+
+function StageFrame({ title, lead, pending, children }: { title: string; lead?: string; pending?: boolean; children?: ReactNode }) {
+  return (
+    <div className="oh-agent-welcome mx-auto flex w-full max-w-[680px] flex-col pt-[clamp(2rem,10vh,7rem)]" aria-busy={pending || undefined}>
       <div className="mb-6 flex items-end justify-between gap-8">
         <div className="min-w-0 max-w-[560px]">
-          <h1 className="t-display text-display text-ink">{title}</h1>
+          <h1 className="t-display inline-flex items-center gap-3 text-display text-ink">
+            {pending ? <LoadingMark /> : null}
+            {title}
+          </h1>
           {lead ? <p className="mt-2 text-reading text-ink-mute">{lead}</p> : null}
         </div>
         <Nilo className="hidden flex-none sm:block" />
@@ -132,7 +146,7 @@ export function FirstSession({
   }, [path]);
 
   if (loadState === "loading" || loadState === "idle") {
-    return <StageFrame title={t("onboard.loading")} />;
+    return <StageFrame title={t("onboard.loading")} pending />;
   }
 
   if (loadState === "offline") {
@@ -140,7 +154,7 @@ export function FirstSession({
       <StageFrame title={t("onboard.offlineTitle")} lead={t("onboard.offlineLead")}>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="primary" onClick={() => void hydrate()}>{t("onboard.retry")}</Button>
-          <Button variant="ghost" onClick={goProviders}>{t("onboard.openProviders")}</Button>
+          <Button variant="ghost" className={OPEN_LIST} onClick={goProviders}>{t("onboard.openProviders")}</Button>
         </div>
       </StageFrame>
     );
@@ -264,7 +278,7 @@ export function FirstSession({
         />
       )}
       <div className="mt-4">
-        <Button variant="ghost" onClick={() => openList(null)}>{t("onboard.openProviders")}</Button>
+        <Button variant="ghost" className={OPEN_LIST} onClick={() => openList(null)}>{t("onboard.openProviders")}</Button>
       </div>
     </StageFrame>
   );

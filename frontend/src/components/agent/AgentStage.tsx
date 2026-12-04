@@ -620,6 +620,7 @@ ${text}` : text);
               size="lg"
               variant="primary"
               disabled={!canStart}
+              className="disabled:opacity-100"
               onClick={onStart}
               title={!canStart ? "Type a message to send" : "Send message"}
               aria-label="Send message"

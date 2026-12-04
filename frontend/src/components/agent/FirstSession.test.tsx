@@ -212,11 +212,17 @@ describe("FirstSession", () => {
   it("shows a loading word and not the setup alarm while connections are loading", () => {
     useProviderStore.setState({ connections: [ready], hydrated: false, loadState: "loading" });
     render(<FirstSession readyLabel="Local test" direct onSuggest={vi.fn()} />);
-    expect(screen.getByText("Loading connections…")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Loading connections…" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Loading connections…" }).closest("[aria-busy=true]")).toBeTruthy();
+    const mark = screen.getByRole("heading", { name: "Loading connections…" }).querySelector("[aria-hidden]");
+    expect(mark?.className).toContain("animate-spin");
+    expect(mark?.className).toContain("motion-reduce:animate-none");
     expect(screen.queryByRole("heading", { name: "Let's get Nilo ready" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "What are we working on?" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open connections" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Turn on/i })).toBeNull();
     expect(screen.queryAllByRole("button").filter((b) => b.className.includes("bg-signal-fill"))).toHaveLength(0);
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("shows the offline state with one filled action and no Turn on that would roll back", () => {
@@ -337,5 +343,25 @@ describe("what removing or turning off the chosen connection did", () => {
     useProviderStore.setState({ connections: [ollamaServe], hydrated: true, loadState: "ready", listedIds: null });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     expect(screen.queryByRole("status")).toBeNull();
+  });
+});
+
+describe("the open-connections path is quiet text", () => {
+  it("is muted text, not a second filled or bordered action, in setup and offline", () => {
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    const open = screen.getByRole("button", { name: "Open connections" });
+    expect(open.className).toContain("text-ink-mute");
+    expect(open.className).toContain("text-meta");
+    expect(open.className).not.toContain("bg-signal-fill");
+    expect(open.className).not.toMatch(/(^|\s)border-ink-mute/);
+    expect(filled().map(label)).toEqual(["Sign in with a subscription"]);
+    cleanup();
+    useProviderStore.setState({ connections: [], hydrated: false, loadState: "offline" });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    const again = screen.getByRole("button", { name: "Open connections" });
+    expect(again.className).toContain("text-ink-mute");
+    expect(again.className).not.toContain("bg-signal-fill");
+    expect(filled().map(label)).toEqual(["Try again"]);
   });
 });

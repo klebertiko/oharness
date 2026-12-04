@@ -194,8 +194,11 @@ describe("AgentStage provider gating", () => {
 
     render(<AgentStage />);
 
-    expect((screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement).disabled).toBe(
-      true
-    );
+    const send = screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    // Disabled must keep the solid primary fill: fading it to ~45% on cream is ~2.2:1.
+    expect(send.className).toContain("bg-signal-fill");
+    expect(send.className).toContain("text-signal-fill-ink");
+    expect(send.className).toContain("disabled:opacity-100");
   });
 });
