@@ -12,6 +12,7 @@ import { ForjaSetup } from "./ForjaSetup";
 import { forjaApi, type RunBoard } from "./forjaApi";
 import { ItemSheet } from "./ItemSheet";
 import { useForjaNav, type ForjaTab } from "./forjaNav";
+import { useListColumn } from "@/components/shell/listColumn";
 
 type Tab = ForjaTab;
 
@@ -21,6 +22,7 @@ type Tab = ForjaTab;
  */
 export function ForjaScreen() {
   const { t } = useI18n();
+  const listInShell = useListColumn();
   const tab = useForjaNav((s) => s.tab);
   const setTab = useForjaNav((s) => s.setTab);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -56,6 +58,7 @@ export function ForjaScreen() {
     <div className="@container flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden">
       <h1 className="sr-only">{t("forja.screen")}</h1>
       {loopState === "off" && <Notice tone="warn" className="m-3 mb-0" title={t("forja.runner.title")}>{t("forja.runner.body")}</Notice>}
+      {!listInShell && (
       <nav aria-label={t("forja.tabs")} className="flex flex-wrap gap-1 border-b border-line-soft px-3 py-2">
         {sections.map((section) => (
           <Button key={section.id} size="sm" variant={tab === section.id ? "primary" : "ghost"} aria-current={tab === section.id ? "page" : undefined} onClick={() => setTab(section.id)}>
@@ -63,6 +66,7 @@ export function ForjaScreen() {
           </Button>
         ))}
       </nav>
+      )}
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
         {tab === "board" && <Board key={version} onOpen={setOpenId} />}
         {tab === "runs" && loopState === "ready" && runs && <ForjaRuns board={runs} onChanged={refresh} />}

@@ -467,18 +467,12 @@ ${text}` : text);
               ))}
             </ul>
 
+            {provider && (
             <p className="mt-4 flex min-h-control-md items-center text-body text-ink-mute">
-              {provider ? (
-                <>
-                  {enabled ? `${activeBundle?.manifest?.name ?? "Your harness"} · ` : "Direct · "}
-                  <span className="ml-1 text-ink-dim">{provider.label}</span>
-                </>
-              ) : (
-                <Button variant="ghost" size="sm" className="-ml-2 text-signal-text" onClick={() => requestProviderSetup(missing?.id ?? null)}>
-                  {missing?.text ?? t(EMPTY_TABLE["no-connection"].text)}
-                </Button>
-              )}
+              {enabled ? `${activeBundle?.manifest?.name ?? "Your harness"} · ` : "Direct · "}
+              <span className="ml-1 text-ink-dim">{provider.label}</span>
             </p>
+            )}
           </div>
         ) : (
           <>
@@ -651,31 +645,34 @@ ${text}` : text);
             </fieldset>
             <span className="flex-1" />
             {missing ? (
-              <Button variant="ghost" size="sm" onClick={() => { performInPlace(missing.step); requestProviderSetup(missing.id); }} title={missing.id ? `${missing.text}. Opens Providers.` : missing.text} className="min-w-0 max-w-[240px] text-signal-text max-sm:hidden">
+              <Button variant="primary" size="lg" onClick={() => { performInPlace(missing.step); requestProviderSetup(missing.id); }} title={missing.id ? `${missing.text}. Opens Providers.` : missing.text} className="min-w-0 max-w-[240px]">
                 <span className="truncate">{missing.text}</span>
               </Button>
-            ) : (
-              <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
-                <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send
-              </span>
-            )}
-            {live ? (
+            ) : live ? (
               <>
+                <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
+                  <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send
+                </span>
                 <Button size="lg" disabled={!canQueue} onClick={onStart} aria-label="Queue message"
                   title={canQueue ? "Queue this message to run after the current turn" : "Type a message to queue it"}>Queue</Button>
                 <Button iconOnly size="lg" onClick={stop} aria-label="Stop run" title="Stop run" icon={<Square size={11} strokeWidth={2} fill="currentColor" aria-hidden />} />
               </>
             ) : (
-              <Button
-                iconOnly
-                size="lg"
-                variant="primary"
-                disabled={!canStart}
-                onClick={onStart}
-                title={!canStart ? (missing ? missing.text : "Type a message to send") : "Send message"}
-                aria-label="Send message"
-                icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
-              />
+              <>
+                <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
+                  <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send
+                </span>
+                <Button
+                  iconOnly
+                  size="lg"
+                  variant="primary"
+                  disabled={!canStart}
+                  onClick={onStart}
+                  title={!canStart ? "Type a message to send" : "Send message"}
+                  aria-label="Send message"
+                  icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
+                />
+              </>
             )}
           </div>
           <p className="px-4 pb-2 text-meta text-ink-mute">{enabled ? "Harness agents use their pinned models or connection defaults. " : `Model: ${selectedModel || connection?.defaultModel || "provider default"}. `}Each turn sends your instruction; earlier messages are not included automatically.</p>
