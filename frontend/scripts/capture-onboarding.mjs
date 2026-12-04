@@ -99,7 +99,8 @@ for (const theme of ["dark", "light"]) {
     });
     const page = await context.newPage();
     await page.goto(base + "/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(800);
+    await page.locator("h1").first().waitFor({ timeout: 8000 }).catch(() => undefined);
     const file = join(target, `${label}-${s.id}-${theme}-1440x900.png`);
     await page.screenshot({ path: file });
     console.log(file);

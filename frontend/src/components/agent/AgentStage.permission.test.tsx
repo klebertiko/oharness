@@ -4,6 +4,7 @@ import { useThreadStore } from "@/store/threadStore";
 import { usePermissionStore } from "@/store/permissionStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useCanvasStore } from "@/store/canvasStore";
+import { useProviderStore } from "@/components/providers/providerStore";
 import { startDirectRun } from "@/components/agent-run/runClient";
 import { chatToolsApi } from "@/lib/chatToolsApi";
 import { AgentStage } from "./AgentStage";
@@ -42,6 +43,7 @@ describe("AgentStage permission mode", () => {
     useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
     usePermissionStore.setState({ byThread: {}, draft: "ask" });
     useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
+    useProviderStore.setState({ loadState: "ready", hydrated: true });
     useCanvasStore.setState({ executionMode: "mock", isRunning: false });
     HTMLElement.prototype.scrollIntoView = vi.fn();
     api.setPermission.mockImplementation(async (thread_id, mode) => ({ thread_id, mode }));

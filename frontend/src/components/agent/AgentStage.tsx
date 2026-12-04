@@ -90,6 +90,7 @@ export function AgentStage() {
 
   const setRunning = useCanvasStore((s) => s.setRunning);
   const connections = useProviderStore((s) => s.connections);
+  const loadState = useProviderStore((s) => s.loadState);
   const chosenProviderId = useChatProviderStore((s) => s.chosenId);
   const goToProviders = useShellStore((s) => s.setSection);
   const workspace = useWorkspaceStore(chosenWorkspace);
@@ -401,7 +402,12 @@ ${text}` : text);
   }, [live, run, activeThreadId, ownerThreadId, queue]);
   const queuePaused = !live && (queueRestored || (runInCurrentChat && (run.status === "error" || run.status === "stopped")));
 
-  const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
+  const firstSession = messages.length === 0 && !live;
+  const setupSession = firstSession && (loadState !== "ready" || !provider);
+  useEffect(() => {
+    if (firstSession && loadState === "ready" && provider) composerRef.current?.focus();
+  }, [firstSession, loadState, provider]);
+    const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
   // Live action line: only what `run.plan[cursor]` actually carries. No harness
   // → wait on the provider; with a harness → node / phase / tool / step clock.
   const liveAction = enabled ? liveActionParts(run.plan[run.cursor], Date.now()) : undefined;
@@ -423,7 +429,7 @@ ${text}` : text);
       >
         {messages.length === 0 && !live ? (
           <FirstSession
-            readyLabel={provider?.label}
+            readyLabel={loadState === "ready" ? provider?.label : undefined}
             harnessName={activeBundle?.manifest?.name}
             direct={!enabled}
             onSuggest={applySuggestion}
@@ -546,7 +552,7 @@ ${text}` : text);
 
       <div className="flex-none px-3 pb-4 pt-2 sm:px-6">
         {!following && <div className="mb-2 text-center"><Button size="sm" onClick={() => setFollowing(true)}>Jump to latest</Button></div>}
-        <div className="oh-agent-composer mx-auto max-w-[820px]">
+        <div className={"oh-agent-composer mx-auto max-w-[820px]" + (setupSession ? " oh-agent-composer--setup" : "")}>
           {chatHarness.status.state === "missing" && (
             <div className="px-3 pb-2">
               <Notice tone="fault" action={<Button size="sm" onClick={() => chatHarness.choose(NO_HARNESS)}>Continue without a harness</Button>}>
@@ -578,14 +584,40 @@ ${text}` : text);
             live={live}
             tools={chatTools}
             onPreset={onPreset}
-            permissionMode={permission.mode}
-            onPermissionModeChange={(mode) => void permission.setMode(mode)}
-            permissionNotice={permission.error}
-            workspaceTrust={chatTools.workspace ? { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error } : undefined}
+            compact={setupSession}
+            permissionMode={setupSession ? undefined : permission.mode}
+            onPermissionModeChange={setupSession ? undefined : (mode) => void permission.setMode(mode)}
+            permissionNotice={setupSession ? undefined : permission.error}
+            workspaceTrust={setupSession || !chatTools.workspace ? undefined : { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error }}
           />
-          {chatTools.loading && <p role="status" className="px-4 py-1 text-meta text-ink-mute">Checking workspace tools…</p>}
-          {chatTools.error && <p role="status" className="px-4 py-1 text-meta text-warn-text">Workspace tools unavailable. Text chat is still available. {chatTools.error}</p>}
-          {chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
+          {!firstSession && chatTools.loading && <p role="status" className="px-4 py-1 text-meta text-ink-mute">Checking workspace tools…</p>}
+          {!firstSession && chatTools.error && <p role="status" className="px-4 py-1 text-meta text-warn-text">Workspace tools unavailable. Text chat is still available. {chatTools.error}</p>}
+          {!firstSession && chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
+          {firstSession ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
+            {setupSession ? (
+              <Button variant="primary" size="lg" disabled title={t("onboard.connectToSend")}>{t("onboard.connectToSend")}</Button>
+            ) : (
+              <>
+                <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
+                <span className="flex-1" />
+                <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
+                  <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send
+                </span>
+                <Button
+                  iconOnly
+                  size="lg"
+                  variant="primary"
+                  disabled={!canStart}
+                  onClick={onStart}
+                  title={!canStart ? "Type a message to send" : "Send message"}
+                  aria-label="Send message"
+                  icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
+                />
+              </>
+            )}
+          </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
             <fieldset disabled={live} aria-label="Run settings" className="contents disabled:opacity-60">
             <HarnessBar />
@@ -626,7 +658,10 @@ ${text}` : text);
               />
             )}
           </div>
+          )}
+          {!firstSession && (
           <p className="px-4 pb-2 text-meta text-ink-mute">{enabled ? "Harness agents use their pinned models or connection defaults. " : `Model: ${selectedModel || connection?.defaultModel || "provider default"}. `}Each turn sends your instruction; earlier messages are not included automatically.</p>
+          )}
         </div>
       </div>
     </div>

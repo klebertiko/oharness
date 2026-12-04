@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { Connection } from "@/components/providers/providerStore";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -134,7 +134,7 @@ describe("AgentStage provider gating", () => {
   });
 
   it("empty state names the missing action instead of a bare 'Unavailable' — never a dead click", () => {
-    useProviderStore.setState({ connections: [], selectedId: "" });
+    useProviderStore.setState({ connections: [], selectedId: "", loadState: "ready" });
 
     render(<AgentStage />);
 
@@ -148,19 +148,27 @@ describe("AgentStage provider gating", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", provider: "anthropic", enabled: false })],
       selectedId: "",
+      loadState: "ready",
     });
     useChatProviderStore.setState({ chosenId: "anthropic" });
 
     render(<AgentStage />);
 
-    // Anthropic's catalog credential is "cli" — a switch, not a key paste.
-    expect(screen.getAllByRole("button", { name: /turn on · anthropic/i }).length).toBeGreaterThan(0);
+    // The first-session composer no longer competes with a second Turn on
+    // next to send. The specific fix lives on the setup card after the path
+    // question; the blocked send says what is missing.
+    expect(screen.getByRole("button", { name: /connect a provider to send/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /i already have a subscription/i }));
+    expect(screen.getByRole("button", { name: /turn on/i })).toBeTruthy();
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /turn on · anthropic/i })).toBeNull();
   });
 
   it("empty state shows the connected provider's label once one is live", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
       selectedId: "",
+      loadState: "ready",
     });
 
     render(<AgentStage />);
@@ -173,6 +181,7 @@ describe("AgentStage provider gating", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
       selectedId: "anthropic",
+      loadState: "ready",
     });
 
     render(<AgentStage />);

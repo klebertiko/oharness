@@ -28,7 +28,7 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
-  useProviderStore.setState({ connections: [connection] });
+  useProviderStore.setState({ loadState: "ready", connections: [connection] });
   useChatProviderStore.setState({ chosenId: "local" });
 });
 afterEach(cleanup);
