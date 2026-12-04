@@ -291,6 +291,7 @@ export function AppShell({
             </div>
             {peekable && (
               <div
+                ref={peek.peekRef}
                 className="oh-peek absolute top-0 z-40 h-full flex-col overflow-hidden border-r border-line bg-sub-100 shadow-(--shadow-float)"
                 style={{ left: SIDEBAR_RAIL, width: SIDEBAR_OPEN - SIDEBAR_RAIL }}
               >

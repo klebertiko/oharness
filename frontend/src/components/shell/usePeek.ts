@@ -10,7 +10,8 @@ function inside(host: HTMLElement | null, node: EventTarget | null): boolean {
   return Boolean(host && node instanceof Node && host.contains(node));
 }
 
-function keyboardModality(target: EventTarget | null, modality: "keyboard" | "pointer"): boolean {
+/** True when the focus move is from the keyboard, not a mouse click. */
+function isKeyboardFocus(target: EventTarget | null, modality: "keyboard" | "pointer"): boolean {
   if (!(target instanceof Element)) return false;
   if (modality === "keyboard") return true;
   try {
@@ -29,6 +30,7 @@ export function usePeek(enabled: boolean) {
   const [hover, setHover] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
   const hostRef = useRef<HTMLDivElement>(null);
+  const peekRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const leaveTimer = useRef<ReturnType<typeof setTimeout> | 0>(0);
   const modalityRef = useRef<"keyboard" | "pointer">("pointer");
@@ -49,7 +51,7 @@ export function usePeek(enabled: boolean) {
 
   const rememberOpener = useCallback(() => {
     const active = document.activeElement;
-    const peek = hostRef.current?.querySelector(".oh-peek");
+    const peek = peekRef.current;
     if (active instanceof HTMLElement && peek && !peek.contains(active) && hostRef.current?.contains(active)) {
       openerRef.current = active;
     }
@@ -61,14 +63,13 @@ export function usePeek(enabled: boolean) {
       openRef.current = false;
       setHover(false);
       setKeyboard(false);
-      if (restore) {
-        const opener = openerRef.current;
-        if (opener?.isConnected) {
-          // focus() would otherwise look like a keyboard focusin and reopen the peek.
-          restoreLock.current = true;
-          opener.focus();
-          restoreLock.current = false;
-        }
+      const opener = openerRef.current;
+      openerRef.current = null;
+      if (restore && opener?.isConnected) {
+        // focus() would otherwise look like a keyboard focusin and reopen the peek.
+        restoreLock.current = true;
+        opener.focus();
+        restoreLock.current = false;
       }
     },
     [clearLeave],
@@ -85,10 +86,16 @@ export function usePeek(enabled: boolean) {
       modalityRef.current = "keyboard";
       if (!enabledRef.current) return;
       if (e.key === "Escape" && openRef.current) {
-        e.preventDefault();
-        e.stopPropagation();
-        const restore = inside(hostRef.current, document.activeElement);
-        close(restore);
+        // Swallow Esc only when focus is in the host. A hover-only peek must
+        // still close, but a modal or the composer has to receive the key.
+        const focusedInHost = inside(hostRef.current, document.activeElement);
+        if (focusedInHost) {
+          e.preventDefault();
+          e.stopPropagation();
+          close(true);
+        } else {
+          close(false);
+        }
         return;
       }
       // Open before the browser walks tab order, or display:none hides the sessions.
@@ -96,7 +103,7 @@ export function usePeek(enabled: boolean) {
       const host = hostRef.current;
       const active = document.activeElement;
       if (!host || !inside(host, active)) return;
-      if (host.querySelector(".oh-peek")?.contains(active)) return;
+      if (peekRef.current?.contains(active)) return;
       rememberOpener();
       if (!openRef.current) {
         flushSync(() => setKeyboard(true));
@@ -134,7 +141,7 @@ export function usePeek(enabled: boolean) {
   const onFocus = useCallback(
     (e: FocusEvent<HTMLDivElement>) => {
       if (!enabledRef.current || restoreLock.current) return;
-      if (!keyboardModality(e.target, modalityRef.current)) return;
+      if (!isKeyboardFocus(e.target, modalityRef.current)) return;
       clearLeave();
       rememberOpener();
       setKeyboard(true);
@@ -153,7 +160,7 @@ export function usePeek(enabled: boolean) {
       if (!enabledRef.current) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
-      if (hostRef.current?.querySelector(".oh-peek")?.contains(target)) return;
+      if (peekRef.current?.contains(target)) return;
       if (target.closest("button, a, [role='button']")) close(false);
     },
     [close],
@@ -161,9 +168,7 @@ export function usePeek(enabled: boolean) {
 
   return {
     open,
-    hostRef,
-    close,
-    isOpen: () => openRef.current,
+    peekRef,
     hostProps: {
       ref: hostRef,
       "data-open": open ? true : undefined,
