@@ -13,7 +13,7 @@ The app is one route (`/`) whose destination is held in `useShellStore.section`;
 | S1 | Shell (header, rail, status bar) | `components/shell/*` | all screens |
 | S2 | Chats | `agent/AgentStage`, `ChatComposer`, `ThreadsSidebar` | empty, no provider |
 | S3 | Studio overview | `studio/StudioOverview` | empty drafts, bundled starting points |
-| S4 | Studio editor | `canvas/*`, `toolbar/Toolbar`, `studio/StudioActionsBar`, `ValidateDock`, `sidebar/*`, `copilot/*` | blank draft |
+| S4 | Studio editor | `canvas/*`, `toolbar/Toolbar`, `studio/StudioActionsBar`, `ValidateDock`, `sidebar/*`, `studioNilo/*` | blank draft |
 | S5 | Providers | `providers/ProvidersList`, `Dossier` | nothing connected, usage endpoint |
 | S6 | Command palette | `shell/CommandPalette` | open, both themes |
 | S7 | Keyboard map | `shell/KeymapSheet` | open |
@@ -176,4 +176,4 @@ The same script, the same 24 states (6 states × 2 themes × 2 widths), on the t
 - Latin-extended glyphs fall back to the system face (see `adoption.md`).
 - The harness library sheet (S8) was only reachable from states that need a populated sidecar; it is covered by its unit test and uses the same `Sheet`, but it was not captured.
 - Playwright snapshots (pixel baselines) are not in; the catalogue at `/dev/design-system` is the page to snapshot.
-- The `Inspector` tab bar and the panel header repeat the word; a single header would be tidier and touches the copilot module's tab contract.
+- The `Inspector` tab bar and the panel header repeat the word; a single header would be tidier and touches the studioNilo module's tab contract.

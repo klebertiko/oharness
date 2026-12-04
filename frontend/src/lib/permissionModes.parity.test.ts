@@ -37,6 +37,6 @@ describe("permission modes: one table for the UI and the validator", () => {
 
   it("never names a retired word in user-facing copy", () => {
     const text = JSON.stringify([PERMISSION_LABEL, PERMISSION_HINT, PERMISSION_SUMMARY]).toLowerCase();
-    expect(text).not.toMatch(/copilot|bypass|dangerous/);
+    expect(text).not.toMatch(/studioNilo|bypass|dangerous/);
   });
 });

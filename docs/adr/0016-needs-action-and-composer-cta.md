@@ -14,6 +14,6 @@ A lista do Providers e o dossiê já mostram uma ação por estado (`nextStep`, 
 Três lugares com três redações para o mesmo conserto faziam a pessoa reler a tela para reconhecer que era a mesma coisa. A ordem por distância põe primeiro o que se resolve em um clique.
 
 ## Consequências
-- Sob Auto o CTA passou a carregar o id da conexão mais próxima (antes abria só o combo); o copilot lê o mesmo `missing`.
+- Sob Auto o CTA passou a carregar o id da conexão mais próxima (antes abria só o combo); o studioNilo lê o mesmo `missing`.
 - `missingProviderAction` mora em `providers/composerAction.ts` para não criar ciclo com `chatProvider`.
 - A escala de distância é uma decisão de produto simples; reordenar é mudar `distanceToReady`.

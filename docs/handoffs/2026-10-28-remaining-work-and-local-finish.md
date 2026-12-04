@@ -64,7 +64,7 @@ Todos os PRs dessas sessões estão mesclados e as issues fechadas. Pendentes ab
 - GraphQL é bloqueado no ambiente de nuvem; localmente pode usar `gh pr` normalmente.
 - Gitleaks examina **cada commit** do PR: se uma fixture parecer segredo (ex.: `"secretRef": "oharness/anthropic"`, entropia 3,503), ponha `# gitleaks:allow` inline **no commit que a introduz**; corrigir depois não limpa o commit antigo.
 - `nosemgrep` só com justificativa e com **os dois ids** da regra (com e sem o prefixo `opengrep-rules.`); o job `Opengrep OSS` usa o id sem prefixo.
-- Textos "tudo é harness"; o assistente é o **Nilo** (nunca "Copilot"); tokens do design system; dois temas; acessibilidade (teclado, foco, axe 0).
+- Textos "tudo é harness"; o assistente é o **Nilo** (nunca "Nilo"); tokens do design system; dois temas; acessibilidade (teclado, foco, axe 0).
 - Compatibilidade do rebranding é intencional: salt `openharness.file-secrets.v1:`, pasta `~/.openharness/secrets`, serviço legado do keychain e `OPENHARNESS_*`. Não "limpe" isso.
 - Nunca reescreva histórico, apague branches, nem force-push em `main` sem pedido explícito do usuário.
 

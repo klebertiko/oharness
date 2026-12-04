@@ -3,11 +3,11 @@ import { useT } from "@/i18n/store";
 import { Button } from "@/components/ui/Button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PenLine } from "lucide-react";
-import { assistField } from "@/lib/copilot/api";
-import type { AssistAction, AssistField, AssistNeighbour, AssistRequest, AssistResponse, RequestMode } from "@/lib/copilot/contract";
-import { describeFailure } from "@/lib/copilot/errors";
+import { assistField } from "@/lib/studioNilo/api";
+import type { AssistAction, AssistField, AssistNeighbour, AssistRequest, AssistResponse, RequestMode } from "@/lib/studioNilo/contract";
+import { describeFailure } from "@/lib/studioNilo/errors";
 import { findPort } from "@/lib/ports";
-import { useAssistProvider } from "@/lib/copilot/useAssistProvider";
+import { useAssistProvider } from "@/lib/studioNilo/useAssistProvider";
 import { useCanvasStore } from "@/store/canvasStore";
 
 /* Field assist (spec §3.3): draft, improve or review one free-text field —
