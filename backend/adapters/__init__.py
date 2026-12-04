@@ -7,7 +7,7 @@ from .mock import MockAdapter
 from .anthropic_gateway import AnthropicGatewayAdapter
 
 
-def get_adapter(adapter_name: str) -> AgentAdapter:
+def _raw_adapter(adapter_name: str) -> AgentAdapter:
     # "claude", "cursor" and "codex" ride each vendor's own authenticated CLI
     # session (Claude Pro/Max, Cursor Pro, ChatGPT) rather than a metered API
     # key — see cli_claude.py / cli_cursor.py / cli_codex.py.
@@ -34,3 +34,10 @@ def get_adapter(adapter_name: str) -> AgentAdapter:
         "mock": MockAdapter(),
     }
     return adapters.get(adapter_name, MockAdapter())
+
+
+def get_adapter(adapter_name: str) -> AgentAdapter:
+    """Every adapter is wrapped in FlowAdapter so the governor is read per call (ADR 0066)."""
+    from flow.adapter import FlowAdapter
+
+    return FlowAdapter(_raw_adapter(adapter_name))

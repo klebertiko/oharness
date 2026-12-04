@@ -86,12 +86,14 @@ from sandbox.secrets import redact
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .cli_shared import (
     CLI_ERROR,
+    CLI_FAILURE_MESSAGES,
     DEFAULT_TIMEOUT_S,
     MAX_LINE_BYTES,
     MAX_STREAM_BYTES,
     CliFailure,
     CliMissing,
     CliRunResult,
+    classify_cli_failure,
     failure_result,
     reported_tokens,
     cli_model_args,
@@ -245,13 +247,9 @@ class CodexCliAdapter(AgentAdapter):
         result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=stdin_text)
 
         if result.timed_out:
-            return AdapterResult(content="", error=f"codex CLI timed out after {timeout:.0f}s", failure="cli-timeout")
+            return failure_result(returncode=-1, text="", timed_out=True)
         if result.returncode != 0:
-            return failure_result(
-                returncode=result.returncode,
-                text=result.stderr,
-                fallback_error=_last_line(result.stderr) or f"codex CLI exited {result.returncode}",
-            )
+            return failure_result(returncode=result.returncode, text=result.stderr)
 
         return _parse_jsonl(result.stdout, model=config.model)
 
@@ -333,11 +331,12 @@ class CodexCliAdapter(AgentAdapter):
         if result.timed_out:
             return ProbeResult(ok=False, health="fault", code="timeout", detail="codex CLI did not respond to `codex login status`.")
         if result.returncode != 0:
+            failure = classify_cli_failure(returncode=result.returncode, text=result.stderr)
             return ProbeResult(
                 ok=False,
                 health="fault",
                 code="error",
-                detail=_last_line(result.stderr) or f"codex login status exited {result.returncode}.",
+                detail=CLI_FAILURE_MESSAGES[failure],
             )
 
         # `codex login status` prints its answer to stderr, not stdout —
@@ -473,7 +472,7 @@ def _parse_jsonl(stdout: str, *, model: str) -> AdapterResult:
         elif kind in ("turn.failed", "error"):
             detail = event.get("error") or event.get("message") or "codex CLI reported an error"
             reported = str(detail)
-            return failure_result(returncode=1, text=reported, fallback_error=reported)
+            return failure_result(returncode=1, text=reported)
 
     if texts:
         return AdapterResult(content="\n".join(texts), tokens_used=tokens, model=model or "")
@@ -482,8 +481,8 @@ def _parse_jsonl(stdout: str, *, model: str) -> AdapterResult:
         # empty real answer is possible but indistinguishable here from a
         # shape this parser doesn't know yet. Fail loud either way rather
         # than silently returning "" as if that were content.
-        return AdapterResult(content="", error="codex CLI completed the turn with no agent message.", failure="cli-error")
-    return AdapterResult(content="", error="codex CLI returned unrecognised output (expected --json events).", failure="cli-error")
+        return AdapterResult(content="", error=CLI_FAILURE_MESSAGES[CLI_ERROR], failure=CLI_ERROR)
+    return AdapterResult(content="", error=CLI_FAILURE_MESSAGES[CLI_ERROR], failure=CLI_ERROR)
 
 
 def _last_line(text: str) -> str:
