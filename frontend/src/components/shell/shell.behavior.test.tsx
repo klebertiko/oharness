@@ -38,7 +38,7 @@ beforeEach(() => {
   setWidth(1440);
   useShellStore.setState({
     sidebar: "open",
-    sidebarWidth: 280,
+    sidebarWidth: 336,
     dockOpen: true,
     dockSuppressed: false,
     dockWidth: 420,
@@ -61,10 +61,10 @@ it("Ctrl+B cycles open, the icon strip, then hidden, and the center is the flexi
   const main = document.getElementById("oh-main")!;
   expect(main.className).toContain("flex-1");
   const side = () => document.getElementById("oh-sidebar");
-  expect(side()?.style.width).toBe("280px");
+  expect(side()?.style.width).toBe("336px");
   fireEvent.keyDown(window, { key: "b", ctrlKey: true });
   expect(useShellStore.getState().sidebar).toBe("rail");
-  expect(side()?.style.width).toBe("56px");
+  expect(side()?.style.width).toBe("72px");
   fireEvent.keyDown(window, { key: "b", ctrlKey: true });
   expect(useShellStore.getState().sidebar).toBe("hidden");
   expect(side()?.style.width).toBe("0px");
@@ -86,13 +86,19 @@ it("keeps the sidebar state when the destination changes, including Providers", 
   expect(useShellStore.getState().sidebar).toBe("open");
 });
 
-it("puts the sidebar toggle and New session in the title bar", () => {
+it("shows exactly one New session in every sidebar state: the list, the strip, then the title bar", () => {
   renderShell();
   const header = document.getElementById("oh-titlebar")!;
+  const side = () => document.getElementById("oh-sidebar")!;
   expect(header.querySelector("button")).toBeTruthy();
-  expect(screen.getAllByRole("button", { name: "New session" }).length).toBeGreaterThan(0);
-  useShellStore.setState({ sidebar: "hidden", leftOpen: false });
-  expect(screen.getAllByRole("button", { name: "New session" }).length).toBeGreaterThan(0);
+  expect(screen.getAllByRole("button", { name: "New session" })).toHaveLength(1);
+  expect(side().contains(screen.getByRole("button", { name: "New session" }))).toBe(true);
+  act(() => useShellStore.setState({ sidebar: "rail" }));
+  expect(screen.getAllByRole("button", { name: "New session" })).toHaveLength(1);
+  expect(side().contains(screen.getByRole("button", { name: "New session" }))).toBe(true);
+  act(() => useShellStore.setState({ sidebar: "hidden", leftOpen: false }));
+  expect(screen.getAllByRole("button", { name: "New session" })).toHaveLength(1);
+  expect(header.contains(screen.getByRole("button", { name: "New session" }))).toBe(true);
 });
 
 it("closes the dock with Ctrl+\\", () => {

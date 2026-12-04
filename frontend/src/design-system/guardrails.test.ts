@@ -91,6 +91,63 @@ describe("design-system guardrails", () => {
     expect(bad).toEqual([]);
   });
 
+  it("keeps every text size between 12 and 32px, in the tokens and in the stylesheets", () => {
+    const tokens = JSON.parse(fs.readFileSync(path.resolve(SRC, "../../docs/design-system/tokens.json"), "utf8"));
+    const sizes = Object.entries(tokens.typography as Record<string, { $value?: { fontSize?: string } }>)
+      .filter(([, v]) => /px$/.test(v.$value?.fontSize ?? ""))
+      .map(([k, v]) => `tokens.json ${k} ${v.$value!.fontSize}`);
+    for (const f of files.filter((x) => x.endsWith(".css"))) {
+      const css = fs.readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of css.matchAll(/(?:font-size|--text-[a-z]+|--transcript-size)\s*:\s*([\d.]+)px/g)) sizes.push(`${path.relative(SRC, f)} ${m[0]}`);
+    }
+    const outside = sizes.filter((x) => {
+      const px = Number(/([\d.]+)px$/.exec(x)?.[1]);
+      return !(px >= 12 && px <= 32);
+    });
+    expect(sizes.length).toBeGreaterThan(10);
+    expect(outside).toEqual([]);
+    expect(offenders(/fontSize:\s*["'`]?\d/, /\.tsx$/)).toEqual([]);
+  });
+
+  it("sets Sora (t-hero, t-display, t-title, font-display) only on a heading, a dialog title or the wordmark", () => {
+    const heading = /^(?:h[1-6]|[\w.]*\.Title)$/;
+    const bad = files
+      .filter((f) => f.endsWith(".tsx"))
+      .flatMap((f) => {
+        const text = fs.readFileSync(f, "utf8");
+        return [...text.matchAll(/<([A-Za-z][\w.]*)\b(?:[^<>]|=>)*?\b(?:t-hero|t-display|t-title|font-display)\b/g)]
+          .filter((m) => !heading.test(m[1]) && !m[0].includes("oh-wordmark"))
+          .map((m) => `${path.relative(SRC, f)}:${text.slice(0, m.index).split("\n").length} <${m[1]}>`);
+      });
+    expect(bad).toEqual([]);
+    const css = fs.readFileSync(path.join(SRC, "app", "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => /var\(--font-display\)/.test(m[2])).map((m) => m[1].trim());
+    expect(rules).toEqual([".t-hero", ".t-display", ".t-title"]);
+  });
+
+  it("writes colour only as a token: no colour literal in a stylesheet outside a custom property", () => {
+    const bad = files
+      .filter((f) => f.endsWith(".css"))
+      .flatMap((f) =>
+        fs
+          .readFileSync(f, "utf8")
+          .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+          .split("\n")
+          .map((text, i) => ({ text, at: `${path.relative(SRC, f)}:${i + 1}` })),
+      )
+      // A mask is alpha, not colour: #000 there means "opaque".
+      .filter((l) => /#[0-9a-fA-F]{3,8}\b|\b(?:oklch|oklab|rgba?|hsla?|lab|lch)\(/.test(l.text) && !/^\s*--[\w-]+\s*:/.test(l.text) && !/mask-image/.test(l.text))
+      .map((l) => `${l.at}  ${l.text.trim().slice(0, 100)}`);
+    expect(bad).toEqual([]);
+  });
+
+  it("writes colour only as a token in TypeScript too (three named exceptions)", () => {
+    // theme.ts paints the native window before CSS loads; contrastPairs.ts parses the tokens; the canvas minimap mask is alpha over the graph.
+    const allowed = ["lib/theme.ts", "components/ui/contrastPairs.ts", "components/canvas/HarnessCanvas.tsx"].map((f) => f.replace(/\//g, path.sep));
+    const bad = offenders(/\b(?:oklch|oklab|rgba?|hsla?)\(/, /\.tsx?$/).filter((o) => !allowed.some((a) => o.startsWith(a)));
+    expect(bad).toEqual([]);
+  });
+
   it("keeps accented text inside src/i18n (ADR 0034): everything else in src is English", () => {
     const outside = offenders(/[À-ÖØ-öø-ÿ]/, /\.tsx?$/).filter((o) => !o.startsWith(`i18n${path.sep}`));
     expect(outside).toEqual([]);

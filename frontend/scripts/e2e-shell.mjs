@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { leavePeek } from "./destination.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -60,6 +61,7 @@ await page.getByText("Hello from the session").waitFor();
 assert.match(page.url(), new RegExp(`/s/${id}$`));
 
 await page.getByRole("button", { name: "Studio", exact: true }).first().click();
+await leavePeek(page);
 await page.waitForURL(/\/studio$/);
 await page.goBack();
 await page.waitForURL(new RegExp(`/s/${id}$`));
@@ -72,10 +74,10 @@ const width = () => page.evaluate(() => document.getElementById("oh-main").getBo
 const side = () => page.evaluate(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0));
 const open = await width();
 await page.keyboard.press("Control+b");
-await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 56);
+await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 72);
 const rail = await width();
 assert.ok(rail > open + 40, `main grew from ${open} to ${rail}`);
-assert.equal(await side(), 56);
+assert.equal(await side(), 72);
 await page.keyboard.press("Control+b");
 await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 0);
 const hidden = await width();
@@ -90,11 +92,11 @@ await page.keyboard.press("Enter");
 await page.getByRole("heading", { level: 1, name: "Providers" }).waitFor();
 assert.equal(await side(), 0, "Providers did not reopen the sidebar");
 await page.keyboard.press("Control+b");
-await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 280);
-assert.equal(await side(), 280);
+await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 336);
+assert.equal(await side(), 336);
 
 await page.keyboard.press("Control+b");
-await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 56);
+await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 72);
 await page.keyboard.press("Control+b");
 await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 0);
 await page.keyboard.press("Control+n");

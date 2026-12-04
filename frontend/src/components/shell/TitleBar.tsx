@@ -112,7 +112,7 @@ export function TitleBar({
       <div
         data-tauri-drag-region
         style={{
-          width: clusterWidth === "auto" ? "auto" : typeof clusterWidth === "number" ? clusterWidth : "var(--oh-side-w, 280px)",
+          width: clusterWidth === "auto" ? "auto" : typeof clusterWidth === "number" ? clusterWidth : "var(--oh-side-w, 336px)",
         }}
         className="oh-header-brand flex min-w-0 flex-none items-center gap-1 px-2"
       >
@@ -162,7 +162,7 @@ export function TitleBar({
               spellCheck={false}
               aria-label={t("shell.title.harnessName")}
               title={t("shell.title.rename")}
-              className="oh-header-name t-title h-control-md w-full min-w-0 max-w-[240px] rounded-control border border-line-strong bg-sub-100 px-2 text-ink transition-colors hover:bg-sub-200 focus-visible:border-signal"
+              className="oh-header-name t-heading h-control-md w-full min-w-0 max-w-[240px] rounded-control border border-line-strong bg-sub-100 px-2 text-ink transition-colors hover:bg-sub-200 focus-visible:border-signal"
             />
           </>
         )}

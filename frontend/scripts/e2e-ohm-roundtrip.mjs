@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 import { evidenceDir } from "./e2e-evidence.mjs";
+import { leavePeek } from "./destination.mjs";
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = JSON.parse(readFileSync(resolve(frontend, "src/lib/fixtures/ohm-roundtrip.json"), "utf8"));
@@ -80,6 +81,7 @@ try {
   await page.goto(process.env.OHM_E2E_URL || "http://127.0.0.1:3000", { waitUntil: "networkidle" });
   assert.equal(await page.getByText("Unhandled Runtime Error", { exact: true }).count(), 0, "Next.js must not show a runtime error overlay");
   await page.getByRole("button", { name: "Studio", exact: true }).click();
+  await leavePeek(page);
   await page.getByRole("button", { name: "Open harness: Agent + review", exact: true }).click();
   await upload(fixture, "fixture.ohm");
   const first = await download("first.ohm");

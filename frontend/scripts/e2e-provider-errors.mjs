@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { evidenceDir } from "./e2e-evidence.mjs";
+import { leavePeek } from "./destination.mjs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const output = evidenceDir('provider-errors');
@@ -71,6 +72,7 @@ try {
 
   step = 'account on the Providers screen';
   await button('Providers').click();
+  await leavePeek(page);
   await page.getByRole('complementary', { name: 'Connections' }).getByRole('button', { name: /QA local/ }).click();
   const account = page.getByRole('alert').filter({ hasText: 'The service is overloaded' });
   await account.waitFor();

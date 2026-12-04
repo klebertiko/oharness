@@ -85,7 +85,7 @@ export function ShortcutsModal({
           onKeyDown={onKeyDown}
           aria-label={t("shell.shortcuts.searchAria")}
           placeholder={t("shell.shortcuts.search")}
-          className="oh-focus-inner t-title h-control-lg w-full bg-transparent text-ink placeholder:text-ink-mute"
+          className="oh-focus-inner text-heading h-control-lg w-full bg-transparent text-ink placeholder:text-ink-mute"
         />
         {chord && <p className="text-body text-ink-mute">{t("shell.shortcuts.byKey", { chord: chordCaps(chord, mac).join("+") })}</p>}
         {recording && <p role="status" className="text-body text-signal-text">{t("shell.shortcuts.recording")}</p>}

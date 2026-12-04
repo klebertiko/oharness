@@ -2,7 +2,7 @@
 
 The set in `frontend/src/components/ui/` (exported from `ui/index.ts`), tested with vitest and axe and shown at `/dev/design-system` in both themes. The runnable specification of Button, Input, Badge, Panel, ListRow and Kbd is `../reference/`; Notice, EmptyState, Skeleton, Segmented and Sheet are documented here first and join the reference in the next step. The Combobox has its own file, `model-picker.md`. `StatusMark` and `ConfirmInline` came with the Providers foundation (ADR 0033, 0034) and are described at the end.
 
-Shared rules, which every entry assumes: sentence case; the 2px `signal` focus ring on `:focus-visible`; control edges are `line-strong`, panel edges `line` or `line-soft`; heights `control-sm` 24, `control-md` 28, `control-lg` 36 (every size rises to 36 below 640px, and to `control-touch` 44 when the primary pointer is touch, `pointer: coarse`, ADR 0033: Button, Input, ListRow and Segmented carry the `pointer-coarse:` classes); disabled is `opacity-45` and always explained nearby; no transition on layout properties; under `prefers-reduced-motion` every transition and animation is instant.
+Shared rules, which every entry assumes: sentence case; the 2px `signal` focus ring on `:focus-visible`; control edges are `line-strong`, panel edges `line` or `line-soft`; heights `control-xs` 24, `control-sm` 28, `control-md` 32, `control-lg` 36 (every size rises to 36 below 640px, and to `control-touch` 44 when the primary pointer is touch, `pointer: coarse`, ADR 0033: Button, Input, ListRow and Segmented carry the `pointer-coarse:` classes); disabled is `opacity-45` and always explained nearby; no transition on layout properties; under `prefers-reduced-motion` every transition and animation is instant.
 
 ## Button
 
