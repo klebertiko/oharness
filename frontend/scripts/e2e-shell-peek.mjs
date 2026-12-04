@@ -67,6 +67,19 @@ assert.equal(main, 720, `#oh-main should be 720px at 1440 with the panel open, g
 
 const peek = page.locator(".oh-peek");
 assert.equal(await peek.isVisible(), false, "peek stays closed until hover");
+// A mouse click on a strip icon must not keep the peek open over the center.
+// Do not call main.focus(): that would hide the regression this checks.
+await page.locator(".oh-peek-host").getByRole("button", { name: "Studio", exact: true }).click();
+const mid = await page.locator("#oh-main").boundingBox();
+await page.mouse.move(Math.round(mid.x + mid.width / 2), Math.round(mid.y + 40));
+await peek.waitFor({ state: "hidden" });
+const hit = await page.evaluate(() => {
+  const el = document.elementFromPoint(200, 200);
+  return el?.closest("#oh-main") != null;
+});
+assert.equal(hit, true, "a click at x≈200 must hit #oh-main, not the peek");
+await page.mouse.click(200, 200);
+
 await page.locator(".oh-peek-host").hover();
 await peek.waitFor({ state: "visible" });
 const events = await peek.evaluate((el) => getComputedStyle(el).pointerEvents);
