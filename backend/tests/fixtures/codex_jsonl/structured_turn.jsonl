@@ -1,0 +1,8 @@
+{"type":"thread.started","thread_id":"thread-1"}
+{"type":"turn.started"}
+{"type":"item.started","item":{"id":"item-cmd-1","type":"command_execution","command":"echo hello","aggregated_output":"","status":"in_progress"}}
+{"type":"item.completed","item":{"id":"item-cmd-1","type":"command_execution","command":"echo hello","aggregated_output":"hello\n","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"item-file-1","type":"file_change","changes":[{"path":"src/app.py","kind":"update"}],"status":"completed"}}
+{"type":"item.completed","item":{"id":"item-reason-1","type":"reasoning","text":"The file change looks correct."}}
+{"type":"item.completed","item":{"id":"item-msg-1","type":"agent_message","text":"Updated app.py."}}
+{"type":"turn.completed","usage":{"input_tokens":20,"cached_input_tokens":0,"output_tokens":8,"reasoning_output_tokens":4}}

@@ -248,8 +248,21 @@ def test_gateway_invoke_posts_messages_with_the_key_header() -> None:
 
 
 def test_gateway_stream_events_report_text_and_usage() -> None:
+    # Streaming Messages SSE (same surface as #301 thinking_delta path).
+    body = (
+        'event: message_start\n'
+        'data: {"type":"message_start","message":{"usage":{"input_tokens":1,"output_tokens":0}}}\n\n'
+        'event: content_block_delta\n'
+        'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"ok"}}\n\n'
+        'event: message_delta\n'
+        'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}\n\n'
+        'event: message_stop\n'
+        'data: {"type":"message_stop"}\n\n'
+    )
+
     def handler(req: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"content": [{"type": "text", "text": "ok"}], "usage": {"input_tokens": 1, "output_tokens": 1}})
+        assert json.loads(req.content).get("stream") is True
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
 
     adapter = AnthropicGatewayAdapter(transport=httpx.MockTransport(handler))
     async def collect():
