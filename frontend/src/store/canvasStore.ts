@@ -21,7 +21,7 @@ interface HistoryEntry {
   nodes: HarnessNode[];
   edges: HarnessEdge[];
   /** Monotonic id. Indices shift once the 50-entry trim kicks in, so anything
-   *  that needs to recognise "the entry I just pushed" (a Copilot proposal's
+   *  that needs to recognise "the entry I just pushed" (a Nilo proposal's
    *  Undo) keys on this instead. */
   seq: number;
 }
@@ -213,7 +213,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => ({
     set({ edges: changes.applyTo(get().edges as never) as unknown as HarnessEdge[] }),
 
   /* A new wire inherits its meaning from the port it leaves (see
-     lib/edges.ts, shared with Copilot ops). */
+     lib/edges.ts, shared with Nilo ops). */
   onConnect: (connection) => {
     const source = get().nodes.find((n) => n.id === connection.source);
     const edge = edgeForConnection(source, connection);

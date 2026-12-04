@@ -1,6 +1,6 @@
 # ADR 0048 — Janelas estreitas e movimento do refino de Nilo
 
-Status: **Proposta, reversível** · 2026-10-29 · Complementa os ADRs 0009 e 0010 (wayfinder #70, itens "responsivo" e "motion e progresso") · Código: `CopilotPanel.tsx`, `useProposalGhosts.ts`, `globals.css`, `scripts/e2e-studio-narrow.mjs`
+Status: **Proposta, reversível** · 2026-10-29 · Complementa os ADRs 0009 e 0010 (wayfinder #70, itens "responsivo" e "motion e progresso") · Código: `StudioNiloPanel.tsx`, `useProposalGhosts.ts`, `globals.css`, `scripts/e2e-studio-narrow.mjs`
 
 ## Janelas estreitas
 O painel lateral do Studio (Inspector/Nilo) já vira uma folha (sheet) quando a janela não comporta a coluna (`AppShell`). Decisão: **não há layout próprio para estreito**; o cartão de revisão da proposta (ADR 0010) vive na folha, com os mesmos controles, e a lista do seletor de harness (`Combobox`) fica dentro da viewport. Isso passou a ser verificado: o e2e abre 390 e 768 px, nos dois temas, confere que o cartão e a lista cabem na largura, que a página não rola de lado e que o axe fica limpo antes e depois do Apply.

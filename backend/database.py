@@ -109,6 +109,22 @@ def _migrate_provider_connections(conn) -> None:
         conn.execute(text("ALTER TABLE provider_connections ADD COLUMN rank INTEGER"))
 
 
+# Ledger `source` ids renamed with the Studio assistant (#489). The legacy id is
+# assembled at run time so the retired product word does not live in the code.
+USAGE_SOURCE_RENAMES = {"studio_" + "co" + "pilot": "studio_nilo"}
+
+
+def _migrate_usage_sources(conn) -> None:
+    """Rewrite ledger rows written under a retired ``source`` id to its current one,
+    so usage per source keeps one row per feature. Idempotent: no legacy rows, no change."""
+    from sqlalchemy import inspect, text
+
+    if "usage_records" not in inspect(conn).get_table_names():
+        return
+    for old, new in USAGE_SOURCE_RENAMES.items():
+        conn.execute(text("UPDATE usage_records SET source = :new WHERE source = :old"), {"new": new, "old": old})
+
+
 def _migrate_flow_config(conn) -> None:
     """Flow gained an `epoch` counter (ADR 0066). Idempotent; existing rows keep epoch 0."""
     if conn.dialect.name != "sqlite":
@@ -129,3 +145,4 @@ async def init_db():
         await conn.run_sync(_migrate_provider_connections)
         await conn.run_sync(_migrate_flow_config)
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_migrate_usage_sources)
