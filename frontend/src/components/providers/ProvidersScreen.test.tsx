@@ -473,6 +473,17 @@ describe("language and accessibility", () => {
   });
 });
 
+describe("setup guide and options that have an effect", () => {
+  it("links each account to its guide in the repo and shows no Advanced panel the engine would ignore", () => {
+    show([router()]);
+    const guide = screen.getByRole("link", { name: /How to configure/ }) as HTMLAnchorElement;
+    expect(guide.href).toBe("https://github.com/klebertiko/oharness/blob/main/docs/guides/providers/openrouter.md");
+    expect(guide.target).toBe("_blank");
+    expect(screen.queryByRole("heading", { name: "Advanced" })).toBeNull();
+    expect(screen.queryByLabelText("Retry cap")).toBeNull();
+  });
+});
+
 describe("a provider failure on the account (catalog)", () => {
   it("says what happened, why, and what to do for a run that found the service overloaded", () => {
     show([router({ secret: sealed, health: "fault", failure: "overload", detail: "" })]);
@@ -505,5 +516,43 @@ describe("use another account at a subscription limit", () => {
     expect(button.disabled).toBe(false);
     fireEvent.click(button);
     expect(useProviderStore.getState().selectedId).toBe("openrouter");
+  });
+});
+
+describe("window focus re-tests enabled connections", () => {
+  it("probes at most once a minute per connection", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T10:00:00Z") });
+    try {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ clis: [] }) }));
+      const probe = vi.fn().mockResolvedValue(undefined);
+      show([conn({ enabled: true }), router({ enabled: false })], { probe });
+      act(() => void window.dispatchEvent(new Event("focus")));
+      vi.advanceTimersByTime(30_000);
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(probe).toHaveBeenCalledWith("ollama-local");
+      vi.advanceTimersByTime(30_000);
+      act(() => void window.dispatchEvent(new Event("focus")));
+      expect(probe).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("first-account card", () => {
+  it("stays hidden until the sidecar has answered, then shows when no account can answer", () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ clis: [] }) }));
+    const none = [router({ enabled: false, secret: null, health: "setup" })];
+    for (const loadState of ["idle", "loading"] as const) {
+      useProviderStore.setState({ connections: none, selectedId: "", loadState });
+      const { unmount } = render(<ProvidersScreen />);
+      expect(screen.queryByRole("region", { name: "Connect your first account" })).toBeNull();
+      unmount();
+    }
+    show(none);
+    expect(screen.getByRole("region", { name: "Connect your first account" })).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });

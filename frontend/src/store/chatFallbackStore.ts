@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { useChatProviderStore } from "./chatProviderStore";
 
 /** Why the chat's account was passed over: the closed classes the sidecar sends, nothing else. */
-export const FALLBACK_REASONS = ["usage_limit", "signin", "unavailable", "failed"] as const;
+export const FALLBACK_REASONS = ["usage_limit", "signin", "unavailable", "budget", "failed"] as const;
 export type FallbackReason = (typeof FALLBACK_REASONS)[number];
 
 export function fallbackReason(value: unknown): FallbackReason {

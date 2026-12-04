@@ -4,6 +4,7 @@
  */
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { useLocaleStore } from "@/i18n/store";
 import { providerFault } from "@/components/agent/chatProvider";
 import { PROVIDERS, type ProviderId } from "./catalog";
 import { ConnectionPanel } from "./ConnectionPanel";
@@ -100,14 +101,27 @@ describe("subscription contract (R-PRV-00 frontend)", () => {
       expect(screen.queryByRole("button", { name: /Save key/i })).toBeNull();
     });
 
-    it("shows the signed-in account when the probe reported one", () => {
+    it("shows the plan and never an address", () => {
       render(
         <ConnectionPanel
-          c={conn({ provider: "anthropic", facts: [{ k: "account", v: "user@example.com" }] })}
+          c={conn({ provider: "anthropic", facts: [{ k: "account", v: "user@example.com" }, { k: "plan", v: "Max" }] })}
           actions={stubActions()}
         />,
       );
-      expect(screen.getByText(/Signed in as user@example.com/)).toBeTruthy();
+      expect(screen.getByText(/Max/)).toBeTruthy();
+      expect(document.body.textContent).not.toContain("user@example.com");
+    });
+
+    it("a signed-in Cursor seat says its plan is not verified, never a guessed plan", () => {
+      const cursor = conn({ provider: "cursor", label: "Cursor", health: "live", enabled: true, facts: [{ k: "plan", v: "Pro" }] });
+      const { unmount } = render(<ConnectionPanel c={cursor} actions={stubActions()} />);
+      expect(screen.getByText("Plan not verified")).toBeTruthy();
+      expect(document.body.textContent).not.toContain("Pro");
+      unmount();
+      useLocaleStore.setState({ locale: "pt-BR" });
+      render(<ConnectionPanel c={cursor} actions={stubActions()} />);
+      expect(screen.getByText("Plano não verificado")).toBeTruthy();
+      useLocaleStore.setState({ locale: "en" });
     });
   });
 });
