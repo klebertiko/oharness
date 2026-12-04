@@ -25,6 +25,7 @@ const GROUPS: { title: MessageKey; rows: [string, MessageKey][] }[] = [
       ["Mod+Enter", "shell.keymap.runHarness"],
       ["Mod+S", "shell.keymap.saveHarness"],
       ["Mod+Shift+M", "shell.keymap.cycleMode"],
+      ["Mod+Shift+F", "shell.keymap.toggleFlow"],
       ["Shift+Tab", "shell.keymap.cyclePermission"],
     ],
   },

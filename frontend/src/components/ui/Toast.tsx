@@ -3,6 +3,8 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { X } from "lucide-react";
 import { useT } from "@/i18n/store";
 import { cn } from "@/lib/utils";
+import { useFlowDeferredStore } from "@/store/flowDeferredStore";
+import { useFlowStore } from "@/store/flowStore";
 
 export type ToastTone = "info" | "warn" | "fault";
 export interface ToastInput {
@@ -55,6 +57,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback(
     (toast: ToastInput) => {
+      // Under Flow, non-fault toasts wait in the deferred summary (S6). Faults stay immediate.
+      if (useFlowStore.getState().enabled && toast.tone !== "fault") {
+        useFlowDeferredStore.getState().defer({
+          title: toast.title,
+          body: toast.body,
+          tone: toast.tone === "warn" ? "warn" : "info",
+        });
+        return;
+      }
       const id = next.current++;
       setItems((current) => [...current, { ...toast, id }]);
       arm(id);

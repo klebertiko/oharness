@@ -7,6 +7,14 @@ export function clock(ms: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
+/**
+ * Minutes rounded for Flow's sober clock (ADR 0066 / S6). Never sub-second.
+ * Short finishes still report at least 1 minute so the UI does not invent 0.
+ */
+export function soberMinutes(ms: number): number {
+  return Math.max(1, Math.round(Math.max(0, ms) / 60_000));
+}
+
 /** Compact latency for the per-node and per-tool columns. */
 export function latency(ms: number): string {
   if (ms < 1000) return `${Math.round(ms)}ms`;

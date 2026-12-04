@@ -43,6 +43,7 @@ export function ThinkingStatus({
   action,
   elapsed = 0,
   tokens,
+  sober = false,
 }: {
   state?: NiloState;
   /** Fallback sentence when structured `action` is not used (e.g. waiting on the provider). */
@@ -53,11 +54,14 @@ export function ThinkingStatus({
   elapsed?: number;
   /** Run-wide running total (run.totals.tokens) — never a segment's own count. */
   tokens?: number;
+  /** Flow sober clock: no per-second digits, no rotating verb (S6). */
+  sober?: boolean;
 }) {
   const { t } = useI18n();
   const elapsedSec = Math.floor(elapsed / 1000);
   const verbs = VERBS[state] ?? VERBS.thinking ?? [];
-  const verb = verbs[Math.floor(elapsedSec / 3) % verbs.length];
+  const verb = sober ? (verbs[0] ?? "Working") : verbs[Math.floor(elapsedSec / 3) % verbs.length];
+  const timeLabel = sober ? t("flow.time.running") : formatElapsed(elapsedSec);
 
   const actionLine = (() => {
     if (!action) return undefined;
@@ -73,14 +77,14 @@ export function ThinkingStatus({
     action?.stepElapsedMs != null ? Math.floor(action.stepElapsedMs / 1000) : undefined;
 
   return (
-    <div role="status" className="flex items-center gap-3">
+    <div role="status" className="flex items-center gap-3" data-flow-sober={sober ? "on" : "off"}>
       <NiloSprite state={state} crop="face" cell={2} />
       <div className="min-w-0">
         <p className="text-title leading-5 text-ink">
           <span aria-hidden>{verb}…</span>
           <span className="sr-only">OHarness is working</span>{" "}
           <span aria-hidden className="font-mono text-body tabular-nums text-ink-mute">
-            {formatElapsed(elapsedSec)}
+            {timeLabel}
             {tokens !== undefined ? ` · ${fmtTokens(tokens)} tok` : ""}
             {stepSec !== undefined ? ` · ${t("chat.thinking.step", { time: formatElapsed(stepSec) })}` : ""}
           </span>

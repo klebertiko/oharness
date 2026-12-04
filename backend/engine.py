@@ -26,10 +26,13 @@ import uuid
 from collections import defaultdict, deque
 from typing import Any, AsyncIterator, Awaitable, Callable
 
+from dataclasses import replace as dc_replace
+
 from adapters import get_adapter, AdapterConfig
 from adapters.base import ProbeResult
 from adapters.cli_shared import reported_model
 from flow.advice import OutputTrail, advice_event, run_facts
+from flow.framing import attach_flow_extra, build_flow_extra, summarize_gates
 from flow.mode import FlowModeTracker
 from flow.policy import advise_facts
 from providers.resolution import (
@@ -467,6 +470,7 @@ async def execute_harness(
     order_index = {nid: i for i, nid in enumerate(order)}
     retry_by_gate = {e["source"]: e for e in retry_edges}
     gate_attempts: dict[str, int] = {}
+    gates_ready = summarize_gates(nodes)
 
     yield _sse(
         "run_start",
@@ -804,6 +808,7 @@ async def execute_harness(
         if execution_mode == "mock":
             adapter_name = "mock"
             adapter = get_adapter(adapter_name)
+            flow_extra = build_flow_extra(meta=data.get("goal"), ready=gates_ready)
             config = AdapterConfig(
                 adapter=adapter_name,
                 model=data.get("model", ""),
@@ -812,7 +817,7 @@ async def execute_harness(
                 system_prompt=data.get("systemPrompt", ""),
                 temperature=float(data.get("temperature", 0.7)),
                 max_tokens=int(data.get("maxTokens", 4096)),
-                extra={"node_type": node_type, "label": label},
+                extra=attach_flow_extra({"node_type": node_type, "label": label}, flow_extra),
             )
         else:
             # ── Provider failover — AC#1 (resolution) + AC#2/#3 (runtime) ──
@@ -863,6 +868,16 @@ async def execute_harness(
                     resolution_error = exc
                     break
                 failover_attempts.extend(resolve_rejects)
+                # Layer B framing (ADR 0066): meta from the node's goal when set.
+                flow_extra = build_flow_extra(meta=data.get("goal"), ready=gates_ready)
+                if flow_extra:
+                    candidate = dc_replace(
+                        candidate,
+                        config=dc_replace(
+                            candidate.config,
+                            extra=attach_flow_extra(candidate.config.extra, flow_extra),
+                        ),
+                    )
 
                 # ── Global budget enforcement — per candidate, before its
                 # adapter is ever invoked (SEC P2-4 re-review, 2026-09-15; see

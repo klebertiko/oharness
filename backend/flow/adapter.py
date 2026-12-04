@@ -1,7 +1,8 @@
 """FlowAdapter: decorates every AgentAdapter from get_adapter (ADR 0066).
 
 When Flow is on, the only allowed mutation of AdapterConfig is a suffix on
-`system_prompt` (layer A preamble). Permission, tools, ceilings and sampling
+`system_prompt` (layer A preamble, and layer B framing when selected and
+`config.extra["flow"]` carries meta). Permission, tools, ceilings and sampling
 are never read or written here. `probe` always passes through unchanged.
 """
 from __future__ import annotations
@@ -11,28 +12,38 @@ from typing import AsyncIterator
 
 from adapters.base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 
+from flow.framing import FRAMING_MARKER, framing_suffix
 from flow.governor import FlowState, current_state
+from flow.layers import includes_layer_a, includes_layer_b
 from flow.preamble import PREAMBLE_MARKER, choose_preamble
 
 
 def preamble_suffix(state: FlowState) -> str:
-    """Layer A text when Flow is on; empty when off."""
-    if not state.enabled:
+    """Layer A text when Flow is on and A is selected; empty otherwise."""
+    if not state.enabled or not includes_layer_a():
         return ""
     return choose_preamble().text
 
 
 def apply_flow_to_config(config: AdapterConfig, state: FlowState) -> AdapterConfig:
-    """Return a config with at most one system_prompt preamble suffix when Flow is on."""
+    """Return a config with at most the selected Flow prompt suffixes."""
     if not state.enabled:
         return config
-    suffix = preamble_suffix(state)
-    if not suffix:
-        return config
     base = config.system_prompt or ""
-    if PREAMBLE_MARKER in base:
-        return config  # already applied (broker/subagent may append after us)
-    joined = f"{base}\n\n{suffix}" if base else suffix
+    parts: list[str] = []
+    if includes_layer_a() and PREAMBLE_MARKER not in base:
+        a = preamble_suffix(state)
+        if a:
+            parts.append(a)
+    if includes_layer_b() and FRAMING_MARKER not in base:
+        flow = (config.extra or {}).get("flow")
+        b = framing_suffix(flow if isinstance(flow, dict) else None)
+        if b:
+            parts.append(b)
+    if not parts:
+        return config
+    joined_suffix = "\n\n".join(parts)
+    joined = f"{base}\n\n{joined_suffix}" if base else joined_suffix
     return replace(config, system_prompt=joined)
 
 

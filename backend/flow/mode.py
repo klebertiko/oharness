@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from flow.governor import FlowState, current_state
+from flow.layers import selected_layer_names
 from flow.preamble import PREAMBLE_VERSION, choose_preamble
 
+# Kept for existing tests that compare payload layers to the A-only arm.
 FLOW_LAYERS_A: tuple[str, ...] = ("A",)
 
 
@@ -18,13 +20,14 @@ def flow_mode_payload(state: FlowState | None = None) -> dict:
             "paraphrase": None,
             "version": PREAMBLE_VERSION,
         }
-    choice = choose_preamble()
+    layers = list(selected_layer_names())
+    choice = choose_preamble() if "A" in layers else None
     return {
         "on": True,
         "epoch": int(s.epoch),
-        "layers": list(choice.layers),
-        "paraphrase": int(choice.index),
-        "version": choice.version,
+        "layers": layers,
+        "paraphrase": int(choice.index) if choice is not None else None,
+        "version": choice.version if choice is not None else PREAMBLE_VERSION,
     }
 
 

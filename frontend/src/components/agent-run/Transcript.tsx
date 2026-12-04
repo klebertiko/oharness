@@ -2,23 +2,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ROLE_ICON, ROLE_VAR } from "@/lib/roles";
 import { useI18n } from "@/i18n/store";
-import { Badge, type BadgeTone } from "@/components/ui";
+import { Badge, Button, type BadgeTone } from "@/components/ui";
 import { pickChatProvider } from "@/components/agent/chatProvider";
 import { useChatProviderStore } from "@/store/chatProviderStore";
 import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import css from "./agentRun.module.css";
 import { SubagentTree } from "./SubagentTree";
 import { TurnDiffPanel } from "./TurnDiffPanel";
-import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens, tokensPerSec as fmtTokPerSec } from "./format";
+import { clock, latency as fmtLatency, paragraphs, soberMinutes, tokens as fmtTokens, tokensPerSec as fmtTokPerSec } from "./format";
 import { groupActivity, segmentActivity, summarizeGroup } from "./activity";
 import { Gate } from "./Gate";
 import { ToolCard } from "./ToolCard";
 import { ToolOutput } from "./ToolOutput";
 import { useActiveRunStore } from "@/store/activeRunStore";
+import { useFlowStore } from "@/store/flowStore";
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { connectionLabel, isPinnedMismatch } from "./pinnedConnection";
 import { rollupTotals, type TokenSource } from "./rollup";
-import type { Block, RunState, Segment, ToolCall } from "./types";
+import type { Block, FlowAdviceMark, FlowModeMark, RunState, Segment, ToolCall } from "./types";
 
 type Translate = ReturnType<typeof useI18n>["t"];
 
@@ -191,23 +192,36 @@ function ToolRow({ call, transcriptRunId }: { call: ToolCall; transcriptRunId: s
 }
 
 /* ── Reasoning ─────────────────────────────────────────────────────────────
-   Kept, but kept quiet: a thin rule, muted ink, and collapsed to a single line
-   once the node has finished. Reasoning matters while it is happening and is
-   clutter afterwards. */
-function Reasoning({ text, done }: { text: string; done: boolean }) {
+   Kept quiet: thin rule, muted ink. Finished nodes collapse to a toggle.
+   Under Flow (S7 / ADR 0066 decision 7): collapsed by default even while
+   streaming — presentation only; the reducer still keeps every chunk. */
+function Reasoning({
+  text,
+  done,
+  collapseDefault = false,
+}: {
+  text: string;
+  done: boolean;
+  /** When true (Flow on), stay closed until the person opens it. */
+  collapseDefault?: boolean;
+}) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const show = open || !done;
+  const show = open || (!collapseDefault && !done);
+  const label = collapseDefault ? t("flow.reason.toggle") : done ? "thought" : "thinking";
   return (
     <div className="mt-1.5">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         onClick={() => setOpen((v) => !v)}
-        disabled={!done}
-        className="t-meta flex items-center gap-1.5 text-ink-mute disabled:cursor-default hover:text-ink-mute"
+        disabled={!collapseDefault && !done}
+        aria-expanded={show}
+        className="t-meta h-auto justify-start gap-1.5 px-0 text-ink-mute hover:bg-transparent hover:text-ink-mute disabled:cursor-default"
       >
-        <span aria-hidden>{done ? (open ? "▾" : "▸") : "▾"}</span>
-        {done ? "thought" : "thinking"}
-      </button>
+        <span aria-hidden>{done || collapseDefault ? (show ? "▾" : "▸") : "▾"}</span>
+        {label}
+      </Button>
       {show && (
         <p
           className={`t-body mt-1 border-l pl-2.5 text-ink-mute ${css.prose}`}
@@ -217,6 +231,50 @@ function Reasoning({ text, done }: { text: string; done: boolean }) {
           {!done && <span className={css.caret} />}
         </p>
       )}
+    </div>
+  );
+}
+
+function FlowModeMarks({ marks }: { marks: FlowModeMark[] }) {
+  const { t } = useI18n();
+  if (!marks.length) return null;
+  return (
+    <div className="mb-2 flex max-w-full flex-wrap gap-1" data-flow-marks="mode">
+      {marks.map((m, i) => {
+        const base = m.on ? t("flow.mode.on") : t("flow.mode.off");
+        const layers =
+          m.on && m.layers.length > 0 ? ` · ${t("flow.mode.layers", { layers: m.layers.join(" · ") })}` : "";
+        return (
+          <RunChip key={`flow-mode-${i}-${m.epoch}`} tone={m.on ? "signal" : "neutral"}>
+            {`${base}${layers}`}
+          </RunChip>
+        );
+      })}
+    </div>
+  );
+}
+
+function FlowAdviceList({ items, labelOf }: { items: FlowAdviceMark[]; labelOf: (id: string) => string }) {
+  const { t } = useI18n();
+  if (!items.length) return null;
+  return (
+    <div className="mb-2 space-y-1" data-flow-marks="advice">
+      <p className="t-meta text-ink-mute">{t("flow.advice.label")}</p>
+      <ul className="flex flex-col gap-1">
+        {items.map((a, i) => (
+          <li
+            key={`flow-advice-${i}-${a.nodeId}`}
+            className="rounded-control border border-line-soft px-2 py-1.5"
+          >
+            <p className="t-meta text-ink">
+              <span className="text-ink-mute">{labelOf(a.nodeId) || a.nodeId}</span>
+              {" · "}
+              <span>{a.action}</span>
+              {a.reason ? ` — ${a.reason}` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -279,9 +337,21 @@ function ToolRun({ calls, runId }: { calls: ToolCall[]; runId: string | null }) 
   );
 }
 
-function BlockView({ block, streaming, runId }: { block: Block; streaming: boolean; runId: string | null }) {
+function BlockView({
+  block,
+  streaming,
+  runId,
+  collapseReason = false,
+}: {
+  block: Block;
+  streaming: boolean;
+  runId: string | null;
+  collapseReason?: boolean;
+}) {
   if (block.kind === "tool") return <ToolRow call={block.call} transcriptRunId={runId} />;
-  if (block.kind === "reason") return <Reasoning text={block.text} done={!streaming} />;
+  if (block.kind === "reason") {
+    return <Reasoning text={block.text} done={!streaming} collapseDefault={collapseReason} />;
+  }
   const paras = paragraphs(block.text);
   return (
     <div className="mt-1.5 space-y-2">
@@ -303,6 +373,7 @@ function SegmentView({
   onResolve,
   runId,
   labelOf,
+  collapseReason = false,
 }: {
   segment: Segment;
   first: boolean;
@@ -310,6 +381,7 @@ function SegmentView({
   onResolve: (decision: "approve" | "reject", note: string) => void;
   runId: string | null;
   labelOf: (nodeId: string) => string;
+  collapseReason?: boolean;
 }) {
   const { t, number } = useI18n();
   const Icon = ROLE_ICON[segment.type] ?? ROLE_ICON.agent;
@@ -409,7 +481,13 @@ function SegmentView({
                 runId={runId}
               />
             ) : (
-              <BlockView key={`b-${i}`} block={item} streaming={running && i === lastItemIndex} runId={runId} />
+              <BlockView
+                key={`b-${i}`}
+                block={item}
+                streaming={running && i === lastItemIndex}
+                runId={runId}
+                collapseReason={collapseReason}
+              />
             ),
           )}
 
@@ -531,11 +609,19 @@ const TOKEN_SOURCE_COPY: Record<TokenSource, { label: string; title: string }> =
 };
 
 function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
-  const { t } = useI18n();
+  const { t, plural } = useI18n();
+  const flowOn = useFlowStore((s) => s.enabled);
   if (!run.startedAt) return null; // nothing has run yet — no honest total to show
   const totals = rollupTotals(run, elapsed);
   const copy = TOKEN_SOURCE_COPY[totals.tokenSource];
-  const pulsing = totals.tokenSource === "live";
+  // Under Flow: no pulse, no per-second clock (S6).
+  const pulsing = !flowOn && totals.tokenSource === "live";
+  const elapsedValue =
+    totals.elapsedState === "running" && flowOn
+      ? t("flow.time.running")
+      : totals.elapsedState !== "unrecorded" && flowOn
+        ? plural("flow.time.minutes", soberMinutes(totals.elapsedMs ?? 0))
+        : clock(totals.elapsedMs ?? 0);
   return (
     <div className="mb-2 flex flex-wrap items-center divide-x divide-line-soft border-b border-line-soft pb-2">
       {totals.elapsedState === "unrecorded" ? (
@@ -547,7 +633,7 @@ function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
           <span className="text-ink-mute">duration</span>
         </span>
       ) : (
-        <Metric value={clock(totals.elapsedMs ?? 0)} unit="elapsed" />
+        <Metric value={elapsedValue} unit={flowOn ? "" : "elapsed"} />
       )}
       <Metric value={fmtTokens(totals.tokens)} unit="tok" />
       {totals.firstTokenMs != null ? (
@@ -805,6 +891,10 @@ export function Transcript({
     () => run.plan.filter((s) => s.state === "done" || s.state === "error"),
     [run.plan]
   );
+  const flowOn = useFlowStore((s) => s.enabled);
+  /** Collapse reason when Flow is on now, or when this journal recorded Flow on (S7). */
+  const collapseReason =
+    flowOn || run.flowModes.some((m) => m.on);
 
   /* Follow the stream, but stop following the moment someone scrolls up — a
      transcript that yanks you back to the bottom while you are reading is a
@@ -857,6 +947,9 @@ export function Transcript({
         </div>
       )}
 
+      <FlowModeMarks marks={run.flowModes} />
+      <FlowAdviceList items={run.flowAdvice} labelOf={labelOf} />
+
       <RunRollup run={run} elapsed={elapsed} />
       {run.routeDecision && <RouteDecisionProvenance decision={run.routeDecision} />}
       <SubagentTree runId={run.runId} runLive={run.status === "running" || run.status === "starting"} status={run.status} subagents={run.subagents} />
@@ -876,6 +969,7 @@ export function Transcript({
           onResolve={onResolve}
           runId={run.runId}
           labelOf={labelOf}
+          collapseReason={collapseReason}
         />
       ))}
 

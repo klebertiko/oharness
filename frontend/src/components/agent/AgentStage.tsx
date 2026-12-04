@@ -40,7 +40,6 @@ import { RunDetailRegion, RunDetailToggle } from "@/components/agent-run/RunDeta
 import { SubagentToggle } from "@/components/agent/SubagentToggle";
 import { useSubagentStore } from "@/store/subagentStore";
 import { ToolHooksButton } from "@/components/agent/ToolHooksSheet";
-import { FlowToggle } from "@/components/agent-run/FlowToggle";
 import { RunBudgetField } from "@/components/agent-run/RunBudgetField";
 import { useT } from "@/i18n/store";
 import { useRunStream } from "@/components/agent-run/useRunStream";
@@ -51,12 +50,15 @@ import { useProviderStore } from "@/components/providers/providerStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
+import { useFlowAbProxyStore } from "@/store/flowAbProxyStore";
 import { NO_HARNESS, type ThreadHarness } from "@/lib/chatHarness";
 import { useChatHarness } from "./useChatHarness";
 import { canForkForHarness, useThreadStore } from "@/store/threadStore";
 import { contextTurns } from "./conversationTurns";
 import { Button, KbdChord, Notice } from "@/components/ui";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
+import { useFlowStore } from "@/store/flowStore";
+import { useFlowDeferredStore } from "@/store/flowDeferredStore";
 
 /* Hallmark · genre: modern-minimal editorial workspace
    macrostructure: Quiet Desk · design-system: design.md · designed-as-app */
@@ -265,6 +267,17 @@ export function AgentStage() {
   // A queue restored after a reload waits for a person, exactly like one behind a stopped turn.
   const queueRestored = useMessageQueueStore((state) => Boolean(state.pausedThreads[queueKey]));
   const [queueNotice, setQueueNotice] = useState<string | null>(null);
+  const flowOn = useFlowStore((s) => s.enabled);
+  const deferNotice = useFlowDeferredStore((s) => s.defer);
+  /** Queue warnings are non-blocking: under Flow they wait in the deferred chip (S6). */
+  const showQueueNotice = (text: string) => {
+    if (useFlowStore.getState().enabled) {
+      deferNotice({ title: text, tone: "warn" });
+      setQueueNotice(null);
+      return;
+    }
+    setQueueNotice(text);
+  };
   // A queue warning describes the text that was refused; it goes when that text, or the conversation, changes.
   useEffect(() => { setQueueNotice(null); }, [instruction, queueKey]);
 
@@ -297,8 +310,8 @@ export function AgentStage() {
     if (canQueue) {
       // A turn is running: the message waits, visibly, and runs after it.
       const refusal = queueRefusal(queueKey, instruction);
-      if (refusal === "full") setQueueNotice(t("chat.queue.full", { n: MAX_QUEUED }));
-      else if (refusal === "long") setQueueNotice(t("chat.queue.long", { n: MAX_QUEUED_CHARS }));
+      if (refusal === "full") showQueueNotice(t("chat.queue.full", { n: MAX_QUEUED }));
+      else if (refusal === "long") showQueueNotice(t("chat.queue.long", { n: MAX_QUEUED_CHARS }));
       else if (useMessageQueueStore.getState().enqueue(queueKey, instruction)) { setQueueNotice(null); setInstruction(""); }
       return;
     }
@@ -383,7 +396,7 @@ ${text}` : text);
   const sendNextQueued = () => {
     if (!activeThreadId || live) return; // one turn at a time
     // Taking the message and then failing to send it would lose it: with no provider it stays queued.
-    if (!provider) { setQueueNotice(t("chat.queue.noProvider")); return; }
+    if (!provider) { showQueueNotice(t("chat.queue.noProvider")); return; }
     const next = useMessageQueueStore.getState().takeNext(activeThreadId);
     if (next) send(next.text, next.text, undefined, true);
   };
@@ -403,6 +416,24 @@ ${text}` : text);
   const queuePaused = !live && (queueRestored || (runInCurrentChat && (run.status === "error" || run.status === "stopped")));
 
   const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
+  // Flow A/B proxies (S10): how long a waiting Gate sat before the person acted,
+  // and each operator stop. No-ops unless an A/B session is active.
+  const gateSince = useRef<number | null>(null);
+  useEffect(() => {
+    if (!gateSeg) gateSince.current = null;
+    else if (gateSince.current === null) gateSince.current = Date.now();
+  }, [gateSeg]);
+  const resolveGateTimed = (...args: Parameters<typeof resolveGate>) => {
+    if (gateSince.current !== null) {
+      void useFlowAbProxyStore.getState().recordTimeToFirstAction({ wait_ms: Math.max(0, Date.now() - gateSince.current) });
+      gateSince.current = null;
+    }
+    return resolveGate(...args);
+  };
+  const stopRun = () => {
+    void useFlowAbProxyStore.getState().recordInterruption({ reason: "operator_stop" });
+    stop();
+  };
   // Live action line: only what `run.plan[cursor]` actually carries. No harness
   // → wait on the provider; with a harness → node / phase / tool / step clock.
   const liveAction = enabled ? liveActionParts(run.plan[run.cursor], Date.now()) : undefined;
@@ -528,12 +559,23 @@ ${text}` : text);
 
             {live && runInCurrentChat && (
               <div className="flex flex-col gap-1">
+                {flowOn && runOwner.current?.instruction && (
+                  <div
+                    className="oh-flow-goal sticky top-0 z-10 mb-2 border-b border-line-soft bg-sub-000 px-1 py-2"
+                    data-flow-goal="on"
+                  >
+                    <p className="t-meta text-ink-mute">{t("flow.goal.label")}</p>
+                    <p className="t-body wrap-anywhere text-ink">{runOwner.current.instruction}</p>
+                  </div>
+                )}
+                <div className={flowOn && live ? "oh-flow-active-run rounded-control border border-signal px-2 py-2" : undefined}>
                 <ThinkingStatus
                   state={gateSeg ? "waiting" : "thinking"}
                   detail={enabled ? undefined : t("chat.thinking.waitingProvider")}
                   action={liveAction}
                   elapsed={elapsed}
                   tokens={run.totals.tokens}
+                  sober={flowOn}
                 />
                 {liveAnswer && (
                   <div role="region" aria-label="Live answer" className="mt-3">
@@ -542,9 +584,10 @@ ${text}` : text);
                 )}
                 {gateSeg && (
                   <div className="mt-2">
-                    <Gate segment={gateSeg} onResolve={resolveGate} />
+                    <Gate segment={gateSeg} onResolve={resolveGateTimed} />
                   </div>
                 )}
+                </div>
               </div>
             )}
 
@@ -586,7 +629,7 @@ ${text}` : text);
 
             {showStageDetailControl && showRunDetail && (
               <RunDetailRegion id={stageDetailId}>
-                <Transcript run={run} onResolve={resolveGate} elapsed={elapsed} />
+                <Transcript run={run} onResolve={resolveGateTimed} elapsed={elapsed} />
               </RunDetailRegion>
             )}
 
@@ -645,7 +688,6 @@ ${text}` : text);
             <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
             <WorkspacePicker />
             {enabled && workspace?.rootPath && <WorktreeToggle disabled={live} />}
-            {enabled && <FlowToggle />}
             <RunBudgetField />
             <ToolHooksButton />
             </fieldset>
@@ -663,7 +705,7 @@ ${text}` : text);
               <>
                 <Button size="lg" disabled={!canQueue} onClick={onStart} aria-label="Queue message"
                   title={canQueue ? "Queue this message to run after the current turn" : "Type a message to queue it"}>Queue</Button>
-                <Button iconOnly size="lg" onClick={stop} aria-label="Stop run" title="Stop run" icon={<Square size={11} strokeWidth={2} fill="currentColor" aria-hidden />} />
+                <Button iconOnly size="lg" onClick={stopRun} aria-label="Stop run" title="Stop run" icon={<Square size={11} strokeWidth={2} fill="currentColor" aria-hidden />} />
               </>
             ) : (
               <Button

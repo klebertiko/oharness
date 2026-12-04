@@ -200,6 +200,30 @@ export interface RouteDecision {
   latencyMs: number | null;
 }
 
+/** One `flow_mode` SSE mark (ADR 0066 / S7) — which calls ran under Flow. */
+export interface FlowModeMark {
+  on: boolean;
+  epoch: number;
+  layers: string[];
+  paraphrase: number | null;
+  version: string;
+}
+
+/** One `flow_advice` evidence event from #336 — never a gate (ADR 0065 / S7). */
+export interface FlowAdviceMark {
+  nodeId: string;
+  action: string;
+  reason: string;
+  takesStep: boolean;
+  authority: string;
+  facts?: {
+    stop?: boolean;
+    unsafe?: boolean;
+    goal_met?: boolean;
+    repeated?: boolean;
+  };
+}
+
 export interface RunState {
   runId: string | null;
   status: RunStatus;
@@ -244,6 +268,10 @@ export interface RunState {
   compactions: { beforeTokens: number; afterTokens: number }[];
   /** What the turn changed in the workspace (`turn_diff`), if anything. */
   turnDiff: TurnDiff | null;
+  /** `flow_mode` events in arrival order (S7). Empty on legacy runs that never emitted one. */
+  flowModes: FlowModeMark[];
+  /** `flow_advice` evidence in arrival order (S7). Never drives gates. */
+  flowAdvice: FlowAdviceMark[];
 }
 
 export interface RunEvent {

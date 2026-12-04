@@ -49,3 +49,6 @@ __pycache__/
 /artifacts/
 frontend/.e2e-out/
 frontend/next-env.d.ts
+
+# Flow A/B runner output (scripts/flow_ab.py)
+.flow-ab/

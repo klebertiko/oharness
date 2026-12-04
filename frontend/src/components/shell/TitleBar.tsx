@@ -4,6 +4,7 @@ import { PanelLeft, Plus, Search } from "lucide-react";
 import { useT } from "@/i18n/store";
 import { Button, KbdChord } from "@/components/ui";
 import { Mark } from "./Mark";
+import { FlowSwitch } from "./FlowSwitch";
 import { RAIL_COLLAPSED, useShellStore } from "./shellStore";
 import { chordCaps, useIsMac } from "./keys";
 
@@ -40,6 +41,8 @@ interface Props {
   clusterWidth?: number | "auto";
   /** Project or session after the destination. */
   breadcrumb?: string;
+  /** Local engine reachable — Flow switch disables with a reason when false. */
+  backendOk?: boolean;
 }
 
 function useTauriWindow() {
@@ -93,6 +96,7 @@ export function TitleBar({
   onNewSession,
   clusterWidth,
   breadcrumb,
+  backendOk = false,
 }: Props) {
   const t = useT();
   const mac = useIsMac();
@@ -169,7 +173,8 @@ export function TitleBar({
         {running && <span role="status" className="t-body shrink-0 text-ink-mute">{t("shell.title.working")}</span>}
       </div>
 
-      <div data-tauri-drag-region className="flex flex-none items-center px-3">
+      <div data-tauri-drag-region className="flex flex-none items-center gap-2 px-3">
+        <FlowSwitch available={backendOk} />
         <button
           type="button"
           onClick={onOpenPalette}
