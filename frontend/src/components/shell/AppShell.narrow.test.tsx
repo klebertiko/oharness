@@ -32,7 +32,7 @@ const renderShell = (right: React.ReactNode = <div>Node settings</div>) =>
   );
 
 beforeEach(() => {
-  useShellStore.setState({ dockOpen: true, dockSuppressed: false, dockWidth: 420, sidebar: "open", sidebarWidth: 280, hydrated: true });
+  useShellStore.setState({ dockOpen: true, dockSuppressed: false, dockWidth: 420, sidebar: "open", sidebarWidth: 336, hydrated: true });
 });
 afterEach(() => {
   cleanup();
@@ -47,6 +47,13 @@ it("on a wide window the dock is a column anchored to the right, not a centered 
   expect(dock).toBeTruthy();
   expect(dock?.className).toContain("border-l");
   expect(screen.getByText("Node settings")).toBeTruthy();
+});
+
+it("with content in the right panel, the list folds into the strip and the center keeps the room", () => {
+  setWidth(1440);
+  renderShell();
+  expect(document.getElementById("oh-sidebar")?.style.width).toBe("72px");
+  expect(document.querySelector(".oh-peek")).toBeTruthy();
 });
 
 it("when the center cannot keep its minimum, the dock anchors to the right edge", () => {

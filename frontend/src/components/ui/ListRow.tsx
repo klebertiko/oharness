@@ -71,7 +71,7 @@ export function ListRow({
     >
       {leading && <span className="inline-flex flex-none text-fg-3">{leading}</span>}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-title truncate text-inherit">{title}</span>
+        <span className="t-heading truncate text-inherit">{title}</span>
         {prose && <span className="t-body truncate text-fg-3">{prose}</span>}
         {meta && <span className="t-code truncate text-fg-3">{meta}</span>}
       </span>

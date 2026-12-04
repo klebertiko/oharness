@@ -23,7 +23,7 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-start gap-(--gap-2) rounded-panel border border-dashed border-border-2 px-(--pad-4) py-(--pad-4)", className)}>
       {icon && <span className="text-fg-3">{icon}</span>}
-      <p className="t-title text-fg-1">{title}</p>
+      <p className="t-heading text-fg-1">{title}</p>
       {children && <p className="max-w-[56ch] t-body text-fg-3">{children}</p>}
       {action}
     </div>

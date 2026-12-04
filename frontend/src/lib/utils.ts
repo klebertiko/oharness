@@ -7,11 +7,11 @@ import { extendTailwindMerge } from "tailwind-merge";
 const twMerge = extendTailwindMerge({
   extend: {
     theme: {
-      spacing: ["control-sm", "control-md", "control-lg", "control-touch", "titlebar", "statusbar", "panelhead", "rail"],
+      spacing: ["control-xs", "control-sm", "control-md", "control-lg", "control-touch", "titlebar", "statusbar", "panelhead", "rail"],
       radius: ["control", "panel", "float", "composer", "hero"],
     },
     classGroups: {
-      "font-size": [{ text: ["meta", "label", "caption", "body", "ui", "title", "heading", "reading", "transcript", "code", "display"] }],
+      "font-size": [{ text: ["meta", "label", "caption", "body", "ui", "title", "heading", "reading", "transcript", "code", "display", "hero"] }],
     },
   },
 });

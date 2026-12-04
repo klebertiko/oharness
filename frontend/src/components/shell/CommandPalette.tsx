@@ -75,7 +75,7 @@ function Row({
     >
       <span className="h-3.5 w-0.5 flex-none rounded-none" style={{ background: command.role ?? (active ? "var(--signal)" : "transparent") }} aria-hidden />
       <Icon size={14} strokeWidth={1.6} absoluteStrokeWidth aria-hidden className={cn("flex-none", active ? "text-ink" : "text-ink-mute")} />
-      <span className="t-title min-w-0 flex-1 truncate text-ink">
+      <span className="t-body min-w-0 flex-1 truncate text-ink">
         <Highlight text={command.label} hits={hits} />
       </span>
       {command.meta && <span className="t-meta flex-none text-ink-mute">{command.meta}</span>}
@@ -146,7 +146,7 @@ export function CommandPalette({ open, commands, onClose }: { open: boolean; com
           placeholder={t("shell.palette.placeholder")}
           /* The tick to the left marks focus inside this context; a ring around
              the only field in a modal would say what is already known. */
-          className="t-title h-full min-w-0 flex-1 bg-transparent text-ink outline-hidden focus-visible:outline-hidden placeholder:text-ink-mute"
+          className="text-heading h-full min-w-0 flex-1 bg-transparent text-ink outline-hidden focus-visible:outline-hidden placeholder:text-ink-mute"
         />
       </div>
 

@@ -6,6 +6,7 @@ import {
   SIDEBAR_MAX,
   SIDEBAR_MIN,
   SIDEBAR_OPEN,
+  SIDEBAR_RAIL,
   clamp,
   cycleSidebar,
   dockDrag,
@@ -31,7 +32,7 @@ const LEGACY_KEY = "oh.shell.v8";
 export const LEFT_MIN = SIDEBAR_MIN;
 export const LEFT_MAX = SIDEBAR_MAX;
 export const LEFT_DEFAULT = SIDEBAR_OPEN;
-export const RAIL_COLLAPSED = 56;
+export const RAIL_COLLAPSED = SIDEBAR_RAIL;
 export const RIGHT_MIN = DOCK_MIN;
 export const RIGHT_MAX = DOCK_MAX;
 

@@ -14,18 +14,21 @@ import { navigate } from "./routes";
 import { listSessions } from "./sessions";
 import { startSession } from "./commands";
 import { SessionRow, groupByRecency } from "./SessionRow";
+import { SIDEBAR_RAIL } from "./frame";
 import { useShellStore, type RailSection } from "./shellStore";
 
-type Variant = "open" | "rail" | "drawer";
+type Variant = "open" | "rail" | "drawer" | "list";
 
-const DESTINATIONS: { id: RailSection; label: MessageKey; icon: LucideIcon; chord?: string }[] = [
+type Destination = { id: RailSection; label: MessageKey; icon: LucideIcon; chord?: string };
+
+const DESTINATIONS: Destination[] = [
   { id: "chats", label: "shell.rail.chats", icon: MessagesSquare, chord: "Alt+1" },
   { id: "forja", label: "shell.rail.forja", icon: Hammer, chord: "Alt+2" },
   { id: "studio", label: "shell.rail.studio", icon: Boxes, chord: "Alt+3" },
   { id: "plugins", label: "shell.nav.plugins", icon: Puzzle, chord: "Alt+4" },
 ];
 
-const FOOTER: { id: RailSection; label: MessageKey; icon: LucideIcon; chord?: string }[] = [
+const FOOTER: Destination[] = [
   { id: "providers", label: "shell.rail.providers", icon: Plug },
   { id: "settings", label: "shell.nav.settings", icon: Settings, chord: "Alt+5" },
 ];
@@ -36,50 +39,101 @@ function go(section: RailSection) {
 }
 
 /**
- * The one sidebar. Top to bottom: New session, the destinations, the sessions
- * (search, grouped by recency, archived folded at the end) and, at the foot,
- * Providers and Settings. The icon strip keeps New session and every destination.
+ * The left of the frame, in two columns. The icon strip names every
+ * destination under its icon and stays on screen; the list beside it holds
+ * New session and the sessions (search, grouped by recency, archived folded at
+ * the end). `rail` is the strip alone, with New session at its top; `list` is
+ * the list alone, for the hover peek beside the strip.
  */
 export function Sidebar({ variant }: { variant: Variant }) {
+  if (variant === "list") return <SessionPanel />;
+  const rail = variant === "rail";
+  return (
+    <div className="flex h-full min-h-0">
+      <IconStrip withNew={rail} />
+      {!rail && <SessionPanel />}
+    </div>
+  );
+}
+
+function IconStrip({ withNew }: { withNew: boolean }) {
   const t = useT();
   const mac = useIsMac();
   const section = useShellStore((s) => s.section);
-  const rail = variant === "rail";
-
   return (
-    <div className={cn("flex h-full min-h-0 flex-col", rail ? "items-center px-1" : "px-2")}>
-      <div className={cn("flex-none pt-2", rail ? "w-full" : "pb-1")}>
+    <div className="flex h-full min-h-0 flex-none flex-col items-center gap-1 py-2" style={{ width: SIDEBAR_RAIL }}>
+      {withNew && (
         <Button
-          variant={rail ? "ghost" : "secondary"}
-          size="md"
-          iconOnly={rail}
-          icon={<Plus size={16} aria-hidden />}
+          variant={section === "chats" ? "primary" : "secondary"}
+          size="lg"
+          iconOnly
+          icon={<Plus size={18} aria-hidden />}
           aria-label={t("shell.sessions.new")}
           title={t("shell.sidebar.tooltip", { action: t("shell.sessions.new"), keys: chordCaps("Mod+N", mac).join("+") })}
-          className={rail ? undefined : "w-full justify-start"}
+          className="mb-1"
           onClick={() => startSession()}
-        >
-          {rail ? null : t("shell.sessions.new")}
-        </Button>
-      </div>
-
-      <nav aria-label={t("shell.rail.destinations")} className={cn("flex flex-none flex-col gap-px", rail ? "w-full items-center pt-1" : "py-1")}>
+        />
+      )}
+      <nav aria-label={t("shell.rail.destinations")} className="flex flex-col items-center gap-1">
         {DESTINATIONS.map((item) => (
-          <DestButton key={item.id} {...item} active={section === item.id} rail={rail} mac={mac} onClick={() => go(item.id)} />
+          <StripItem key={item.id} {...item} active={section === item.id} mac={mac} />
         ))}
       </nav>
-
-      {rail ? <div className="min-h-0 flex-1" /> : <SessionList />}
-
-      <nav
-        aria-label={t("shell.nav.utilities")}
-        className={cn("flex flex-none flex-col gap-px border-t border-line-soft", rail ? "w-full items-center py-1" : "py-2")}
-      >
+      <div className="min-h-0 flex-1" />
+      <nav aria-label={t("shell.nav.utilities")} className="flex flex-col items-center gap-1">
         {FOOTER.map((item) => (
-          <DestButton key={item.id} {...item} active={section === item.id} rail={rail} mac={mac} onClick={() => go(item.id)} />
+          <StripItem key={item.id} {...item} active={section === item.id} mac={mac} />
         ))}
       </nav>
     </div>
+  );
+}
+
+function StripItem({ id, label, icon: Icon, chord, active, mac }: Destination & { active: boolean; mac: boolean }) {
+  const t = useT();
+  const name = t(label);
+  const hint = chord ? chordCaps(chord, mac).join("+") : undefined;
+  return (
+    <Button
+      variant="ghost"
+      aria-current={active ? "page" : undefined}
+      title={hint ? `${name} · ${hint}` : undefined}
+      onClick={() => go(id)}
+      className={cn(
+        "h-auto w-16 px-0.5 pt-1.5 pb-1 font-normal max-sm:h-auto pointer-coarse:h-auto",
+        active ? "bg-sub-300 text-ink hover:bg-sub-300" : "text-ink-mute",
+      )}
+    >
+      <span className="flex w-15 flex-col items-center gap-1">
+        <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden className={active ? "text-signal-text" : undefined} />
+        <span className={cn("max-w-full truncate text-meta", active && "font-medium")}>{name}</span>
+      </span>
+    </Button>
+  );
+}
+
+/** New session and the session list. New session is the primary action only on Chats, so each screen keeps one. */
+function SessionPanel() {
+  const t = useT();
+  const mac = useIsMac();
+  const section = useShellStore((s) => s.section);
+  return (
+    <section aria-labelledby="oh-sessions-title" className="flex h-full min-h-0 min-w-0 flex-1 flex-col border-l border-line-soft px-2">
+      <div className="flex flex-none flex-col gap-2 px-1 pt-3 pb-2">
+        <h2 id="oh-sessions-title" className="t-heading text-ink">{t("shell.sessions.title")}</h2>
+        <Button
+          variant={section === "chats" ? "primary" : "secondary"}
+          size="md"
+          icon={<Plus size={16} aria-hidden />}
+          title={t("shell.sidebar.tooltip", { action: t("shell.sessions.new"), keys: chordCaps("Mod+N", mac).join("+") })}
+          className="w-full justify-start"
+          onClick={() => startSession()}
+        >
+          {t("shell.sessions.new")}
+        </Button>
+      </div>
+      <SessionList />
+    </section>
   );
 }
 
@@ -141,7 +195,7 @@ function SessionList() {
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col border-t border-line-soft pt-2">
+    <div className="flex min-h-0 flex-1 flex-col">
       {shown.length > 0 && (
         <div className="flex-none px-0.5 pb-1">
           <Input
@@ -165,7 +219,7 @@ function SessionList() {
           <nav ref={listRef} aria-label={t("chat.threads.navAria")} onKeyDown={onKeyDown} className="flex flex-col">
             {groups.map(({ label, items }) => (
               <section key={label} aria-label={t(label)} className="pt-2">
-                <h2 className="px-2 pb-1 text-meta font-medium text-ink-mute">{t(label)}</h2>
+                <h3 className="px-2 pb-1 text-meta font-medium text-ink-mute">{t(label)}</h3>
                 <ul className="flex flex-col gap-px">{items.map(row)}</ul>
               </section>
             ))}
@@ -181,43 +235,5 @@ function SessionList() {
         )}
       </div>
     </div>
-  );
-}
-
-function DestButton({
-  label,
-  icon: Icon,
-  chord,
-  active,
-  rail,
-  mac,
-  onClick,
-}: {
-  id: RailSection;
-  label: MessageKey;
-  icon: LucideIcon;
-  chord?: string;
-  active: boolean;
-  rail: boolean;
-  mac: boolean;
-  onClick: () => void;
-}) {
-  const t = useT();
-  const name = t(label);
-  const hint = chord ? chordCaps(chord, mac).join("+") : undefined;
-  return (
-    <Button
-      variant="ghost"
-      size="md"
-      iconOnly={rail}
-      icon={<Icon size={16} aria-hidden />}
-      aria-label={name}
-      aria-current={active ? "page" : undefined}
-      title={hint ? `${name} · ${hint}` : name}
-      onClick={onClick}
-      className={cn(rail ? undefined : "w-full justify-start", active && "bg-sub-200 text-ink")}
-    >
-      {rail ? null : <span className="truncate">{name}</span>}
-    </Button>
   );
 }

@@ -4,7 +4,7 @@ import { useT } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md" | "lg";
+export type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** primary = the one main action in a view; secondary = default; ghost = toolbars; danger = destructive. */
@@ -18,14 +18,17 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconOnly?: boolean;
 }
 
-/* Heights are control-sm/md/lg; narrow layouts raise every size to 36px and
-   a touch pointer to 44px (experience.md, Targets; ADR 0033). */
+/* Heights are control-xs/sm/md/lg (24/28/32/36); narrow layouts raise every
+   size to 36px and a touch pointer to 44px (experience.md, Targets; ADR 0033).
+   Labels use the interface face at 13 to 15px: Sora is for titles only. */
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-control-sm px-2 text-body max-sm:h-control-lg pointer-coarse:h-control-touch",
-  md: "h-control-md px-3 text-title max-sm:h-control-lg pointer-coarse:h-control-touch",
-  lg: "h-control-lg px-4 text-title pointer-coarse:h-control-touch",
+  xs: "h-control-xs px-1.5 text-ui max-sm:h-control-lg pointer-coarse:h-control-touch",
+  sm: "h-control-sm px-2 text-ui max-sm:h-control-lg pointer-coarse:h-control-touch",
+  md: "h-control-md px-3 text-body max-sm:h-control-lg pointer-coarse:h-control-touch",
+  lg: "h-control-lg px-4 text-heading pointer-coarse:h-control-touch",
 };
 const SQUARE: Record<ButtonSize, string> = {
+  xs: "w-control-xs px-0 max-sm:w-control-lg pointer-coarse:w-control-touch",
   sm: "w-control-sm px-0 max-sm:w-control-lg pointer-coarse:w-control-touch",
   md: "w-control-md px-0 max-sm:w-control-lg pointer-coarse:w-control-touch",
   lg: "w-control-lg px-0 pointer-coarse:w-control-touch",

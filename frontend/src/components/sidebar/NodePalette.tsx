@@ -81,7 +81,7 @@ function TemplateRow({ template }: { template: NodeTemplate }) {
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-title truncate text-ink-dim group-hover:text-ink">{template.label}</span>
+        <span className="t-body truncate text-ink-dim group-hover:text-ink">{template.label}</span>
         <span className="t-meta truncate text-ink-mute">{portShape(type, t)}</span>
       </span>
 

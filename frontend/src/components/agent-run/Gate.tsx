@@ -65,7 +65,7 @@ export function Gate({
           <span className="t-meta text-ink-mute">the run is blocked here</span>
         </div>
 
-        <p className="t-title mt-1.5 text-ink">{gate.question}</p>
+        <p className="t-heading mt-1.5 text-ink">{gate.question}</p>
 
         {preview && (
           <div className="mt-2">
