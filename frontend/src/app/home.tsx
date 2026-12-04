@@ -29,6 +29,8 @@ import { useShellStore } from "@/components/shell/shellStore";
 import { startSession, type Command } from "@/components/shell/commands";
 import { READING_WIDTH } from "@/components/shell/frame";
 import { currentPath, parsePath } from "@/components/shell/routes";
+import { settingsSectionLabel } from "@/components/shell/DestinationList";
+import { useListColumn } from "@/components/shell/listColumn";
 import { apiUrl } from "@/lib/apiBase";
 
 import { Toolbar } from "@/components/toolbar/Toolbar";
@@ -51,6 +53,29 @@ import { ROLE_ICON, ROLE_VAR } from "@/lib/roles";
 import type { ExecutionMode, HarnessNode, NodeType } from "@/lib/types";
 
 const MODE_ORDER: ExecutionMode[] = ["mock", "live", "local"];
+
+
+function PluginsStage() {
+  const t = useT();
+  const listInShell = useListColumn();
+  return (
+    <div className="mx-auto flex w-full flex-col gap-2 p-6" style={{ maxWidth: READING_WIDTH }}>
+      {!listInShell && <h1 className="t-heading text-ink">{t("shell.plugins.heading")}</h1>}
+      {!listInShell && <p className="text-body text-ink-mute">{t("shell.plugins.body")}</p>}
+    </div>
+  );
+}
+
+function SettingsStage({ section }: { section?: string }) {
+  const t = useT();
+  const listInShell = useListColumn();
+  return (
+    <div className="mx-auto flex w-full flex-col gap-2 p-6" style={{ maxWidth: READING_WIDTH }}>
+      {!listInShell && <h1 className="t-heading text-ink">{t("shell.settings.heading")}</h1>}
+      <p className="text-body text-ink">{t(settingsSectionLabel(section))}</p>
+    </div>
+  );
+}
 
 export function Home({ initialPath }: { initialPath?: string }) {
   const {
@@ -359,15 +384,9 @@ export function Home({ initialPath }: { initialPath?: string }) {
     ) : section === "forja" ? (
       <ForjaScreen />
     ) : section === "plugins" ? (
-      <div className="mx-auto flex w-full flex-col gap-2 p-6" style={{ maxWidth: READING_WIDTH }}>
-        <h1 className="t-title text-ink">{t("shell.plugins.heading")}</h1>
-        <p className="text-body text-ink-mute">{t("shell.plugins.body")}</p>
-      </div>
+      <PluginsStage />
     ) : section === "settings" ? (
-      <div className="mx-auto flex w-full flex-col gap-2 p-6" style={{ maxWidth: READING_WIDTH }}>
-        <h1 className="t-title text-ink">{t("shell.settings.heading")}</h1>
-        <p className="text-body text-ink">{loc.section || "general"}</p>
-      </div>
+      <SettingsStage section={loc.section} />
     ) : isStudio ? (
       studioStage
     ) : (

@@ -34,7 +34,7 @@ export function Toolbar({ onRun, onStop }: Props) {
 
   return (
     <section aria-label={t("studio.toolbar.controls")} className="flex-none border-b border-line bg-sub-100">
-      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className="flex min-h-control-lg flex-wrap items-center gap-2 px-2 py-1">
+      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className="flex min-h-control-lg flex-wrap items-center gap-2 px-3 py-1">
         {isRunning ? (
           <Button onClick={onStop} icon={<Square size={10} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.stop")}

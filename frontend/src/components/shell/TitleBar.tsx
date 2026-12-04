@@ -36,7 +36,7 @@ interface Props {
   sidebarTooltip?: string;
   onToggleSidebar?: () => void;
   onNewSession?: () => void;
-  /** Matches the in-flow sidebar. `"auto"` leaves no empty column when the sidebar is hidden. */
+  /** Width of the in-flow sidebar, so the title divider meets the list edge. `"auto"` hugs the mark when the sidebar is hidden. */
   clusterWidth?: number | "auto";
   /** Project or session after the destination. */
   breadcrumb?: string;
@@ -91,7 +91,7 @@ export function TitleBar({
   sidebarTooltip,
   onToggleSidebar,
   onNewSession,
-  clusterWidth: _clusterWidth,
+  clusterWidth,
   breadcrumb,
 }: Props) {
   const t = useT();
@@ -111,7 +111,8 @@ export function TitleBar({
 
       <div
         data-tauri-drag-region
-        className="oh-header-brand flex w-[10.5rem] min-w-0 flex-none items-center gap-1 px-2"
+        className="oh-header-brand flex min-w-0 flex-none items-center gap-1 overflow-hidden px-2"
+        style={typeof clusterWidth === "number" ? { width: clusterWidth } : undefined}
       >
         {onToggleSidebar && sidebarLabel && (
           <Button
@@ -125,9 +126,11 @@ export function TitleBar({
           />
         )}
         <Mark />
-        <span className="oh-wordmark t-title select-none text-ink">
-          OHarness
-        </span>
+        {(clusterWidth === "auto" || clusterWidth == null || clusterWidth > 72) && (
+          <span className="oh-wordmark t-title select-none text-ink">
+            OHarness
+          </span>
+        )}
       </div>
 
       <div data-tauri-drag-region className="oh-header-context flex min-w-0 flex-1 items-center gap-3 px-3">

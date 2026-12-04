@@ -485,7 +485,6 @@
 }
 
 /* Quiet, contextual header; native window actions are desktop-only. */
-.oh-header-brand { width: var(--w-rail); }
 .oh-work-overlay { background: var(--overlay-backdrop); }
 .oh-header-context { border-left: 1px solid var(--line-soft); }
 @media (max-width: 768px) {
