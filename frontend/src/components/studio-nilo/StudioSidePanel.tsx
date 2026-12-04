@@ -3,6 +3,7 @@ import { useRef } from "react";
 import { PropertiesPanel } from "@/components/sidebar/PropertiesPanel";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
+import { useT } from "@/i18n/store";
 import { StudioNiloPanel } from "./StudioNiloPanel";
 
 const TABS = ["inspector", "studioNilo"] as const;
@@ -13,9 +14,10 @@ export function StudioSidePanel() {
   const setTab = useStudioNiloStore((s) => s.setTab);
   const hasSelection = useCanvasStore((s) => s.selectedNodeId !== null);
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tt = useT();
 
-  const label = (t: (typeof TABS)[number]) =>
-    t === "studioNilo" ? "Nilo" : tab === "studioNilo" && hasSelection ? "Inspector · 1 selected" : "Inspector";
+  const label = (id: (typeof TABS)[number]) =>
+    id === "studioNilo" ? "Nilo" : tab === "studioNilo" && hasSelection ? tt("studio.side.inspectorSelected") : tt("studio.side.inspector");
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     const i = TABS.indexOf(tab);
@@ -33,7 +35,7 @@ export function StudioSidePanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div role="tablist" aria-label="Side panel" onKeyDown={onKeyDown} className="flex min-h-panelhead flex-none items-center gap-1 border-b border-line-soft bg-sub-100 px-1.5">
+      <div role="tablist" aria-label={tt("studio.side.tabs")} onKeyDown={onKeyDown} className="flex min-h-panelhead flex-none items-center gap-1 border-b border-line-soft bg-sub-100 px-1.5">
         {TABS.map((t) => (
           <button
             key={t}

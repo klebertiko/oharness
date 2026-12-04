@@ -12,7 +12,7 @@ describe("studio in pt-BR", () => {
     act(() => useLocaleStore.getState().setLocale("pt-BR"));
     render(<><ValidateDock /><Toolbar onRun={() => {}} onStop={() => {}} /></>);
     expect(screen.getByRole("button", { name: "Validar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Importar .ohm" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Importar arquivo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
   });
 

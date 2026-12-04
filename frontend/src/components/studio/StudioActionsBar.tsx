@@ -1,10 +1,11 @@
 "use client";
-/* The Studio editor's header: who this harness is (name, origin, saved or not)
-   on the first row, and the file actions on the second, grouped by intent.
-   Run belongs to the run bar above and bundle checks to the dock below, so no
-   action appears twice. Destructive ones sit apart and always confirm. */
+/* The Studio editor's header, one row: back, where this harness came from and whether
+   it is saved, then the actions, grouped by intent. The name lives in the title bar, and
+   starting a new harness in the destination list, so neither is repeated here. Run belongs
+   to the run bar above and file checks to the dock below. Rare and destructive actions
+   are icon-only and sit apart; discarding and deleting always confirm. */
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, FilePlus, Layers, MessageSquare, Save, SaveAll, Sparkles, Trash2, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Layers, MessageSquare, Save, SaveAll, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
@@ -13,7 +14,7 @@ import { Badge, Button, Notice } from "@/components/ui";
 import { Combobox, type ComboOption } from "@/components/ui/Combobox";
 import { useT } from "@/i18n/store";
 import { cn } from "@/lib/utils";
-import { newStudioHarness, openStudioExample, useStudioInChat } from "@/lib/studio";
+import { openStudioExample, useStudioInChat } from "@/lib/studio";
 import { discardStudioChanges, removeSavedHarness, saveHarnessAs, saveHarnessNow, useStudioDocsStore } from "@/lib/studioDocuments";
 import { fetchStudioExamples, studioOrigin, type StudioExample } from "@/lib/studioExamples";
 
@@ -27,8 +28,10 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** A label that gives way to the icon on narrow layouts; the name stays for assistive tech. */
-const Label = ({ children }: { children: ReactNode }) => <span className="max-sm:sr-only">{children}</span>;
+/** A label that gives way to the icon when the bar is narrow; the name stays for assistive tech. */
+const Label = ({ children, at }: { children: ReactNode; at: "3xl" | "6xl" }) => (
+  <span className={at === "3xl" ? "@max-3xl:sr-only" : "@max-6xl:sr-only"}>{children}</span>
+);
 
 export function StudioActionsBar() {
   const t = useT();
@@ -103,87 +106,78 @@ export function StudioActionsBar() {
   };
 
   return (
-    <div className="flex-none border-b border-line bg-sub-100">
-      <div className="flex items-center gap-x-3 gap-y-2 px-3 pt-2 max-sm:gap-x-1">
-        <Button variant="ghost" onClick={() => setStudioView("overview")} icon={<ArrowLeft size={14} aria-hidden />}>
-          <Label>{t("studio.bar.back")}</Label>
+    <div className="@container flex-none border-b border-line bg-sub-100">
+      <div className="flex min-h-12 items-center gap-2 px-3 py-1.5">
+        <Button variant="ghost" onClick={() => setStudioView("overview")} title={t("studio.bar.back")} icon={<ArrowLeft size={14} aria-hidden />}>
+          <Label at="3xl">{t("studio.bar.back")}</Label>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="t-title truncate text-ink" title={harnessMeta.name}>{harnessMeta.name}</h1>
+          {/* The name lives in the title bar, where it is edited; the heading stays for assistive tech. */}
+          <h1 className="sr-only">{harnessMeta.name}</h1>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <Badge>{t(ORIGIN_LABEL[origin])}</Badge>
-            <span role="status" className={cn("inline-flex items-center gap-1.5 text-body", saveState === "error" ? "text-fault-text" : "text-ink-mute")}>
+            <span role="status" className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-body", saveState === "error" ? "text-fault-text" : "text-ink-mute")}>
               <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", unsaved ? "bg-ink-mute" : "bg-signal")} />
               {status}
             </span>
           </div>
         </div>
-        <Button onClick={openStudioNilo} icon={<Sparkles size={14} aria-hidden />}>
-          <Label>{t("studio.bar.askNilo")}</Label>
-        </Button>
-        <Button onClick={useStudioInChat} disabled={nodes.length === 0 || isRunning} icon={<MessageSquare size={14} aria-hidden />}>
-          <Label>{t("studio.bar.useInChat")}</Label>
-        </Button>
-      </div>
 
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 px-3 py-2">
-        <Group label={t("studio.bar.groupFile")}>
-          <Button variant="ghost" onClick={() => void run(async () => newStudioHarness())} disabled={locked} icon={<FilePlus size={14} aria-hidden />}>
-            <Label>{t("studio.bar.new")}</Label>
-          </Button>
-          <Combobox
-            label={t("studio.bar.bundledList")}
-            triggerLabel={t("studio.bar.openBundled")}
-            title={t("studio.bar.openBundled")}
-            value={null}
-            options={exampleOptions}
-            onChange={chooseExample}
-            onOpenChange={(open) => open && loadExamples()}
-            status={examples ? "ready" : "loading"}
-            loadingText={t("studio.bar.loadingBundled")}
-            emptyText={t("studio.bar.noBundled")}
-            header={t("studio.bar.bundledHeader")}
-            width={320}
-            disabled={locked}
-            triggerClassName="h-control-md px-3 text-title font-medium text-ink-dim hover:text-ink max-sm:h-control-lg"
-            trigger={
-              <>
-                <Layers size={14} aria-hidden />
-                <Label>{t("studio.bar.openBundled")}</Label>
-                <ChevronDown size={12} aria-hidden className="max-sm:hidden" />
-              </>
-            }
-          />
-        </Group>
+        <Combobox
+          label={t("studio.bar.bundledList")}
+          triggerLabel={t("studio.bar.openBundled")}
+          title={t("studio.bar.openBundled")}
+          value={null}
+          options={exampleOptions}
+          onChange={chooseExample}
+          onOpenChange={(open) => open && loadExamples()}
+          status={examples ? "ready" : "loading"}
+          loadingText={t("studio.bar.loadingBundled")}
+          emptyText={t("studio.bar.noBundled")}
+          header={t("studio.bar.bundledHeader")}
+          width={320}
+          disabled={locked}
+          triggerClassName="h-control-md px-3 text-title font-medium text-ink-dim hover:text-ink max-sm:h-control-lg"
+          trigger={
+            <>
+              <Layers size={14} aria-hidden />
+              <Label at="6xl">{t("studio.bar.openBundled")}</Label>
+              <ChevronDown size={12} aria-hidden className="@max-6xl:hidden" />
+            </>
+          }
+        />
+        <Button onClick={openStudioNilo} title={t("studio.bar.askNilo")} icon={<Sparkles size={14} aria-hidden />}>
+          <Label at="3xl">{t("studio.bar.askNilo")}</Label>
+        </Button>
+        <Button onClick={useStudioInChat} disabled={nodes.length === 0 || isRunning} title={t("studio.bar.useInChat")} icon={<MessageSquare size={14} aria-hidden />}>
+          <Label at="6xl">{t("studio.bar.useInChat")}</Label>
+        </Button>
 
-        <span className="flex-1" />
+        <span aria-hidden className="mx-0.5 h-5 w-px flex-none bg-line" />
 
         <Group label={t("studio.bar.groupRemove")}>
           <Button
+            iconOnly
             variant="ghost"
+            aria-label={t("studio.bar.discard")}
+            title={t("studio.bar.discard")}
             onClick={() => { setPending("discard"); setNote(null); }}
             disabled={locked || !canDiscard}
             icon={<Undo2 size={14} aria-hidden />}
-          >
-            <Label>{t("studio.bar.discard")}</Label>
-          </Button>
+          />
           {canDelete && (
-            <Button variant="ghost" onClick={() => { setPending("delete"); setNote(null); }} disabled={locked} icon={<Trash2 size={14} aria-hidden />}>
-              <Label>{deleteLabel}</Label>
-            </Button>
+            <Button iconOnly variant="ghost" aria-label={deleteLabel} title={deleteLabel} onClick={() => { setPending("delete"); setNote(null); }} disabled={locked} icon={<Trash2 size={14} aria-hidden />} />
           )}
         </Group>
-        <span aria-hidden className="mx-1 hidden h-5 w-px bg-line sm:inline-block" />
         <Group label={t("studio.bar.groupSave")}>
-          <Button onClick={() => void run(saveHarnessNow, t("studio.bar.saved"))} disabled={locked} icon={<Save size={14} aria-hidden />}>
-            <Label>{t("studio.bar.save")}</Label>
+          <Button onClick={startSaveAs} disabled={locked} title={t("studio.bar.saveAs")} icon={<SaveAll size={14} aria-hidden />}>
+            <Label at="6xl">{t("studio.bar.saveAs")}</Label>
           </Button>
-          <Button onClick={startSaveAs} disabled={locked} icon={<SaveAll size={14} aria-hidden />}>
-            <Label>{t("studio.bar.saveAs")}</Label>
+          <Button variant="primary" onClick={() => void run(saveHarnessNow, t("studio.bar.saved"))} disabled={locked} icon={<Save size={14} aria-hidden />}>
+            {t("studio.bar.save")}
           </Button>
         </Group>
       </div>
-
       {pending === "saveas" && (
         <form onSubmit={submitSaveAs} className="flex flex-wrap items-center gap-2 border-t border-line-soft px-3 py-2">
           <label htmlFor="studio-copy-name" className="text-body text-ink-mute">{t("studio.bar.saveCopyAs")}</label>

@@ -6,6 +6,7 @@ import { useProviderStore } from "@/components/providers/providerStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useAssistProvider } from "@/lib/studioNilo/useAssistProvider";
 import { useChatSetupRequestStore } from "@/store/chatSetupStore";
+import { useT } from "@/i18n/store";
 
 /**
  * Which provider Nilo and Assist will use, as one quiet line. Clicking it
@@ -19,6 +20,7 @@ export function ProviderLine({ onUseOffline, canUseOffline }: { onUseOffline: ()
   const setSection = useShellStore((s) => s.setSection);
   const setupToken = useChatSetupRequestStore((s) => s.token);
   const [expanded, setExpanded] = useState(false);
+  const t = useT();
 
   // A setup request raised anywhere (the composer's missing-provider action) opens the picker here.
   useEffect(() => {
@@ -28,14 +30,14 @@ export function ProviderLine({ onUseOffline, canUseOffline }: { onUseOffline: ()
   if (!provider) {
     return (
       <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
-        <span className="t-meta text-ink-mute">No provider ready</span>
+        <span className="t-meta min-w-0 text-ink-mute">{t("nilo.noProvider")}</span>
         <button
           type="button"
           disabled={!canUseOffline}
           onClick={onUseOffline}
-          className="h-6 rounded-control border border-line px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-6 flex-none whitespace-nowrap rounded-control border border-line px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40"
         >
-          Use offline draft
+          {t("nilo.useOffline")}
         </button>
       </div>
     );
@@ -57,7 +59,7 @@ export function ProviderLine({ onUseOffline, canUseOffline }: { onUseOffline: ()
         }}
         className="t-meta text-ink-mute hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
       >
-        Answers with {provider.label} · {connection ? chatProviderStatus(connection) : "Unavailable"}
+        {t("nilo.answersWith", { label: provider.label, status: connection ? chatProviderStatus(connection) : t("status.unavailable") })}
       </button>
       {expanded && (
         <div className="mt-1.5">

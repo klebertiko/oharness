@@ -59,9 +59,12 @@ it("names the harness and says where it came from and whether it is saved", () =
 it("shows every file action as a labelled button", () => {
   setDraft(null);
   render(<StudioActionsBar />);
-  for (const name of ["New", "Open bundled harness", "Save", "Save as…", "Discard", "Delete draft"]) {
+  for (const name of ["Open bundled harness", "Save", "Save as…", "Discard", "Delete draft"]) {
     expect(screen.getByRole("button", { name })).toBeTruthy();
   }
+  // Creating a harness has one home, the destination list; the bar does not repeat it.
+  expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "New harness" })).toBeNull();
 });
 
 it("Save as asks for a name, then saves a copy under it", async () => {

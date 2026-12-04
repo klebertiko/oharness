@@ -74,7 +74,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
   const t = useT();
   const setMode = useModeStore((s) => s.setMode);
   const actions = useHarnessActions();
-  const { studioView, setPaletteOpen, setSection, setStudioView } = useShellStore();
+  const { studioView, setPaletteOpen, setLibraryOpen, setSection, setStudioView } = useShellStore();
   const section = useShellStore((s) => s.section);
   const [path, setPath] = useState(initialPath ?? "/");
   const threads = useThreadStore((s) => s.threads);
@@ -320,16 +320,20 @@ export function Home({ initialPath }: { initialPath?: string }) {
         {nodes.length === 0 && (
           <div className="pointer-events-none absolute inset-4 flex items-center justify-center">
             <EmptyState
-              className="pointer-events-auto max-w-[320px] bg-sub-100"
-              title="This canvas is empty"
+              className="pointer-events-auto max-w-[440px] bg-sub-100"
+              icon={<Sparkles size={18} strokeWidth={1.6} aria-hidden />}
+              title={t("studio.empty.title")}
               action={
-                // The Blocks list is a side panel; on a phone it is hidden, and the palette lists every block.
-                <Button className="md:hidden" onClick={() => setPaletteOpen(true)}>
-                  Add a block
-                </Button>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <Button variant="primary" icon={<Sparkles size={14} aria-hidden />} onClick={openStudioNilo}>
+                    {t("studio.empty.askNilo")}
+                  </Button>
+                  <Button onClick={() => setPaletteOpen(true)}>{t("studio.empty.addBlock")}</Button>
+                  <Button variant="ghost" onClick={() => setLibraryOpen(true)}>{t("studio.empty.open")}</Button>
+                </div>
               }
             >
-              Add a block from the Blocks list, or use Import .ohm in the bundle bar below.
+              {t("studio.empty.body")}
             </EmptyState>
           </div>
         )}

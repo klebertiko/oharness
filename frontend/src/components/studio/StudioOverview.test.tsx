@@ -8,6 +8,7 @@ import { fetchStudioExamples } from "@/lib/studioExamples";
 import { api } from "@/lib/api";
 import { useStudioDocsStore } from "@/lib/studioDocuments";
 import { startStudioNiloFromOverview } from "@/lib/studioNiloEntry";
+import { ListColumnProvider } from "@/components/shell/listColumn";
 import { StudioOverview } from "./StudioOverview";
 
 const flags = vi.hoisted(() => ({ studioNilo: false }));
@@ -176,7 +177,7 @@ it("with Nilo on, the composer hands the description to the Nilo entry point", a
   expect(send.disabled).toBe(false);
   await user.click(send);
   await waitFor(() => expect(startStudioNiloFromOverview).toHaveBeenCalledWith("Research, write, then review"));
-  // New harness stays available, demoted to a secondary control.
+  // Where the list is folded away, the stage carries "New harness" as a secondary control.
   expect(screen.getByRole("button", { name: "New harness" }).className).not.toMatch(/bg-signal/);
 });
 
@@ -286,4 +287,19 @@ it("saved harnesses and starting points each sit in a named scroll rail, and cla
   expect(screen.getByRole("list", { name: "Your harnesses" }).className).toContain("oh-rail");
   expect(screen.getByRole("group", { name: "Starting points" }).className).toContain("oh-rail");
   expect(screen.getByText(long).getAttribute("title")).toBe(long);
+});
+it("with the destination list on screen, the stage does not repeat New harness", async () => {
+  flags.studioNilo = true;
+  render(<ListColumnProvider value={true}><StudioOverview /></ListColumnProvider>);
+  expect(screen.queryByRole("button", { name: "New harness" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Open .ohm" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Draft with Nilo" })).toBeTruthy();
+});
+
+it("the ideas under the composer fill the field with a full request", async () => {
+  flags.studioNilo = true;
+  render(<StudioOverview />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Research and review" }));
+  expect((screen.getByRole("textbox", { name: /Describe the harness/ }) as HTMLTextAreaElement).value).toBe("Build a research → writing → review workflow");
 });

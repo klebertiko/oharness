@@ -1,3 +1,4 @@
+import { tr } from "@/i18n/store";
 import { StudioNiloApiError } from "./api";
 
 export interface Failure {
@@ -12,16 +13,16 @@ export interface Failure {
 export function describeFailure(err: unknown, kind: "plan" | "assist" = "plan"): Failure {
   if (err instanceof StudioNiloApiError) {
     const { error, detail } = err.body;
-    if (err.status === 402) return { text: detail ?? "The monthly budget is used up.", link: "providers" };
-    if (error === "plan_invalid") return { text: "Nilo's proposal didn't fit the graph rules" };
-    if (error === "assist_invalid") return { text: "The suggestion didn't fit the field rules" };
+    if (err.status === 402) return { text: detail ?? tr("nilo.err.budget"), link: "providers" };
+    if (error === "plan_invalid") return { text: tr("nilo.err.planInvalid") };
+    if (error === "assist_invalid") return { text: tr("nilo.err.assistInvalid") };
     if (error === "payload_too_large") {
-      return { text: kind === "plan" ? "This graph is too large for Nilo (60 blocks and 120 wires at most)." : "This text is too large to assist." };
+      return { text: kind === "plan" ? tr("nilo.err.tooLargePlan") : tr("nilo.err.tooLargeAssist") };
     }
-    if (error === "provider_timeout") return { text: detail ?? "The provider took too long to answer." };
-    if (error === "provider_unavailable") return { text: detail ?? "No provider is ready. Connect one in Providers." };
-    if (error === "provider_error") return { text: detail ?? "The provider returned an error." };
-    return { text: detail ?? `Nilo couldn't answer (${error}).` };
+    if (error === "provider_timeout") return { text: detail ?? tr("nilo.err.timeout") };
+    if (error === "provider_unavailable") return { text: detail ?? tr("nilo.err.unavailable") };
+    if (error === "provider_error") return { text: detail ?? tr("nilo.err.provider") };
+    return { text: detail ?? tr("nilo.err.generic", { error: String(error) }) };
   }
-  return { text: "Couldn't reach the app backend. Check that it is running." };
+  return { text: tr("nilo.err.backend") };
 }
