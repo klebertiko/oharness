@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
+import { leavePeek } from "./destination.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -113,6 +114,7 @@ for (const theme of ["dark", "light"]) {
 
     // Create and save in Studio.
     await page.getByRole("button", { name: "Studio", exact: true }).click();
+    await leavePeek(page);
     await page.getByRole("button", { name: "Open harness: Agent + review", exact: true }).click();
     await page.locator('.react-flow__node[data-id="impl"]').waitFor();
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -120,6 +122,7 @@ for (const theme of ["dark", "light"]) {
     await page.getByRole("textbox", { name: "Name of the copy" }).fill("Review copy");
     await page.getByRole("button", { name: "Save copy" }).click();
     await page.getByRole("button", { name: "Chats", exact: true }).first().click();
+    await leavePeek(page);
 
     // Both saved harnesses and the imported one are in the picker, no reload.
     await trigger().click();

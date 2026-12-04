@@ -6,6 +6,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 import { settleForAxe } from "./axe-settle.mjs";
 import { evidenceDir } from "./e2e-evidence.mjs";
+import { leavePeek } from "./destination.mjs";
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const output = evidenceDir('chat-providers');
 mkdirSync(output, { recursive: true });
@@ -136,6 +137,7 @@ try {
   }
   step = 'provider usage and budget recovery';
   await button('Providers').click();
+  await leavePeek(page);
   rejectUsage = true;
   await button('Refresh').click();
   await page.getByText('Usage may be out of date').waitFor();

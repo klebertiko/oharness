@@ -6,6 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { leavePeek } from "./destination.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -55,6 +56,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 
 await page.goto(base, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: "Studio", exact: true }).first().click();
+await leavePeek(page);
 await page.getByRole("button", { name: "New harness" }).first().click();
 await page.getByRole("button", { name: "Ask Nilo" }).first().click();
 await page.locator("#oh-dock").waitFor();

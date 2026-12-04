@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { leavePeek } from "./destination.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -60,6 +61,7 @@ await page.getByText("Hello from the session").waitFor();
 assert.match(page.url(), new RegExp(`/s/${id}$`));
 
 await page.getByRole("button", { name: "Studio", exact: true }).first().click();
+await leavePeek(page);
 await page.waitForURL(/\/studio$/);
 await page.goBack();
 await page.waitForURL(new RegExp(`/s/${id}$`));
