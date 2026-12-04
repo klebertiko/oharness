@@ -93,13 +93,33 @@ export function catalogueOf(c: Connection): Catalogue {
 }
 
 /* ── Catalog template ─────────────────────────────────────────────────────────
-   Six connections across five vendors. `models`/`endpoint`/`residence` below
+   Nine connections across eight vendors. `models`/`endpoint`/`residence` below
    are static vendor facts — safe to show before anything is connected. Every
    *status* field (health, detail, facts, secret, enabled) is neutralised by
    `offlineTemplate()` below and only becomes real once `hydrate()` merges in
    what the backend actually knows, or a probe/secret round-trip updates it. */
 
 const now = new Date("2026-09-04T11:42:00Z").toISOString();
+
+/** A key account on the catalog's fixed endpoint. Its models are whatever the endpoint lists once tested. */
+function keyRow(provider: "xai" | "deepseek" | "gemini", label: string): Connection {
+  return {
+    id: provider,
+    provider,
+    label,
+    residence: "cloud",
+    endpoint: PROVIDERS[provider].endpoint.default,
+    secret: null,
+    health: "setup",
+    detail: "",
+    probes: [],
+    facts: [],
+    models: [],
+    defaultModel: "",
+    enabled: false,
+    lastProbe: "",
+  };
+}
 
 const seed: Connection[] = [
   {
@@ -262,6 +282,11 @@ const seed: Connection[] = [
     enabled: true,
     lastProbe: now,
   } as unknown as Connection,
+
+  // Key accounts with a fixed endpoint: no state until a key is saved and tested.
+  keyRow("xai", "xAI"),
+  keyRow("deepseek", "DeepSeek"),
+  keyRow("gemini", "Gemini"),
 ];
 
 /** The offline sentence for a connection with no credential yet, in the language chosen when it is built. */
@@ -535,11 +560,28 @@ interface ProviderState {
   setDefaultModel: (id: string, model: string) => Promise<boolean>;
   /** Rename a connection through its update route; the old name comes back when the sidecar refuses. */
   renameConnection: (id: string, label: string) => Promise<boolean>;
-  /** Save the order failover walks (first tried first). Ids left out lose their place. */
+  /** Save the order failover walks (first tried first). Ranked accounts left out (they cannot answer now) keep their place. */
   savePreference: (ids: string[]) => Promise<boolean>;
   toggleEnabled: (id: string) => Promise<void>;
   bindToggle: (id: string) => void;
   bindMove: (id: string, dir: -1 | 1) => void;
+}
+
+/**
+ * The whole saved order after the shown accounts were reordered to `ids`. An account
+ * that is ranked but not shown (it cannot answer right now) keeps its place; the
+ * shown ones fill their own places in the new order, and any shown account that had
+ * no place yet goes last.
+ */
+function fullOrder(connections: Connection[], ids: string[]): string[] {
+  const shown = new Set(ids);
+  const queue = ids.slice();
+  const saved = connections
+    .filter((c) => typeof c.rank === "number")
+    .sort((a, b) => (a.rank as number) - (b.rank as number))
+    .map((c) => c.id);
+  const merged = saved.map((id) => (shown.has(id) ? (queue.shift() as string) : id));
+  return [...merged, ...queue];
 }
 
 /** Detection is the oldest evidence: a Test or a run result that lands after a detection started wins.
@@ -825,8 +867,9 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
     return ok;
   },
 
-  savePreference: async (ids) => {
+  savePreference: async (shownIds) => {
     const before = new Map(get().connections.map((c) => [c.id, c.rank ?? null]));
+    const ids = fullOrder(get().connections, shownIds);
     const place = new Map(ids.map((id, index) => [id, index]));
     set({ connections: get().connections.map((c) => ({ ...c, rank: place.get(c.id) ?? null })) });
     let ok = false;
