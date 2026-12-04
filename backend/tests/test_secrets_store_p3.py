@@ -11,7 +11,7 @@ import pytest
 from cryptography.fernet import Fernet
 from secret_store import file_store
 from secret_store.file_store import FileSecrets, _filename_for_ref
-from security import sidecar_token
+from security import owner_acl, sidecar_token
 
 REF = "oharness/p3"
 
@@ -242,13 +242,13 @@ def test_a_symlink_at_the_staged_name_is_never_written_through(tmp_path: Path, m
 @pytest.mark.skipif(os.name != "nt", reason="Windows ACL by handle")
 def test_the_staged_file_gets_its_acl_through_the_open_handle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[tuple[object, bool]] = []
-    real = sidecar_token._set_protected_dacl
+    real = owner_acl._set_protected_dacl
 
     def spy(path: object, is_dir: bool, handle: object = None) -> bool:
         seen.append((handle, is_dir))
         return real(path, is_dir, handle)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(sidecar_token, "_set_protected_dacl", spy)
+    monkeypatch.setattr(owner_acl, "_set_protected_dacl", spy)
     staged = file_store._stage_private(tmp_path / "blob.bin", b"secret")
     assert staged.read_bytes() == b"secret"
     assert seen and all(handle for handle, is_dir in seen if not is_dir)  # a handle, never a bare name
@@ -257,13 +257,13 @@ def test_the_staged_file_gets_its_acl_through_the_open_handle(tmp_path: Path, mo
 @pytest.mark.skipif(os.name != "nt", reason="Windows ACL by handle")
 def test_the_token_file_gets_its_acl_through_the_open_handle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[object] = []
-    real = sidecar_token._set_protected_dacl
+    real = owner_acl._set_protected_dacl
 
     def spy(path: object, is_dir: bool, handle: object = None) -> bool:
         seen.append(handle)
         return real(path, is_dir, handle)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(sidecar_token, "_set_protected_dacl", spy)
+    monkeypatch.setattr(owner_acl, "_set_protected_dacl", spy)
     path = tmp_path / "sidecar.token"
     assert sidecar_token._persist_token(path, "tok") == "tok"
     assert seen and all(seen)

@@ -95,7 +95,8 @@ PROVIDERS: dict[ProviderId, ProviderSpec] = {
         ),
         "caveat": (
             "Cursor publishes no chat-completions endpoint — its CLI runs agents, "
-            "not models. An LLM node cannot target this connection; a Delegate node can. "
+            "not models. Chat and Agent nodes cannot use this connection yet — pick "
+            "another provider for those. On Windows the CLI runs inside WSL2. "
             "Tool execution stays on for that delegated task (file/shell access), scoped "
             "to a pinned working directory."
         ),

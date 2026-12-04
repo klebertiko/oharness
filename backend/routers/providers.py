@@ -266,9 +266,12 @@ async def usage_windows(request: Request):
 
 @router.get("/diagnostics")
 async def diagnostics(request: Request, connections: dict = Depends(get_connections)):
-    """Secret-free doctor report (R-PRV-07); contract in providers/diagnostics.py and issue #390."""
+    """Secret-free doctor report (R-PRV-07); contract in providers/diagnostics.py and issue #390.
+
+    Cached for a few seconds so repeated polls do not spawn up to six CLI subprocesses per call.
+    """
     runner = getattr(request.app.state, "cli_runner", None) or run_cli
-    return await build_report(connections, runner, request.app.version)
+    return await build_report(connections, runner, request.app.version, use_cache=True)
 
 
 @router.get("/connections")
