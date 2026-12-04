@@ -43,6 +43,18 @@ const launch = process.env.OHM_BROWSER_EXECUTABLE
   ? { executablePath: process.env.OHM_BROWSER_EXECUTABLE, headless: true }
   : { channel: process.env.OHM_BROWSER_CHANNEL || "msedge", headless: true };
 const browser = await chromium.launch(launch);
+
+/** Stage tabs when the list is a drawer; the list column itself when it is open. */
+async function openForjaSection(page, name) {
+  const stage = page.getByRole("navigation", { name: "Forja sections" }).getByRole("button", { name, exact: true });
+  if (await stage.count()) {
+    await stage.click();
+    return;
+  }
+  await page.getByRole("navigation", { name: "Forja" }).getByRole("button", { name, exact: true }).click();
+}
+
+
 let checked = 0;
 try {
   for (const theme of ["dark", "light"]) {
@@ -81,7 +93,7 @@ try {
       await check(`item ${where}`);
       await page.keyboard.press("Escape");
       for (const [tab, wait] of [["Inbox", "Which environment?"], ["Setup", "forja/npm-token"], ["Metrics", "Branches opened"]]) {
-        await page.getByRole("navigation", { name: "Forja sections" }).getByRole("button", { name: tab }).click();
+        await openForjaSection(page, tab);
         await page.getByText(wait).first().waitFor();
         await check(`${tab.toLowerCase()} ${where}`);
       }
