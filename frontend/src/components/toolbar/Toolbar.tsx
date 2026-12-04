@@ -29,8 +29,12 @@ interface Props {
 export function Toolbar({ onRun, onStop }: Props) {
   const t = useT();
   const mac = useIsMac();
-  const { nodes, executionMode, isRunning, setExecutionMode, undo, redo } = useCanvasStore();
+  const { nodes, executionMode, isRunning, setExecutionMode, undo, redo, canUndo, canRedo } = useCanvasStore();
   const runnable = nodes.length > 0;
+  const undoable = canUndo();
+  const redoable = canRedo();
+  // An empty canvas with nothing to take back has no use for history: hide it instead of showing two dead buttons.
+  const showHistory = runnable || undoable || redoable;
   const runCaps = chordCaps("Mod+Enter", mac);
   const undoCaps = chordCaps("Mod+Z", mac).join(" ");
   const redoCaps = chordCaps("Mod+Shift+Z", mac).join(" ");
@@ -43,7 +47,7 @@ export function Toolbar({ onRun, onStop }: Props) {
             {t("studio.toolbar.stop")}
           </Button>
         ) : (
-          <Button variant={runnable ? "primary" : "secondary"} onClick={onRun} disabled={!runnable} title={runnable ? undefined : t("studio.toolbar.addNode")} icon={<Play size={11} strokeWidth={0} fill="currentColor" aria-hidden />}>
+          <Button variant={runnable ? "primary" : "secondary"} onClick={onRun} disabled={!runnable} aria-describedby={runnable ? undefined : "run-reason"} icon={<Play size={11} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.run")}
             {runnable && <KbdChord caps={runCaps} className="max-sm:hidden [&_kbd]:border-[color-mix(in_oklab,var(--signal-fill-ink)_45%,transparent)] [&_kbd]:bg-transparent [&_kbd]:text-signal-fill-ink" />}
           </Button>
@@ -62,8 +66,14 @@ export function Toolbar({ onRun, onStop }: Props) {
           </>
         )}
 
-        <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.undo")} title={t("studio.toolbar.undoTitle", { keys: undoCaps })} onClick={undo} disabled={isRunning} icon={<Undo2 size={14} strokeWidth={1.6} aria-hidden />} />
-        <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.redo")} title={t("studio.toolbar.redoTitle", { keys: redoCaps })} onClick={redo} disabled={isRunning} icon={<Redo2 size={14} strokeWidth={1.6} aria-hidden />} />
+        {!runnable && !isRunning && <span id="run-reason" className="t-meta text-ink-mute">{t("studio.toolbar.addNode")}</span>}
+
+        {showHistory && (
+          <>
+            <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.undo")} title={undoable ? t("studio.toolbar.undoTitle", { keys: undoCaps }) : t("studio.toolbar.undoEmpty")} onClick={undo} disabled={isRunning || !undoable} icon={<Undo2 size={14} strokeWidth={1.6} aria-hidden />} />
+            <Button iconOnly variant="ghost" aria-label={t("studio.toolbar.redo")} title={redoable ? t("studio.toolbar.redoTitle", { keys: redoCaps }) : t("studio.toolbar.redoEmpty")} onClick={redo} disabled={isRunning || !redoable} icon={<Redo2 size={14} strokeWidth={1.6} aria-hidden />} />
+          </>
+        )}
       </div>
     </section>
   );

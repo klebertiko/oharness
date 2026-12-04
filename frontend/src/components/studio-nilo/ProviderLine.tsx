@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { ChatProviderPicker } from "@/components/agent/ChatProviderPicker";
 import { chatProviderStatus } from "@/components/agent/chatProvider";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -11,9 +12,10 @@ import { useT } from "@/i18n/store";
 /**
  * Which provider Nilo and Assist will use, as one quiet line. Clicking it
  * opens the same picker the chat composer has, so a provider is chosen and
- * fixed in one place everywhere. With none ready, the line offers the honest
- * offline draft instead of a dead end: a switch, so the composer's own button
- * is "send" while it is on.
+ * fixed in one place everywhere. With none ready, the line is a notice at the top
+ * of the panel: connect one (the person chooses which, on the Providers screen)
+ * or confirm the honest offline draft with a switch. The composer's button is
+ * always "send"; it waits for one of the two.
  */
 export function ProviderLine({ offline, onToggleOffline, disabled }: { offline: boolean; onToggleOffline: () => void; disabled: boolean }) {
   const { provider } = useAssistProvider();
@@ -30,17 +32,19 @@ export function ProviderLine({ offline, onToggleOffline, disabled }: { offline: 
 
   if (!provider) {
     return (
-      <div className="flex items-center justify-between gap-2 border-b border-line-soft px-3 py-1.5">
-        <span className="t-meta min-w-0 text-ink-mute">{offline ? t("nilo.offlineNote") : t("nilo.noProvider")}</span>
-        <button
-          type="button"
-          aria-pressed={offline}
-          disabled={disabled}
-          onClick={onToggleOffline}
-          className={`h-6 flex-none whitespace-nowrap rounded-control border px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:cursor-not-allowed disabled:opacity-40 ${offline ? "border-signal bg-sub-300" : "border-line"}`}
-        >
+      <div role="status" className="space-y-1.5 border-b border-line-soft px-3 py-2">
+        <p className="t-body text-ink-dim">
+          <span className="font-medium text-ink">{t("nilo.noProvider")}</span>
+          {offline && <span className="text-ink-mute"> · {t("nilo.offlineNote")}</span>}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={() => setSection("providers")}>
+            {t("nilo.connectAction")}
+          </Button>
+        <Button variant={offline ? "secondary" : "ghost"} size="sm" aria-pressed={offline} disabled={disabled} onClick={onToggleOffline}>
           {t("nilo.useOffline")}
-        </button>
+        </Button>
+        </div>
       </div>
     );
   }

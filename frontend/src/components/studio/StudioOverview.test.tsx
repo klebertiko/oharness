@@ -113,7 +113,7 @@ it("shows a loading failure and allows retry", async () => {
 it("exposes new/import actions", async () => {
   render(<StudioOverview />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Open .ohm" }));
+  await user.click(screen.getByRole("button", { name: "Open file" }));
   expect(useShellStore.getState().libraryOpen).toBe(true);
   await user.click(screen.getByRole("button", { name: "New harness" }));
   await waitFor(() => expect(newStudioHarness).toHaveBeenCalledOnce());
@@ -124,7 +124,7 @@ it("keeps an active run available to inspect while blocking replacement starters
   useCanvasStore.setState({ isRunning: true, harnessMeta: { id: "h1", name: "Triage loop", description: "" } });
   render(<StudioOverview />);
   await screen.findByRole("heading", { name: "Triage loop" });
-  for (const name of ["New harness", "Open .ohm", "Open harness: Agent + review", "Open harness: Agile Harness", "Delete Triage loop"]) {
+  for (const name of ["New harness", "Open file", "Open harness: Agent + review", "Open harness: Agile Harness", "Delete Triage loop"]) {
     expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
   }
   expect((screen.getByRole("button", { name: /Continue editing/ }) as HTMLButtonElement).disabled).toBe(false);
@@ -162,7 +162,7 @@ it("with Nilo off, the hero offers New harness as the primary start and renders 
   expect(screen.queryByRole("textbox", { name: /Describe the harness/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Draft with Nilo/ })).toBeNull();
   expect(screen.getByRole("button", { name: "New harness" }).className).toMatch(/bg-signal/);
-  expect(screen.getByRole("button", { name: "Open .ohm" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open file" })).toBeTruthy();
 });
 
 it("with Nilo on, the composer hands the description to the Nilo entry point", async () => {
@@ -292,7 +292,7 @@ it("with the destination list on screen, the stage does not repeat New harness",
   flags.studioNilo = true;
   render(<ListColumnProvider value={true}><StudioOverview /></ListColumnProvider>);
   expect(screen.queryByRole("button", { name: "New harness" })).toBeNull();
-  expect(screen.getByRole("button", { name: "Open .ohm" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open file" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Draft with Nilo" })).toBeTruthy();
 });
 

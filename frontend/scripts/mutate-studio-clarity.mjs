@@ -22,7 +22,6 @@ const cases = [
   ["bundled-content-lost", targets[0], "replaceBundle(copy);", "replaceBundle({ ...copy, content: {} });"],
   ["sample-inherits-content", targets[0], "composeBundleFromCanvas(null, {", "composeBundleFromCanvas(useHarnessSessionStore.getState().activeBundle as any, {"],
   ["abandoned-load-opens", targets[0], "if (!signal?.aborted)", "if (true)"],
-  ["draft-forgotten", targets[1], 'studioHasDraft: get().studioHasDraft || studioView === "editor",', "studioHasDraft: false,"],
   ["chat-pins-lost", targets[0], "composeBundleFromCanvas(base, { nodes, edges, harnessMeta })", "composeBundleFromCanvas(base, { nodes: nodes.map(n => ({ ...n, data: { ...n.data, providerIds: [] } })), edges, harnessMeta })"],
   ["chat-content-lost", targets[0], "session.replaceBundle(bundle as unknown as HarnessBundle);", "session.replaceBundle({ ...bundle, content: {} } as unknown as HarnessBundle);"],
   ["chat-not-enabled", targets[0], "session.setEnabled(true);", "session.setEnabled(false);"],

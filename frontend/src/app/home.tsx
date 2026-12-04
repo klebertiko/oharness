@@ -21,6 +21,7 @@ import { LOCALES, LOCALE_NAME } from "@/i18n/locale";
 import { tr, useLocaleStore, useT } from "@/i18n/store";
 import { StudioOverview } from "@/components/studio/StudioOverview";
 import { StudioActionsBar } from "@/components/studio/StudioActionsBar";
+import { EmptyCanvasCard } from "@/components/studio/EmptyCanvasCard";
 import { newStudioHarness, openStudioPreset } from "@/lib/studio";
 import { hasStudioDraft, startAutosave } from "@/lib/studioDocuments";
 import { Button, EmptyState } from "@/components/ui";
@@ -84,6 +85,10 @@ export function Home({ initialPath }: { initialPath?: string }) {
   const isStudio = section === "studio";
   const studioNiloOpen = useStudioNiloStore((s) => s.open);
   const openStudioNilo = useStudioNiloStore((s) => s.openStudioNilo);
+  const niloTab = useStudioNiloStore((s) => s.tab);
+  const dockShown = useShellStore((s) => s.dockOpen && !s.dockSuppressed);
+  // With the Nilo panel already open its composer is the one primary, so the card only points at it.
+  const niloPanelOpen = studioNiloOpen && niloTab === "studioNilo" && dockShown;
 
   const loc = parsePath(path);
 
@@ -319,22 +324,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
         <HarnessCanvas onNodeClick={(id) => setSelectedNode(id)} />
         {nodes.length === 0 && (
           <div className="pointer-events-none absolute inset-4 flex items-center justify-center">
-            <EmptyState
-              className="pointer-events-auto max-w-[440px] bg-sub-100"
-              icon={<Sparkles size={18} strokeWidth={1.6} aria-hidden />}
-              title={t("studio.empty.title")}
-              action={
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <Button variant="primary" icon={<Sparkles size={14} aria-hidden />} onClick={openStudioNilo}>
-                    {t("studio.empty.askNilo")}
-                  </Button>
-                  <Button onClick={() => setPaletteOpen(true)}>{t("studio.empty.addBlock")}</Button>
-                  <Button variant="ghost" onClick={() => setLibraryOpen(true)}>{t("studio.empty.open")}</Button>
-                </div>
-              }
-            >
-              {t("studio.empty.body")}
-            </EmptyState>
+            <EmptyCanvasCard niloPanelOpen={niloPanelOpen} onAskNilo={openStudioNilo} onAddBlock={() => setPaletteOpen(true)} onOpenFile={() => setLibraryOpen(true)} />
           </div>
         )}
       </div>

@@ -23,7 +23,7 @@ cpSync(join(frontend, "src"), join(sandbox, "src"), { recursive: true });
 for (const file of ["package.json", "tsconfig.json", "vitest.config.ts"]) cpSync(join(frontend, file), join(sandbox, file));
 symlinkSync(join(frontend, "node_modules"), join(sandbox, "node_modules"), process.platform === "win32" ? "junction" : "dir");
 
-const tests = ["src/components/studio", "src/components/studio-nilo", "src/components/toolbar", "src/components/shell/DestinationList.test.tsx", "src/lib/studioNilo"];
+const tests = ["src/components/studio", "src/components/studio-nilo", "src/components/toolbar", "src/components/shell/DestinationList.test.tsx", "src/components/shell/shell.i18n.test.tsx", "src/lib/studioNilo"];
 const mutants = [
   ["header asks Nilo again on an empty canvas", "src/components/studio/StudioActionsBar.tsx", "{hasBlocks && (\n          <Button onClick={openStudioNilo}", "{true && (\n          <Button onClick={openStudioNilo}"],
   ["Save becomes a primary again", "src/components/studio/StudioActionsBar.tsx", "<Button onClick={() => void run(saveHarnessNow", '<Button variant="primary" onClick={() => void run(saveHarnessNow'],
@@ -33,7 +33,14 @@ const mutants = [
   ["the list forgets the open draft", "src/components/shell/DestinationList.tsx", "const showCurrent = inEditor && !currentSaved;", "const showCurrent = false;"],
   ["New harness turns teal again", "src/components/shell/DestinationList.tsx", '<Button\n          size="md"', '<Button\n          variant="primary"\n          size="md"'],
   ["the offline switch no longer makes Send the primary", "src/components/studio-nilo/StudioNiloPanel.tsx", "const canSend = Boolean(provider) || offline;", "const canSend = Boolean(provider);"],
-  ["the composer says Ligar again", "src/components/studio-nilo/StudioNiloPanel.tsx", 'const connectLabel = target ? t("nilo.connect", { label: target.label }) : t("nilo.connectGeneric");', 'const connectLabel = missing?.text ?? "";'],
+  ["Send can go out with no connection and no offline switch", "src/components/studio-nilo/StudioNiloPanel.tsx", "disabled={blocked || !canSend || draft.trim() === \"\"}", "disabled={blocked || draft.trim() === \"\"}"],
+  ["Connect names a provider again", "src/components/studio-nilo/ProviderLine.tsx", "{t(\"nilo.connectAction\")}", "{t(\"nilo.connectAction\")} Anthropic"],
+  ["the empty card stays a primary beside the open panel", "src/components/studio/EmptyCanvasCard.tsx", "variant={niloPanelOpen ? \"secondary\" : \"primary\"}", "variant=\"primary\""],
+  ["undo and redo show dead on an empty canvas", "src/components/toolbar/Toolbar.tsx", "const showHistory = runnable || undoable || redoable;", "const showHistory = true;"],
+  ["Run gives no reason on an empty canvas", "src/components/toolbar/Toolbar.tsx", "{!runnable && !isRunning && <span", "{false && <span"],
+  ["the first destination is English again", "src/i18n/messages.pt-BR.ts", "\"shell.rail.chats\": \"Conversas\"", "\"shell.rail.chats\": \"Chats\""],
+  ["the composer asks for the change again", "src/i18n/messages.pt-BR.ts", "\"nilo.composerPlaceholder\": \"Descreva o que este harness deve fazer…\"", "\"nilo.composerPlaceholder\": \"Descreva a mudança…\""],
+  ["the stage shows .ohm again", "src/i18n/messages.pt-BR.ts", "\"studio.ov.openOhm\": \"Abrir arquivo\"", "\"studio.ov.openOhm\": \"Abrir arquivo .ohm\""],
   ["a refusal comes back in English", "src/lib/studioNilo/ops.ts", 'tr("nilo.val.selfLoop", { label: src.label })', "`" + "$" + "{src.label} cannot connect to itself`"],
   ["a proposal line comes back in English", "src/lib/studioNilo/ops.ts", 'tr("nilo.line.node", { type: typeLabel(op.type), label: op.label.trim() })', "`" + "$" + "{op.type} \"" + "$" + "{op.label.trim()}\"`"],
 ];

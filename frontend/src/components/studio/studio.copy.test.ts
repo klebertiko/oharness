@@ -27,10 +27,33 @@ describe("Studio copy in pt-BR", () => {
     for (const k of screens) expect(ptBR[k], k).not.toMatch(ENGLISH_WORD);
   });
 
-  it("answers the composer with Connect, never Ligar, and puts every file action under one menu label", () => {
-    expect(ptBR["nilo.connect"]).toBe("Conectar {label}");
-    expect(ptBR["nilo.connectGeneric"]).toBe("Conectar um provedor");
+  it("offers Connect as a notice the person chooses from, never a provider named in the composer, and keeps every file action under one menu label", () => {
+    expect(ptBR["nilo.connectAction"]).toBe("Conectar");
+    expect(ptBR["nilo.noProvider"]).toBe("Nenhuma conexão");
+    expect(ptBR["nilo.needConnection"]).toMatch(/^Conecte/);
+    for (const k of keys.filter((k) => k.startsWith("nilo."))) expect(ptBR[k], k).not.toMatch(/Anthropic|Ligar/);
     expect(ptBR["studio.bar.fileMenu"]).toBe("Arquivo");
+  });
+
+  it("names the first destination Conversas and asks for what the harness should do", () => {
+    expect(ptBR["shell.rail.chats"]).toBe("Conversas");
+    expect(ptBR["shell.cmd.goChats"]).toBe("Ir para Conversas");
+    expect(ptBR["nilo.composerPlaceholder"]).toBe("Descreva o que este harness deve fazer…");
+    expect(en["nilo.composerPlaceholder"]).toBe("Describe what this harness should do…");
+  });
+
+  it("keeps the file extension out of what the Studio shows", () => {
+    expect(ptBR["studio.ov.openOhm"]).toBe("Abrir arquivo");
+    expect(ptBR["studio.empty.open"]).toBe("Abrir arquivo");
+    expect(ptBR["studio.ov.yoursNote"]).toContain("Exporte uma cópia");
+    for (const k of keys.filter((k) => /^studio\.(ov|empty|dock|bar|side)\./.test(k))) expect(ptBR[k], k).not.toMatch(/\.ohm/i);
+    for (const k of keys.filter((k) => /^studio\.(ov|empty)\./.test(k))) expect(en[k], k).not.toMatch(/\.ohm/i);
+  });
+
+  it("gives the empty-canvas toolbar a visible reason instead of a bare disabled control", () => {
+    expect(ptBR["studio.toolbar.addNode"]).toBe("Adicione um bloco para executar");
+    expect(ptBR["studio.toolbar.undoEmpty"]).toBe("Nada para desfazer");
+    expect(ptBR["studio.toolbar.redoEmpty"]).toBe("Nada para refazer");
   });
 
   it("leaves no English behind on the empty canvas, the side panel and the Nilo panel", () => {

@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
 import { Panel } from "@/components/ui";
 import { useShellStore } from "@/components/shell/shellStore";
-import { useProviderStore } from "@/components/providers/providerStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { PROPOSAL_STATES } from "@/lib/studioNilo/rules";
 import { useAssistProvider } from "@/lib/studioNilo/useAssistProvider";
@@ -76,11 +75,10 @@ export function StudioNiloPanel() {
   const send = useStudioNiloStore((s) => s.send);
   const cancel = useStudioNiloStore((s) => s.cancel);
   const isRunning = useCanvasStore((s) => s.isRunning);
-  const { mode, connectionId, provider, missing, requestSetup } = useAssistProvider();
+  const { mode, connectionId, provider } = useAssistProvider();
   const t = useT();
   const [draft, setDraft] = useState("");
   const [offlineOn, setOfflineOn] = useState(false);
-  const connections = useProviderStore((s) => s.connections);
   const working = status === "working";
   // A proposal still waiting for review is what this request refines.
   const refining = turns.some((t) => t.proposal && PROPOSAL_STATES[t.proposal.state].pending);
@@ -111,8 +109,6 @@ export function StudioNiloPanel() {
     setDraft("");
     void send(message, offline ? { mode: "mock", connectionId: null } : { mode, connectionId });
   };
-  const target = missing?.id ? connections.find((c) => c.id === missing.id) : undefined;
-  const connectLabel = target ? t("nilo.connect", { label: target.label }) : t("nilo.connectGeneric");
 
   return (
     <Panel variant="dock" className="h-full">
@@ -184,16 +180,10 @@ export function StudioNiloPanel() {
             className="w-full resize-none rounded-control border border-line-strong bg-sub-200 px-2 py-1.5 text-title leading-5 text-ink placeholder:text-ink-mute hover:bg-sub-300 disabled:opacity-50"
           />
           <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
-            <span className="t-meta min-w-0 flex-1 basis-full text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : t("nilo.hint")}</span>
-            {canSend ? (
-              <Button variant="primary" disabled={blocked || draft.trim() === ""} onClick={() => submit(draft)}>
-                {t("nilo.send")}
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={requestSetup}>
-                {connectLabel}
-              </Button>
-            )}
+            <span className="t-meta min-w-0 flex-1 basis-full text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : canSend ? t("nilo.hint") : t("nilo.needConnection")}</span>
+            <Button variant="primary" disabled={blocked || !canSend || draft.trim() === ""} onClick={() => submit(draft)}>
+              {t("nilo.send")}
+            </Button>
           </div>
         </div>
       </div>

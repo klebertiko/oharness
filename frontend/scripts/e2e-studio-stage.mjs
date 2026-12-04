@@ -68,17 +68,23 @@ async function open(viewport) {
   assert.equal(await page.getByRole("button", { name: "Pesquisa e revisão" }).count(), 1, "the ideas are offered");
   assert.deepEqual(await primaries(page), ["Montar com o Nilo"], "the stage has one primary, and the list's Novo harness is not it");
   const rail = await page.locator(".oh-shell").textContent();
-  for (const label of ["Conexões", "Extensões"]) assert.match(rail, new RegExp(label), `the rail says ${label}`);
+  for (const label of ["Conversas", "Conexões", "Extensões"]) assert.match(rail, new RegExp(label), `the rail says ${label}`);
+  assert.doesNotMatch(rail, /\bChats\b/, "the first destination is not left in English");
+  // The stage speaks of files, not of an extension.
+  const stageText = await page.locator("#oh-main").textContent();
+  assert.doesNotMatch(stageText, /\.ohm/i, "no .ohm on the stage");
+  assert.match(stageText, /Exporte uma cópia/);
+  await page.locator("#oh-main").getByRole("button", { name: "Abrir arquivo", exact: true }).waitFor();
 
   await page.getByRole("button", { name: "Novo harness", exact: true }).click();
   await page.getByText("Este harness ainda não tem blocos").waitFor();
-  for (const name of ["Pedir ao Nilo", "Adicionar bloco", "Abrir arquivo .ohm"]) {
+  for (const name of ["Pedir ao Nilo", "Adicionar bloco", "Abrir arquivo"]) {
     await page.getByRole("button", { name, exact: true }).waitFor();
   }
   const text = await page.locator(".oh-shell").textContent();
   for (const english of [
     /This canvas/, /Untitled/, /Add a block/, /Blocks list/, /Ask Nilo/, /Bundle\b/, /Export \.ohm/, /Import \.ohm/,
-    /Plugins/, /Providers/, /[Pp]rovider\b/, /Agile/, /\bFile\b/, /\bSave\b/, /\bRun\b/, /Mock\b/, /Connected/, /Zoom/, /\bNew\b/,
+    /Plugins/, /Providers/, /\bChats\b/, /\.ohm/, /[Pp]rovider\b/, /Agile/, /\bFile\b/, /\bSave\b/, /\bRun\b/, /Mock\b/, /Connected/, /Zoom/, /\bNew\b/,
   ]) {
     assert.doesNotMatch(text, english, `no English left: ${english}`);
   }
@@ -89,6 +95,9 @@ async function open(viewport) {
   assert.equal(await page.getByRole("button", { name: "Perguntar ao Nilo" }).count(), 0, "the header does not repeat asking Nilo");
   assert.equal(await page.getByRole("button", { name: "Usar no chat" }).count(), 0, "nothing to use in chat yet");
   assert.equal(await page.getByRole("button", { name: "Executar" }).isDisabled(), true, "Executar waits for a flow");
+  await page.getByText("Adicione um bloco para executar", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Desfazer", exact: true }).count(), 0, "no dead undo on a canvas with nothing to take back");
+  assert.equal(await page.getByRole("button", { name: "Refazer", exact: true }).count(), 0, "no dead redo either");
   assert.equal(await page.getByRole("radio").count(), 0, "no Simulado/Conectado switch before there is a flow");
   const current = page.locator("[aria-current=true]", { hasText: "Harness sem título" });
   assert.equal(await current.count(), 1, "the open draft is in the list, selected");
@@ -119,21 +128,40 @@ async function open(viewport) {
 
   await page.getByRole("button", { name: "Pedir ao Nilo", exact: true }).click();
   await page.getByRole("tab", { name: "Nilo", selected: true }).waitFor();
-  await page.getByRole("textbox", { name: "Perguntar ao Nilo" }).waitFor();
+  const composer = page.getByRole("textbox", { name: "Perguntar ao Nilo" });
+  await composer.waitFor();
   await page.getByText("Monte o fluxo conversando").waitFor();
   const panelText = await page.locator("#oh-dock").textContent();
-  for (const english of [/Describe the change/, /Enter to send/, /Build the graph/, /No provider/, /Inspector/, /Providers/, /[Pp]rovider\b/, /Ligar/]) {
+  for (const english of [/Describe the change/, /Enter to send/, /Build the graph/, /No provider/, /Inspector/, /Providers/, /[Pp]rovider\b/, /Ligar/, /Anthropic/]) {
     assert.doesNotMatch(panelText, english, `panel has no English: ${english}`);
   }
-  // With no connection ready, the composer names the one to connect (never "Ligar · Anthropic"); "usar sem conexão" turns its primary into Enviar.
+  assert.equal(await composer.getAttribute("placeholder"), "Descreva o que este harness deve fazer…", "the composer asks for what the harness should do");
+
+  // With the panel open the composer's Enviar is the one primary: the card's own button steps down
+  // to a plain one and only points at the field.
+  assert.deepEqual(await primaries(page), ["Enviar"], "one primary with the panel open");
+  const card = page.getByRole("button", { name: "Pedir ao Nilo", exact: true });
+  assert.doesNotMatch((await card.getAttribute("class")) ?? "", /bg-signal-fill/, "the card's button is not filled");
+  await card.click();
+  assert.equal(await composer.evaluate((el) => el === document.activeElement), true, "the card sends the person to the field");
+
+  // No connection is a notice at the top, with Connect (the person picks the provider) and the offline switch;
+  // Enviar waits for one of them and never names a provider.
   assert.match(panelText, /Nenhuma conexão/);
-  await page.locator("#oh-dock").getByRole("button", { name: "Conectar Anthropic", exact: true }).waitFor();
-  const offline = page.locator("#oh-dock").getByRole("button", { name: "Usar sem conexão" });
+  const dock = page.locator("#oh-dock");
+  await dock.getByRole("button", { name: "Conectar", exact: true }).waitFor();
+  const send = dock.getByRole("button", { name: "Enviar", exact: true });
+  await composer.fill("montar um fluxo de revisão");
+  assert.equal(await send.isDisabled(), true, "Enviar is off until there is a connection or the offline switch is on");
+  assert.match(await dock.textContent(), /Conecte um provedor ou use sem conexão para enviar/);
+  const offline = dock.getByRole("button", { name: "Usar sem conexão" });
   assert.equal(await offline.getAttribute("aria-pressed"), "false");
   await offline.click();
   assert.equal(await offline.getAttribute("aria-pressed"), "true");
-  await page.locator("#oh-dock").getByRole("button", { name: "Enviar", exact: true }).waitFor();
-  assert.equal(await page.locator("#oh-dock").getByRole("button", { name: /^Conectar/ }).count(), 0, "the connect action steps aside");
+  assert.equal(await send.isDisabled(), false, "Usar sem conexão confirms sending");
+  assert.deepEqual(await primaries(page), ["Enviar"], "still one primary");
+  await composer.fill("");
+  assert.equal(await send.isDisabled(), true, "and an empty field still cannot be sent");
   await sameRow("panel open");
   assert.equal(errors.length, 0, errors.join("; "));
   await context.close();
