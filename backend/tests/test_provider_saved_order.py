@@ -13,16 +13,20 @@ from typing import AsyncIterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete as sa_delete
 
 from adapters.base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from adapters.cli_shared import CLI_USAGE_LIMIT, CliFailure
 from database import SessionLocal
 from engine import RunControl, execute_harness
 from main import app
+from models import UsageRecord
 from providers.preference import failover_reason_class
 from providers.resolution import resolve_node_provider_with_failover
+from providers import store as connection_store
 from providers.store import load_all
 from secret_store.memory import MemorySecrets
+import usage_tracking
 
 
 def _rows() -> dict[str, dict]:
@@ -46,6 +50,14 @@ def _secrets() -> MemorySecrets:
     return store
 
 
+async def _persist(rows: dict[str, dict]) -> None:
+    """Every row the sidecar holds in memory was written through when it was created."""
+    async with SessionLocal() as session:
+        for row in rows.values():
+            await connection_store.delete(session, row["id"])
+            await connection_store.upsert(session, row)
+
+
 @pytest.fixture()
 def client():
     store = _secrets()
@@ -55,12 +67,18 @@ def client():
     with TestClient(app) as c:
         app.state.secrets_store = store
         app.state.provider_connections = connections
+        asyncio.run(_persist(connections))
         yield c
 
 
 async def _reload() -> dict:
     async with SessionLocal() as session:
         return await load_all(session)
+
+
+async def _delete_row(connection_id: str) -> None:
+    async with SessionLocal() as session:
+        await connection_store.delete(session, connection_id)
 
 
 # ── API + resolution ───────────────────────────────────────────────────────
@@ -114,6 +132,24 @@ def test_saved_order_survives_a_restart(client: TestClient) -> None:
     assert reloaded["openrouter"]["rank"] is None
 
 
+def test_an_account_that_cannot_answer_now_keeps_the_rank_it_is_sent_with(client: TestClient) -> None:
+    app.state.provider_connections["openrouter"]["enabled"] = False
+    assert client.put("/providers/preference", json={"order": ["anthropic", "openrouter"]}).status_code == 200
+    reloaded = asyncio.run(_reload())
+    assert reloaded["anthropic"]["rank"] == 0
+    assert reloaded["openrouter"]["rank"] == 1
+    assert app.state.provider_connections["openrouter"]["rank"] == 1
+
+
+def test_saving_the_order_never_brings_back_a_connection_deleted_meanwhile(client: TestClient) -> None:
+    # The delete has already removed the stored row; the order request still names it.
+    asyncio.run(_delete_row("openrouter"))
+    assert client.put("/providers/preference", json={"order": ["openrouter", "anthropic"]}).status_code == 200
+    reloaded = asyncio.run(_reload())
+    assert "openrouter" not in reloaded
+    assert reloaded["anthropic"]["rank"] == 1
+
+
 def test_preference_refuses_unknown_and_repeated_ids(client: TestClient) -> None:
     assert client.put("/providers/preference", json={"order": ["anthropic", "ghost"]}).status_code == 404
     assert client.put("/providers/preference", json={"order": ["anthropic", "anthropic"]}).status_code == 400
@@ -143,10 +179,22 @@ class _FailsFirst(AgentAdapter):
     async def invoke(self, prompt: str, config: AdapterConfig) -> AdapterResult:
         raise AssertionError("not used")
 
-    async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
+    def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
         self.calls += 1
+        return _Raising(self.exc)
+
+
+class _Raising:
+    """An async iterator whose first step raises: a stream that fails before any text."""
+
+    def __init__(self, exc: Exception) -> None:
+        self.exc = exc
+
+    def __aiter__(self) -> "_Raising":
+        return self
+
+    async def __anext__(self) -> str:
         raise self.exc
-        yield  # pragma: no cover
 
 
 class _Works(AgentAdapter):
@@ -271,6 +319,78 @@ def test_direct_chat_resolution_failure_falls_back_too(client: TestClient, monke
     assert start["connection_id"] == "openrouter"
     assert start["failover"] == {"attempts": [{"connection_id": "anthropic", "reason_class": "unavailable"}]}
     assert works.calls == 1
+
+
+def test_engine_names_a_usage_limit_as_such_in_the_failover_signal(monkeypatch) -> None:
+    connections = _rows()
+    connections["anthropic"]["rank"] = 0
+    connections["openrouter"]["rank"] = 1
+    limited, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _Works()
+    monkeypatch.setattr(
+        "providers.resolution.get_adapter",
+        lambda name: {"openrouter": works, "claude": limited}[name],
+    )
+    graph = {
+        "nodes": [
+            {"id": "in", "type": "input", "data": {"prompt": "hi"}},
+            {"id": "draft", "type": "llm", "data": {"label": "Draft", "providerIds": ["anthropic", "openrouter"]}},
+        ],
+        "edges": [{"source": "in", "target": "draft"}],
+    }
+
+    async def collect() -> list[str]:
+        return [
+            chunk async for chunk in execute_harness(
+                graph, execution_mode="live", control=RunControl("t"),
+                connections=connections, secrets_store=_secrets(),
+            )
+        ]
+
+    events = _events_from_chunks(asyncio.run(collect()))
+    done = next(d for n, d in events if n == "node_done" and d["node_id"] == "draft")
+    assert done["connection_id"] == "openrouter"
+    assert [(a["connection_id"], a["reason_class"]) for a in done["failover"]["attempts"]] == [("anthropic", "usage_limit")]
+
+
+async def _set_budget(limit_usd: float | None) -> None:
+    """Earlier tests leave usage rows (some of unknown cost) in the shared ledger;
+    it is cleared so only this test's accounts decide what the cap does."""
+    async with SessionLocal() as session:
+        await session.execute(sa_delete(UsageRecord))
+        await session.commit()
+        await usage_tracking.set_budget_limit(session, limit_usd)
+
+
+def test_direct_chat_fallback_whose_spend_cannot_be_counted_is_held_to_the_spend_cap(client: TestClient, monkeypatch) -> None:
+    # A spend cap is set and the first fallback key account runs a model with no catalog price, so its
+    # spend could not be counted: it is passed over as "budget", not run un-enforced, and
+    # the next account of the saved order (a subscription, outside the cap) answers.
+    seat = {
+        "id": "openai", "provider": "openai", "label": "ChatGPT",
+        "residence": "cloud", "endpoint": "", "enabled": True,
+        "secretRef": None, "defaultModel": "",
+    }
+    app.state.provider_connections["openai"] = seat
+    asyncio.run(_persist({"openai": seat}))
+    assert client.put("/providers/preference", json={"order": ["anthropic", "openrouter", "openai"]}).status_code == 200
+    app.state.provider_connections["openrouter"]["defaultModel"] = "unpriced/model-with-no-catalog-price"
+    asyncio.run(_set_budget(5))
+    try:
+        limited, skipped, works = _FailsFirst(CliFailure(CLI_USAGE_LIMIT)), _Works(), _Works()
+        events = _direct(client, monkeypatch, {"claude": limited, "openrouter": skipped, "codex": works})
+    finally:
+        asyncio.run(_set_budget(None))
+        asyncio.run(_delete_row("openai"))
+
+    assert limited.calls == 1
+    assert skipped.calls == 0
+    assert works.calls == 1
+    start = next(d for n, d in events if n == "node_start")
+    assert start["connection_id"] == "openai"
+    assert start["failover"] == {"attempts": [
+        {"connection_id": "anthropic", "reason_class": "usage_limit"},
+        {"connection_id": "openrouter", "reason_class": "budget"},
+    ]}
 
 
 class _WorksCapturing(_Works):

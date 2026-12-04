@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import delete as sa_delete, select
+from sqlalchemy import delete as sa_delete, select, update as sa_update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models import ProviderConnection
@@ -61,11 +61,18 @@ async def upsert(db: AsyncSession, conn: dict[str, Any]) -> None:
     await db.commit()
 
 
-async def upsert_many(db: AsyncSession, conns: list[dict[str, Any]]) -> None:
-    """Write several full rows in one commit (the saved failover order touches every row), so it is never half saved."""
-    for conn in conns:
-        await _apply(db, conn)
+async def update_ranks(db: AsyncSession, ranks: dict[str, int | None]) -> set[str]:
+    """Set the failover rank of rows that still exist, in one commit, so the order is never half saved.
+    Only an UPDATE: a row deleted meanwhile is not created again. Returns the ids that were updated."""
+    updated: set[str] = set()
+    for connection_id, rank in ranks.items():
+        result = await db.execute(
+            sa_update(ProviderConnection).where(ProviderConnection.id == connection_id).values(rank=rank)
+        )
+        if result.rowcount:
+            updated.add(connection_id)
     await db.commit()
+    return updated
 
 
 async def delete(db: AsyncSession, connection_id: str) -> None:
