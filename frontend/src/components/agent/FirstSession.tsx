@@ -27,7 +27,7 @@ type Path = "subscription" | "api-key";
    not the grey-on-grey fill of the stock secondary button. */
 const SECONDARY = "border-ink-mute bg-transparent text-ink hover:bg-sub-200 active:bg-sub-300";
 /* A path, not a second call to action: muted text, no fill, no chrome. */
-const OPEN_LIST = "h-auto min-h-0 px-0 py-0 text-meta font-normal text-ink-mute hover:bg-transparent hover:text-ink hover:underline";
+const OPEN_LIST = "h-auto min-h-0 px-0 py-0 text-body font-normal text-signal-text hover:bg-transparent hover:text-signal-text hover:underline";
 
 type Offer = {
   provider: ProviderId;
@@ -94,7 +94,7 @@ function StageFrame({ title, lead, pending, children }: { title: string; lead?: 
             {pending ? <LoadingMark /> : null}
             {title}
           </h1>
-          {lead ? <p className="mt-2 text-reading text-ink-mute">{lead}</p> : null}
+          {lead ? <p className="mt-2 text-reading text-ink-dim">{lead}</p> : null}
         </div>
         <Nilo className="hidden flex-none sm:block" />
       </div>
@@ -167,7 +167,7 @@ export function FirstSession({
         <div className="mb-6 flex items-end justify-between gap-8">
           <div className="min-w-0 max-w-[560px]">
             <h1 className="t-display text-display text-ink">{t("onboard.title")}</h1>
-            <p className="mt-2 text-reading text-ink-mute">{t("onboard.lead")}</p>
+            <p className="mt-2 text-reading text-ink-dim">{t("onboard.lead")}</p>
             <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-control border border-line-strong px-3 py-1 text-body text-ink">
               <span aria-hidden className="size-2 rounded-full bg-signal" />
               {status}

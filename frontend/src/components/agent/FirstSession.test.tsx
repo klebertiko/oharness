@@ -351,17 +351,40 @@ describe("the open-connections path is quiet text", () => {
     useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     const open = screen.getByRole("button", { name: "Open connections" });
-    expect(open.className).toContain("text-ink-mute");
-    expect(open.className).toContain("text-meta");
+    expect(open.className).toContain("text-signal-text");
+    expect(open.className).toContain("text-body");
     expect(open.className).not.toContain("bg-signal-fill");
     expect(open.className).not.toMatch(/(^|\s)border-ink-mute/);
+    expect(open.className).not.toContain("text-ink-mute");
     expect(filled().map(label)).toEqual(["Sign in with a subscription"]);
     cleanup();
     useProviderStore.setState({ connections: [], hydrated: false, loadState: "offline" });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     const again = screen.getByRole("button", { name: "Open connections" });
-    expect(again.className).toContain("text-ink-mute");
+    expect(again.className).toContain("text-signal-text");
     expect(again.className).not.toContain("bg-signal-fill");
+    expect(again.className).not.toContain("text-ink-mute");
     expect(filled().map(label)).toEqual(["Try again"]);
+  });
+});
+
+describe("the lead under the title is dark enough to read", () => {
+  it("uses secondary ink, not the quieter mute, in setup, offline and ready", () => {
+    const leadClass = (heading: string) => {
+      const p = screen.getByRole("heading", { name: heading }).parentElement?.querySelector("p");
+      expect(p?.className).toContain("text-ink-dim");
+      expect(p?.className).not.toContain("text-ink-mute");
+    };
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    leadClass("Let's get Nilo ready");
+    cleanup();
+    useProviderStore.setState({ connections: [], hydrated: false, loadState: "offline" });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    leadClass("The local service is offline");
+    cleanup();
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+    render(<FirstSession readyLabel="Ollama on this machine" direct onSuggest={vi.fn()} />);
+    leadClass("What are we working on?");
   });
 });

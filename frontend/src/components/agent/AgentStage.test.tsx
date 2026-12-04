@@ -7,6 +7,7 @@ import { useChatProviderStore } from "@/store/chatProviderStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
 
+import { useLocaleStore } from "@/i18n/store";
 import { AgentStage } from "./AgentStage";
 
 const { resetRunMock } = vi.hoisted(() => ({ resetRunMock: vi.fn() }));
@@ -196,9 +197,31 @@ describe("AgentStage provider gating", () => {
 
     const send = screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
-    // Disabled must keep the solid primary fill: fading it to ~45% on cream is ~2.2:1.
-    expect(send.className).toContain("bg-signal-fill");
-    expect(send.className).toContain("text-signal-fill-ink");
+    // Disabled uses its own neutral fill (not opacity), with ink at 4.5:1 or better, and no hover.
+    expect(send.className).toContain("disabled:bg-sub-300");
+    expect(send.className).toContain("disabled:text-ink");
     expect(send.className).toContain("disabled:opacity-100");
+    expect(send.className).toContain("disabled:hover:bg-sub-300");
+    expect(screen.getByText("Ctrl+Enter to send")).toBeTruthy();
+  });
+});
+
+describe("first-session send copy", () => {
+  afterEach(() => useLocaleStore.getState().setLocale("en"));
+
+  it("names the shortcut in Portuguese, with no English title", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    useProviderStore.setState({
+      connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
+      selectedId: "anthropic",
+      loadState: "ready",
+    });
+    render(<AgentStage />);
+    expect(screen.getByText("Ctrl+Enter para enviar")).toBeTruthy();
+    expect(screen.queryByText(/Press|to send|Send message|Type a message/i)).toBeNull();
+    const send = screen.getByRole("button", { name: "Enviar" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(send.getAttribute("title")).toBe("Escreva uma mensagem para enviar");
+    useLocaleStore.getState().setLocale("en");
   });
 });

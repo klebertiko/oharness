@@ -620,10 +620,10 @@ ${text}` : text);
               size="lg"
               variant="primary"
               disabled={!canStart}
-              className="disabled:opacity-100"
+              className="disabled:bg-sub-300 disabled:text-ink disabled:opacity-100 disabled:hover:bg-sub-300 disabled:hover:text-ink disabled:active:bg-sub-300"
               onClick={onStart}
-              title={!canStart ? "Type a message to send" : "Send message"}
-              aria-label="Send message"
+              title={!canStart ? t("onboard.sendEmpty") : t("onboard.send")}
+              aria-label={t("onboard.send")}
               icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
             />
           </div>
