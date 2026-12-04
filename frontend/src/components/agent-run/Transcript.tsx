@@ -9,7 +9,7 @@ import { useProviderStore, type Connection } from "@/components/providers/provid
 import css from "./agentRun.module.css";
 import { SubagentTree } from "./SubagentTree";
 import { TurnDiffPanel } from "./TurnDiffPanel";
-import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens } from "./format";
+import { clock, latency as fmtLatency, paragraphs, tokens as fmtTokens, tokensPerSec as fmtTokPerSec } from "./format";
 import { groupActivity, segmentActivity, summarizeGroup } from "./activity";
 import { Gate } from "./Gate";
 import { ToolCard } from "./ToolCard";
@@ -531,12 +531,13 @@ const TOKEN_SOURCE_COPY: Record<TokenSource, { label: string; title: string }> =
 };
 
 function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
+  const { t } = useI18n();
   if (!run.startedAt) return null; // nothing has run yet — no honest total to show
   const totals = rollupTotals(run, elapsed);
   const copy = TOKEN_SOURCE_COPY[totals.tokenSource];
   const pulsing = totals.tokenSource === "live";
   return (
-    <div className="mb-2 flex items-center divide-x divide-line-soft border-b border-line-soft pb-2">
+    <div className="mb-2 flex flex-wrap items-center divide-x divide-line-soft border-b border-line-soft pb-2">
       {totals.elapsedState === "unrecorded" ? (
         <span
           className="t-meta flex items-baseline gap-1 px-2.5 first:pl-0"
@@ -549,6 +550,34 @@ function RunRollup({ run, elapsed }: { run: RunState; elapsed?: number }) {
         <Metric value={clock(totals.elapsedMs ?? 0)} unit="elapsed" />
       )}
       <Metric value={fmtTokens(totals.tokens)} unit="tok" />
+      {totals.firstTokenMs != null ? (
+        <Metric value={fmtLatency(totals.firstTokenMs)} unit={t("run.metric.ttft")} />
+      ) : (
+        <span
+          className="t-meta flex items-baseline gap-1 px-2.5"
+          title={t("run.metric.ttftMissingTitle")}
+        >
+          <span className="text-ink-dim" aria-hidden>
+            —
+          </span>
+          <span className="sr-only">{t("run.metric.notCaptured")}</span>
+          <span className="text-ink-mute">{t("run.metric.ttft")}</span>
+        </span>
+      )}
+      {totals.tokensPerSec != null ? (
+        <Metric value={fmtTokPerSec(totals.tokensPerSec)} unit={t("run.metric.tokPerSec")} />
+      ) : (
+        <span
+          className="t-meta flex items-baseline gap-1 px-2.5"
+          title={t("run.metric.tokPerSecMissingTitle")}
+        >
+          <span className="text-ink-dim" aria-hidden>
+            —
+          </span>
+          <span className="sr-only">{t("run.metric.notCaptured")}</span>
+          <span className="text-ink-mute">{t("run.metric.tokPerSec")}</span>
+        </span>
+      )}
       <Metric
         value={run.plan.length ? `${run.totals.nodesRun}/${run.plan.length}` : "—"}
         unit="nodes"
@@ -603,29 +632,54 @@ function RouteDecisionProvenance({ decision }: { decision: NonNullable<RunState[
     read one at a time. Chronological (plan) order, not re-sorted by cost:
     this is an attribution of the run's own append-only event log, not a
     leaderboard. */
+function MissingCell({ title, label }: { title: string; label: string }) {
+  return (
+    <span className="t-meta text-ink-dim" title={title}>
+      <span aria-hidden>—</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
 function NodeBreakdown({
   segments,
   defaultConnectionId,
   connections,
+  money,
 }: {
   segments: Segment[];
   defaultConnectionId: string | null;
   connections: Connection[];
+  money: (n: number) => string;
 }) {
+  const { t } = useI18n();
   if (!segments.length) return null;
+  const missing = t("run.metric.notCaptured");
   return (
     <table className="mb-2 w-full border-collapse">
-      <caption className="sr-only">Per-node latency and token attribution for this run</caption>
+      <caption className="sr-only">{t("run.breakdown.caption")}</caption>
       <thead>
         <tr className="t-label text-ink-mute">
           <th scope="col" className="px-1.5 pb-1 text-left font-semibold">
-            node
+            {t("run.breakdown.node")}
           </th>
           <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
-            latency
+            {t("run.breakdown.latency")}
           </th>
           <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
-            tokens
+            {t("run.breakdown.cost")}
+          </th>
+          <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
+            {t("run.breakdown.input")}
+          </th>
+          <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
+            {t("run.breakdown.output")}
+          </th>
+          <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
+            {t("run.breakdown.ttft")}
+          </th>
+          <th scope="col" className="px-1.5 pb-1 text-right font-semibold">
+            {t("run.breakdown.tokens")}
           </th>
         </tr>
       </thead>
@@ -633,6 +687,7 @@ function NodeBreakdown({
         {segments.map((s) => {
           const mismatch = isPinnedMismatch(s.connectionId, defaultConnectionId);
           const failover = s.failover?.attempts.length ? s.failover : undefined;
+          const subscription = s.billing === "subscription";
           return (
             <tr key={s.nodeId} className="border-t border-line-soft">
               <td className="px-1.5 py-1">
@@ -656,15 +711,56 @@ function NodeBreakdown({
                 {s.latencyMs != null ? (
                   <span className="t-meta text-ink-dim">{fmtLatency(s.latencyMs)}</span>
                 ) : (
-                  <span className="t-meta text-ink-dim" title="Latency was not captured for this node.">
-                    <span aria-hidden>—</span>
-                    <span className="sr-only">not captured</span>
-                  </span>
+                  <MissingCell title={t("run.breakdown.latencyMissingTitle")} label={missing} />
+                )}
+              </td>
+              <td className="px-1.5 py-1 text-right">
+                {subscription ? (
+                  <MissingCell title={t("run.breakdown.costSubscriptionTitle")} label={t("run.breakdown.subscription")} />
+                ) : s.costUsd != null ? (
+                  <span className="t-meta text-ink-dim">{money(s.costUsd)}</span>
+                ) : (
+                  <MissingCell title={t("run.breakdown.costMissingTitle")} label={missing} />
+                )}
+              </td>
+              <td className="px-1.5 py-1 text-right">
+                {s.inputTokens != null ? (
+                  <span className="t-meta text-ink-dim">{fmtTokens(s.inputTokens)}</span>
+                ) : (
+                  <MissingCell
+                    title={
+                      s.tokensEstimated
+                        ? t("run.breakdown.splitEstimatedTitle")
+                        : t("run.breakdown.splitMissingTitle")
+                    }
+                    label={missing}
+                  />
+                )}
+              </td>
+              <td className="px-1.5 py-1 text-right">
+                {s.outputTokens != null ? (
+                  <span className="t-meta text-ink-dim">{fmtTokens(s.outputTokens)}</span>
+                ) : (
+                  <MissingCell
+                    title={
+                      s.tokensEstimated
+                        ? t("run.breakdown.splitEstimatedTitle")
+                        : t("run.breakdown.splitMissingTitle")
+                    }
+                    label={missing}
+                  />
+                )}
+              </td>
+              <td className="px-1.5 py-1 text-right">
+                {s.firstTokenMs != null ? (
+                  <span className="t-meta text-ink-dim">{fmtLatency(s.firstTokenMs)}</span>
+                ) : (
+                  <MissingCell title={t("run.breakdown.ttftMissingTitle")} label={missing} />
                 )}
               </td>
               <td className="px-1.5 py-1 text-right">
                 {s.tokens != null && s.tokensEstimated ? (
-                  <span className="t-meta text-ink-dim" title="Estimated from the length of the output; the provider did not report usage.">
+                  <span className="t-meta text-ink-dim" title={t("run.breakdown.tokensEstimatedTitle")}>
                     ~{fmtTokens(s.tokens)}
                   </span>
                 ) : (
@@ -764,7 +860,12 @@ export function Transcript({
       <RunRollup run={run} elapsed={elapsed} />
       {run.routeDecision && <RouteDecisionProvenance decision={run.routeDecision} />}
       <SubagentTree runId={run.runId} runLive={run.status === "running" || run.status === "starting"} status={run.status} subagents={run.subagents} />
-      <NodeBreakdown segments={attributed} defaultConnectionId={defaultConnectionId} connections={connections} />
+      <NodeBreakdown
+        segments={attributed}
+        defaultConnectionId={defaultConnectionId}
+        connections={connections}
+        money={money}
+      />
 
       {visible.map((s, i) => (
         <SegmentView
