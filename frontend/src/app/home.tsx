@@ -28,7 +28,8 @@ import { AppShell } from "@/components/shell/AppShell";
 import { useShellStore } from "@/components/shell/shellStore";
 import { startSession, type Command } from "@/components/shell/commands";
 import { READING_WIDTH } from "@/components/shell/frame";
-import { currentPath, parsePath } from "@/components/shell/routes";
+import { currentPath, parsePath, type SettingsSection } from "@/components/shell/routes";
+import { SettingsScreen } from "@/components/settings/SettingsScreen";
 import { apiUrl } from "@/lib/apiBase";
 
 import { Toolbar } from "@/components/toolbar/Toolbar";
@@ -364,10 +365,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
         <p className="text-body text-ink-mute">{t("shell.plugins.body")}</p>
       </div>
     ) : section === "settings" ? (
-      <div className="mx-auto flex w-full flex-col gap-2 p-6" style={{ maxWidth: READING_WIDTH }}>
-        <h1 className="t-title text-ink">{t("shell.settings.heading")}</h1>
-        <p className="text-body text-ink">{loc.section || "general"}</p>
-      </div>
+      <SettingsScreen section={(loc.section as SettingsSection) || "general"} commands={commands} />
     ) : isStudio ? (
       studioStage
     ) : (
