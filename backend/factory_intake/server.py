@@ -32,6 +32,12 @@ from .tokens import Client, ClientTokens
 GenericHandler = Callable[[WebhookConfig, dict, object, str], list[str]]
 
 
+def _intake_db_path():
+    from data_dir import factory_intake_db_path
+
+    return factory_intake_db_path()
+
+
 class CreateBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -305,16 +311,13 @@ def serve(host: str, port_number: int, directory, allow_remote: bool = False) ->
     if missing and not loopback:
         print(f"serve refused: no secret stored for webhook(s) {', '.join(missing)}", file=sys.stderr)
         return 2
-    from pathlib import Path
-
     import uvicorn
 
-    data = Path(os.environ.get("OH_DATA_DIR") or Path.home() / ".oharness")
-    data.mkdir(parents=True, exist_ok=True)
     from .automations import AutomationError, load_automations
 
+    db = _intake_db_path()
     try:
-        automations = AutomationEngine(factory_port, load_automations(directory), data / "factory_intake.db")
+        automations = AutomationEngine(factory_port, load_automations(directory), db)
     except AutomationError as exc:
         print(f"serve refused: {exc}", file=sys.stderr)
         return 2
@@ -329,7 +332,7 @@ def serve(host: str, port_number: int, directory, allow_remote: bool = False) ->
                 print(f"automation tick failed: {type(error).__name__}", file=sys.stderr)
 
     threading.Thread(target=schedule_loop, daemon=True, name="factory-schedule").start()
-    app = create_app(factory_port, store, webhooks, DeliveryLog(data / "factory_intake.db"), automations=automations)
+    app = create_app(factory_port, store, webhooks, DeliveryLog(db), automations=automations)
     print(f"Forja intake listening on {host}:{port_number} ({len(webhooks)} webhook(s))", file=sys.stderr)
     uvicorn.run(app, host=host.strip("[]"), port=port_number, log_level="warning")
     return 0

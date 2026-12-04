@@ -251,6 +251,36 @@ fn is_catalog_link(url: &tauri::Url) -> bool {
         .any(|docs| &docs == url)
 }
 
+/// Public http(s) links the webview may hand to the system browser via
+/// `on_new_window`: scheme http/https only, no userinfo, domain host with a
+/// dot (not localhost / .localhost / .local / .internal), never an IP literal.
+fn is_public_web_link(url: &tauri::Url) -> bool {
+    if url.scheme() != "http" && url.scheme() != "https" {
+        return false;
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return false;
+    }
+    let Some(host) = url.host_str() else {
+        return false;
+    };
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return false;
+    }
+    let host = host.to_ascii_lowercase();
+    if !host.contains('.') {
+        return false;
+    }
+    if host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+    {
+        return false;
+    }
+    true
+}
+
 /// At most one browser open per second (a looping window.open can't spam tabs).
 #[derive(Default)]
 struct Throttle(Mutex<Option<Instant>>);
@@ -324,7 +354,11 @@ pub fn run() {
                 // without calling this; the origin-gated init script covers that.)
                 .on_navigation(move |url| is_app_navigation(url, dev_url.as_ref()))
                 .on_new_window(move |url, _features| {
-                    if is_catalog_link(&url) && throttle.allow(Instant::now()) {
+                    // Catalog exact matches + public http(s) domains; always Deny
+                    // so the webview never navigates. No frontend IPC for open.
+                    if (is_catalog_link(&url) || is_public_web_link(&url))
+                        && throttle.allow(Instant::now())
+                    {
                         // tauri-plugin-shell's open is deprecated in favour of
                         // tauri-plugin-opener; kept to avoid a new dependency (backlog).
                         #[allow(deprecated)]
@@ -675,6 +709,38 @@ mod tests {
             "file:///C:/x",
         ] {
             assert!(!is_catalog_link(&url(not_docs)), "{not_docs}");
+        }
+    }
+
+    #[test]
+    fn public_web_links_accept_http_https_public_domains() {
+        for ok in [
+            "https://example.com/a?b=1",
+            "http://docs.rs",
+            "https://openrouter.ai/docs",
+        ] {
+            assert!(is_public_web_link(&url(ok)), "{ok}");
+        }
+    }
+
+    #[test]
+    fn public_web_links_refuse_schemes_userinfo_ips_and_local_hosts() {
+        for bad in [
+            "javascript:alert(1)",
+            "file:///C:/x",
+            "data:text/html,hi",
+            "http://127.0.0.1",
+            "http://[::1]",
+            "http://10.0.0.1",
+            "http://192.168.1.1",
+            "http://localhost:3000",
+            "http://intranet",
+            "https://user:pw@example.com",
+            "http://app.localhost/",
+            "http://printer.local/",
+            "https://svc.internal/path",
+        ] {
+            assert!(!is_public_web_link(&url(bad)), "{bad}");
         }
     }
 
