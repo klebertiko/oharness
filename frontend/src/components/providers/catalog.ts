@@ -36,9 +36,9 @@ export type Residence = "local" | "cloud";
 
 /**
  * What a connection can be asked to do.
- *  chat  — single-shot / streaming completion. An LLM node can target it.
- *  agent — a whole task is delegated to a vendor-run agent loop. An LLM node
- *          CANNOT target it; only a Delegate node can.
+ *  chat  — single-shot / streaming completion. Chat and Agent nodes can target it.
+ *  agent — a whole task is delegated to a vendor-run agent loop. Chat and
+ *          Agent nodes cannot target it for completions yet.
  */
 export type Capability = "chat" | "agent" | "embed";
 
@@ -137,7 +137,7 @@ export const PROVIDERS: Record<ProviderId, ProviderSpec> = {
     summary:
       "The headless `cursor-agent` CLI, non-interactive print mode. Runs on your Cursor seat, not a metered API key.",
     caveat:
-      "Cursor publishes no chat-completions endpoint — its CLI runs agents, not models. An LLM node cannot target this connection; a Delegate node can. Tool execution stays on for that delegated task (file/shell access), scoped to a pinned working directory.",
+      "Cursor publishes no chat-completions endpoint — its CLI runs agents, not models. Chat and Agent nodes cannot use this connection yet — pick another provider for those. On Windows the CLI runs inside WSL2. Tool execution stays on for that delegated task (file/shell access), scoped to a pinned working directory.",
     docs: "https://cursor.com/docs/api",
   },
 

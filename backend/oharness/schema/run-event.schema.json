@@ -106,6 +106,16 @@
               },
               "name": {
                 "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "",
+                  "cli_not_found"
+                ]
               }
             },
             "required": [
@@ -455,6 +465,12 @@
               },
               "reason": {
                 "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "enum": [
+                  "no_matching_condition"
+                ]
               }
             },
             "required": [

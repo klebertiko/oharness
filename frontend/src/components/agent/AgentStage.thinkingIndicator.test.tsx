@@ -132,4 +132,28 @@ describe("AgentStage thinking indicator wiring", () => {
     const text = screen.getByRole("status").textContent ?? "";
     expect(text).toMatch(/\b5s\b/);
   });
+
+  it("shows the live action from the cursor segment when the harness is on", () => {
+    useHarnessSessionStore.setState({
+      hydrated: true,
+      enabled: true,
+      activeBundle: { manifest: { name: "Demo" } } as never,
+      hydrate: async () => undefined,
+    });
+    // Patch the mocked run's current segment with measurable live-action fields.
+    Object.assign(liveRun.plan[1], {
+      label: "Dev",
+      phase: "tool",
+      phaseDetail: "checks",
+      startedAt: Date.now() - 3000,
+      blocks: [{ kind: "tool" as const, call: { callId: "c1", name: "exec", args: "{}" } }],
+    });
+
+    render(<AgentStage />);
+
+    const text = screen.getByRole("status").textContent ?? "";
+    expect(text).toContain("Dev · tool · checks · running exec");
+    expect(text).toMatch(/this step \d+s/);
+    expect(text).not.toContain("Walking the harness graph");
+  });
 });

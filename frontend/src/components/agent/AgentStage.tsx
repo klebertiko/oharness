@@ -33,6 +33,7 @@ import { useChatSetupRequestStore } from "@/store/chatSetupStore";
 import { chosenWorkspace, useWorkspaceStore } from "@/store/workspaceStore";
 import { Nilo } from "@/components/brand/Nilo";
 import { ThinkingStatus } from "@/components/brand/ThinkingStatus";
+import { liveActionParts } from "@/components/brand/liveAction";
 import { Transcript } from "@/components/agent-run/Transcript";
 import { HistoricalRunDetail } from "@/components/agent-run/HistoricalRunDetail";
 import { RunDetailRegion, RunDetailToggle } from "@/components/agent-run/RunDetailToggle";
@@ -433,6 +434,9 @@ ${text}` : text);
     void useFlowAbProxyStore.getState().recordInterruption({ reason: "operator_stop" });
     stop();
   };
+  // Live action line: only what `run.plan[cursor]` actually carries. No harness
+  // → wait on the provider; with a harness → node / phase / tool / step clock.
+  const liveAction = enabled ? liveActionParts(run.plan[run.cursor], Date.now()) : undefined;
   const suggestions = [
     {
       icon: Code2,
@@ -567,7 +571,8 @@ ${text}` : text);
                 <div className={flowOn && live ? "oh-flow-active-run rounded-control border border-signal px-2 py-2" : undefined}>
                 <ThinkingStatus
                   state={gateSeg ? "waiting" : "thinking"}
-                  detail={enabled ? "Walking the harness graph." : "Waiting on the provider."}
+                  detail={enabled ? undefined : t("chat.thinking.waitingProvider")}
+                  action={liveAction}
                   elapsed={elapsed}
                   tokens={run.totals.tokens}
                   sober={flowOn}

@@ -1,12 +1,21 @@
 "use client";
 import { NiloSprite, type NiloState } from "./NiloSprite";
 import { tokens as fmtTokens } from "@/components/agent-run/format";
-import { useT } from "@/i18n/store";
+import { useI18n } from "@/i18n/store";
+import type { MessageKey } from "@/i18n/translate";
+import type { LiveActionParts } from "./liveAction";
 
 const VERBS: Partial<Record<NiloState, string[]>> = {
   thinking: ["Thinking", "Hooting", "Pondering", "Perching on it", "Preening the plan", "Untangling", "Weaving the harness"],
   working: ["Working", "Wiring nodes", "Running checks", "Typing furiously", "Building"],
   waiting: ["Waiting for you"],
+};
+
+const PHASE_KEY: Record<Exclude<NonNullable<LiveActionParts["phase"]>, never>, MessageKey> = {
+  thinking: "chat.thinking.phase.thinking",
+  tool: "chat.thinking.phase.tool",
+  writing: "chat.thinking.phase.writing",
+  routing: "chat.thinking.phase.routing",
 };
 
 function formatElapsed(s: number) {
@@ -23,23 +32,24 @@ function formatElapsed(s: number) {
  * undefined, no token segment renders at all (never a fake "0 tok").
  *
  * Deliberate three-tier hierarchy (personality > current step > raw
- * metrics), unlike a flat "10m 28s · 296.7k tokens · 2 running tasks ·
- * Thought for 4s" status pill with everything in one undifferentiated row:
- * the whimsical verb stays the loud, personable headline; `detail` (the
- * real current step, e.g. "Walking the harness graph.") sits below it as
- * its own sentence; elapsed/tokens are demoted to small faint mono digits —
- * a quiet "still alive" signal, not competing for attention with either.
- * The moving parts are hidden from screen readers; they hear one stable line.
+ * metrics): the whimsical verb stays the loud headline; `detail` or the
+ * structured live-action parts sit below as their own sentence; elapsed /
+ * tokens / step time are demoted to small faint mono digits. The moving
+ * parts are hidden from screen readers; they hear one stable line.
  */
 export function ThinkingStatus({
   state = "thinking",
   detail,
+  action,
   elapsed = 0,
   tokens,
   sober = false,
 }: {
   state?: NiloState;
+  /** Fallback sentence when structured `action` is not used (e.g. waiting on the provider). */
   detail?: string;
+  /** Current node / phase / tool from `run.plan[cursor]` — only render what is present. */
+  action?: LiveActionParts;
   /** Milliseconds since the run started (useRunStream().elapsed). */
   elapsed?: number;
   /** Run-wide running total (run.totals.tokens) — never a segment's own count. */
@@ -47,11 +57,24 @@ export function ThinkingStatus({
   /** Flow sober clock: no per-second digits, no rotating verb (S6). */
   sober?: boolean;
 }) {
-  const t = useT();
+  const { t } = useI18n();
   const elapsedSec = Math.floor(elapsed / 1000);
   const verbs = VERBS[state] ?? VERBS.thinking ?? [];
   const verb = sober ? (verbs[0] ?? "Working") : verbs[Math.floor(elapsedSec / 3) % verbs.length];
   const timeLabel = sober ? t("flow.time.running") : formatElapsed(elapsedSec);
+
+  const actionLine = (() => {
+    if (!action) return undefined;
+    const bits: string[] = [];
+    if (action.node) bits.push(action.node);
+    if (action.phase) bits.push(t(PHASE_KEY[action.phase]));
+    if (action.phaseDetail) bits.push(action.phaseDetail);
+    if (action.tool) bits.push(t("chat.thinking.tool", { name: action.tool }));
+    return bits.length ? bits.join(" · ") : undefined;
+  })();
+  const detailLine = actionLine ?? detail;
+  const stepSec =
+    action?.stepElapsedMs != null ? Math.floor(action.stepElapsedMs / 1000) : undefined;
 
   return (
     <div role="status" className="flex items-center gap-3" data-flow-sober={sober ? "on" : "off"}>
@@ -63,9 +86,10 @@ export function ThinkingStatus({
           <span aria-hidden className="font-mono text-body tabular-nums text-ink-mute">
             {timeLabel}
             {tokens !== undefined ? ` · ${fmtTokens(tokens)} tok` : ""}
+            {stepSec !== undefined ? ` · ${t("chat.thinking.step", { time: formatElapsed(stepSec) })}` : ""}
           </span>
         </p>
-        {detail && <p className="text-body leading-5 text-ink-mute">{detail}</p>}
+        {detailLine && <p className="text-body leading-5 text-ink-mute">{detailLine}</p>}
       </div>
     </div>
   );

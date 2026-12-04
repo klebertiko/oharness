@@ -34,7 +34,7 @@ Não existe contrato "workspace selecionado → execução". Portanto este corte
 O cliente informa o **repositório de origem** e a ref. **Nunca o destino**: corpos rejeitam campos desconhecidos (422) e o caminho é construído no servidor.
 
 ### Raiz gerenciada
-`<dados do app>/workspaces/worktrees/<nome-do-repo>-<hash10>/<ws-id>`; dados do app = `%LOCALAPPDATA%\OpenHarness` (como o token do sidecar), sobrescrevível por
+`<dados do app>/workspaces/worktrees/<nome-do-repo>-<hash10>/<ws-id>`; dados do app = o diretório unificado de `backend/data_dir.py` (`OH_DATA_DIR` ou `%LOCALAPPDATA%\dev.oharness.app` no Windows — ADR 0073), sobrescrevível por
 `OH_WORKSPACES_HOME` (testes). Fica **fora** de qualquer árvore de trabalho do repositório (evita repositório aninhado, issue #121/PR #122); criar é recusado se a raiz
 estiver dentro de um worktree do repositório ou o repositório estiver dentro da raiz. `ws-id` = `ws-` + 16 hex gerados; colisão tenta de novo (5x) e depois 409.
 

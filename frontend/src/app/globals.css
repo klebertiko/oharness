@@ -857,9 +857,8 @@ input[type="range"]::-webkit-slider-thumb {
 
 
 /* ── xyflow, re-skinned to the token layer ──────────────────────────────────
-   Selectors are doubled up (`.react-flow .react-flow__x`) on purpose: the
-   library's own stylesheet is imported from a component and therefore lands
-   *after* this file in the cascade, so single-class rules lose. ─────────── */
+   The library's stylesheet sits in `@layer xyflow`, so these unlayered rules
+   win over it. ──────────────────────────────────────────────────────────── */
 .react-flow {
   --xy-background-color: var(--sub-000);
 }

@@ -389,7 +389,10 @@ async def execute_harness(
     Stream of SSE events:
 
       run_start         {run_id, mode, order:[node_view], unreachable}
-      runtime_selected  {kind, name, reason}         — CLI probe or API fallback
+      runtime_selected  {kind, name, reason, code}   — CLI probe or API fallback;
+                                                       `code` is a closed discriminator
+                                                       (e.g. cli_not_found) for i18n; empty
+                                                       when the preferred runtime was used
       awaiting_step     {next: node_view}            — parked, step mode
       node_restored     {node_id, output}            — a continued run took this node's
                                                        output from the run it continues
@@ -412,7 +415,9 @@ async def execute_harness(
                                                           over-limit node, see node_token_warning)
       node_token_warning {node_id, tokens, limit, pct} — this node's own usage crossed 80% of its
                                                           configured `tokenLimit`; non-blocking
-      node_skipped      {node_id, reason}             — a PASS/FAIL branch this run didn't take
+      node_skipped      {node_id, reason, code}       — a PASS/FAIL branch this run didn't take;
+                                                       `code` is a closed discriminator
+                                                       (e.g. no_matching_condition) for i18n
       flow_advice       {node_id, action, reason, takes_step, authority, facts}
                                                      — Flow switch on only; evidence, never a gate (ADR 0065)
       flow_mode         {on, epoch, layers, paraphrase, version}
@@ -476,7 +481,12 @@ async def execute_harness(
     choice = select_runtime(bundle_runtime, user_pref, probe=probe)
     yield _sse(
         "runtime_selected",
-        {"kind": choice.kind, "name": choice.name, "reason": choice.reason},
+        {
+            "kind": choice.kind,
+            "name": choice.name,
+            "reason": choice.reason,
+            "code": choice.code,
+        },
     )
 
     # A cycle (or any node unreachable from the entry point) used to still
@@ -600,7 +610,14 @@ async def execute_harness(
                     break
             if not live:
                 skipped.add(node_id)
-                yield _sse("node_skipped", {"node_id": node_id, "reason": "no matching condition"})
+                yield _sse(
+                    "node_skipped",
+                    {
+                        "node_id": node_id,
+                        "reason": "no matching condition",
+                        "code": "no_matching_condition",
+                    },
+                )
                 continue
 
         # ── Intrinsic nodes — resolved by the engine, no adapter ───────────────
