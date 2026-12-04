@@ -635,6 +635,7 @@ export const en = {
   "shell.cmd.group.session": "Session",
   "shell.nav.plugins": "Plugins",
   "shell.nav.settings": "Settings",
+  "shell.nav.utilities": "Connections and settings",
   "shell.forja.inbox": "Inbox",
   "shell.forja.items": "Items",
   "shell.dock.label": "Dock",
