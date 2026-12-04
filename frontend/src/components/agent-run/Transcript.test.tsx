@@ -173,7 +173,7 @@ describe("Transcript — trajectory breakdown", () => {
     expect(screen.getByText("tokens measured")).toBeTruthy();
     const row = within(screen.getByRole("table")).getByText("Nilo").closest("tr")!;
     expect(within(row).getByText("19")).toBeTruthy();
-    expect(within(row).getByText("—")).toBeTruthy();
+    expect(within(row).getAllByText("—").length).toBeGreaterThan(0);
   });
 
   it("finished by a log that predates token provenance: unconfirmed, not claimed as estimated", () => {
@@ -225,8 +225,93 @@ describe("Transcript — trajectory breakdown", () => {
     const table = screen.getByRole("table");
     const secRow = within(table).getByText("Security").closest("tr")!;
 
-    expect(within(secRow).getByText("—")).toBeTruthy();
+    expect(within(secRow).getAllByText("—").length).toBeGreaterThan(0);
     expect(within(secRow).getByText("100")).toBeTruthy(); // tokens were still real
+  });
+
+  it("shows cost, input, output and TTFT columns when measured, and — / subscription when not", () => {
+    const run = makeRun({
+      plan: [
+        seg({
+          nodeId: "metered",
+          label: "Metered",
+          tokens: 120,
+          latencyMs: 900,
+          tokensEstimated: false,
+          costUsd: 0.042,
+          inputTokens: 100,
+          outputTokens: 20,
+          firstTokenMs: 240,
+          billing: "metered",
+        }),
+        seg({
+          nodeId: "seat",
+          label: "Seat",
+          tokens: 40,
+          latencyMs: 500,
+          tokensEstimated: false,
+          inputTokens: 30,
+          outputTokens: 10,
+          billing: "subscription",
+        }),
+        seg({
+          nodeId: "guess",
+          label: "Guess",
+          tokens: 12,
+          latencyMs: 300,
+          tokensEstimated: true,
+        }),
+      ],
+      totals: { tokens: 172, nodesRun: 3, elapsedMs: 1700, tokensEstimated: false },
+    });
+    render(<Transcript run={run} onResolve={() => {}} />);
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Cost")).toBeTruthy();
+    expect(within(table).getByText("In")).toBeTruthy();
+    expect(within(table).getByText("Out")).toBeTruthy();
+    expect(within(table).getByText("TTFT")).toBeTruthy();
+
+    const metered = within(table).getByText("Metered").closest("tr")!;
+    expect(within(metered).getByText(/\$0\.04/)).toBeTruthy();
+    expect(within(metered).getByText("100")).toBeTruthy();
+    expect(within(metered).getByText("20")).toBeTruthy();
+    expect(within(metered).getByText("240ms")).toBeTruthy();
+
+    const seat = within(table).getByText("Seat").closest("tr")!;
+    expect(within(seat).getByText("subscription", { exact: false })).toBeTruthy();
+    expect(within(seat).queryByText(/\$/)).toBeNull();
+    expect(within(seat).getByText("30")).toBeTruthy();
+    expect(within(seat).getByText("10")).toBeTruthy();
+
+    const guess = within(table).getByText("Guess").closest("tr")!;
+    expect(within(guess).getByText("~12")).toBeTruthy();
+    // Estimated totals never invent an in/out split or a cost.
+    expect(within(guess).getAllByText("—").length).toBeGreaterThanOrEqual(3);
+
+    expect(screen.getAllByText("240ms").length).toBeGreaterThanOrEqual(1); // turn TTFT from first measured node
+    expect(screen.getByText("tok/s")).toBeTruthy();
+  });
+
+  it("has no axe violations on the node breakdown with the new metric columns", async () => {
+    const run = makeRun({
+      plan: [
+        seg({
+          nodeId: "a",
+          label: "Alpha",
+          tokens: 42,
+          latencyMs: 300,
+          tokensEstimated: false,
+          costUsd: 0.01,
+          inputTokens: 30,
+          outputTokens: 12,
+          firstTokenMs: 80,
+          billing: "metered",
+        }),
+      ],
+      totals: { tokens: 42, nodesRun: 1, elapsedMs: 300, tokensEstimated: false },
+    });
+    const { container } = render(<Transcript run={run} onResolve={() => {}} />);
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("badges only the node whose pinned connection genuinely differs from the composer's current default", () => {

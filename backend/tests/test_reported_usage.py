@@ -38,12 +38,14 @@ def test_stream_events_asks_for_and_reports_the_providers_usage():
     events = _events(_adapter(body, seen))
     assert seen[0]['stream_options'] == {'include_usage': True}
     assert [e['text'] for e in events if e['kind'] == 'text'] == ['hi']
-    assert [e['tokens'] for e in events if e['kind'] == 'usage'] == [120]
+    usage = [e for e in events if e['kind'] == 'usage']
+    assert usage == [{'kind': 'usage', 'tokens': 120, 'input_tokens': 100, 'output_tokens': 20}]
 
 
 def test_stream_events_sums_prompt_and_completion_when_there_is_no_total():
     body = _sse({'choices': [{'delta': {'content': 'hi'}}]}, {'choices': [], 'usage': {'prompt_tokens': 7, 'completion_tokens': 3}})
-    assert [e['tokens'] for e in _events(_adapter(body, [])) if e['kind'] == 'usage'] == [10]
+    usage = [e for e in _events(_adapter(body, [])) if e['kind'] == 'usage']
+    assert usage == [{'kind': 'usage', 'tokens': 10, 'input_tokens': 7, 'output_tokens': 3}]
 
 
 def test_without_a_usage_report_no_usage_event_is_made_up():

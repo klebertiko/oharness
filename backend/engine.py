@@ -44,7 +44,12 @@ from providers.outcomes import failure_details
 from providers.preference import failover_chain, failover_reason_class
 from sandbox.approval import ToolApproval
 from runtime.router import select_runtime
-from usage_tracking import BudgetExceededError, WARN_THRESHOLD as TOKEN_BUDGET_WARN_THRESHOLD, connection_billing
+from usage_tracking import (
+    BudgetExceededError,
+    WARN_THRESHOLD as TOKEN_BUDGET_WARN_THRESHOLD,
+    connection_billing,
+    node_done_metrics,
+)
 
 # ── Terminal states a run can land in ──────────────────────────────────────────
 STATUS_COMPLETE = "complete"
@@ -402,7 +407,8 @@ async def execute_harness(
       node_stream       {node_id, chunk}             — answer text
       tool_call         {node_id, call_id, name, args}
       tool_result       {node_id, call_id, ok, result, duration_ms}
-      node_done         {node_id, output, tokens, tokens_estimated, latency_ms, model?}
+      node_done         {node_id, output, tokens, tokens_estimated, latency_ms, model?,
+                         cost_usd?, input_tokens?, output_tokens?, first_token_ms?, billing?}
                                                      — `tokens_estimated`: true when the count was derived from
                                                        output length because the adapter reported no usage
                                                      — `model`: the effective model the CLI reported
@@ -410,6 +416,11 @@ async def execute_harness(
                                                        well-formed `model`, a shape not yet seen on a
                                                        real run); else the requested one; codex and
                                                        HTTP name none; absent when neither is known
+                                                     — `cost_usd` / `input_tokens` / `output_tokens` /
+                                                       `first_token_ms` / `billing`: optional (#300).
+                                                       Absent means unmeasured. A subscription seat
+                                                       carries `billing="subscription"` and never invents USD.
+                                                       An estimated total never invents an in/out split.
       node_error        {node_id, error, tokens?}      — `tokens` present only when real spend
                                                           happened before the failure (e.g. an
                                                           over-limit node, see node_token_warning)
@@ -1060,6 +1071,9 @@ async def execute_harness(
         node_start = time.time()
         collected: list[str] = []
         node_tokens = 0
+        node_input_tokens: int | None = None
+        node_output_tokens: int | None = None
+        first_token_ms: int | None = None
         node_model = ""  # the effective model the provider reported, if any (#418)
 
         try:
@@ -1121,8 +1135,14 @@ async def execute_harness(
                 elif kind == "reason":
                     yield _sse("node_reason", {"node_id": node_id, "chunk": ev.get("text", "")})
                 elif kind == "text":
-                    collected.append(ev.get("text", ""))
-                    yield _sse("node_stream", {"node_id": node_id, "chunk": ev.get("text", "")})
+                    chunk = ev.get("text", "")
+                    # TTFT: wall time to the first non-empty text chunk (#300).
+                    # A literal 0 ms is treated as unmeasured later — omit here
+                    # only when the chunk itself is empty (phase/keepalive).
+                    if first_token_ms is None and chunk:
+                        first_token_ms = int((time.time() - node_start) * 1000)
+                    collected.append(chunk)
+                    yield _sse("node_stream", {"node_id": node_id, "chunk": chunk})
                 elif kind == "tool_call":
                     yield _sse(
                         "tool_call",
@@ -1147,6 +1167,12 @@ async def execute_harness(
                 elif kind == "usage":
                     node_tokens = int(ev.get("tokens", 0))
                     node_model = reported_model(ev.get("model"), node_model)
+                    in_tok = ev.get("input_tokens")
+                    out_tok = ev.get("output_tokens")
+                    if isinstance(in_tok, int) and not isinstance(in_tok, bool) and in_tok >= 0:
+                        node_input_tokens = in_tok
+                    if isinstance(out_tok, int) and not isinstance(out_tok, bool) and out_tok >= 0:
+                        node_output_tokens = out_tok
 
             output = "".join(collected)
             latency = int((time.time() - node_start) * 1000)
@@ -1232,6 +1258,26 @@ async def execute_harness(
                     node_done_data["provider_verified"] = True
                     if failover_attempts:
                         node_done_data["failover"] = node_view["failover"]
+                # Optional cost / in-out / TTFT (#300). Absent means unmeasured;
+                # subscription never invents USD; estimated totals never invent
+                # an in/out split.
+                residence, billing = (
+                    connection_billing((connections or {}).get(resolved.connection_id))
+                    if execution_mode != "mock"
+                    else (None, None)
+                )
+                node_done_data.update(
+                    node_done_metrics(
+                        tokens=node_tokens,
+                        tokens_estimated=node_tokens_estimated,
+                        model=node_model or getattr(config, "model", "") or "",
+                        billing=billing,
+                        residence=residence,
+                        input_tokens=node_input_tokens,
+                        output_tokens=node_output_tokens,
+                        first_token_ms=first_token_ms,
+                    )
+                )
                 yield _sse("node_done", node_done_data)
 
                 # ── Gate fail-port retry — bounded rework loop ─────────────

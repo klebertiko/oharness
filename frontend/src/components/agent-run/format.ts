@@ -25,6 +25,12 @@ export function tokens(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n);
 }
 
+/** Tokens per second for the turn rollup — one decimal under 100, whole above. */
+export function tokensPerSec(n: number): string {
+  if (n >= 100) return String(Math.round(n));
+  return n.toFixed(1);
+}
+
 /** Split streamed prose into paragraphs without losing single line breaks. */
 export function paragraphs(text: string): string[] {
   return text.split(/\n{2,}/).filter((p) => p.trim().length > 0);
