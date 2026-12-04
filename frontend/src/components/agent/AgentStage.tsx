@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, Code2, ListChecks, Search, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
 import { HarnessBar } from "@/components/agent/HarnessBar";
 import { ChatComposer, presetFromSlashText } from "@/components/agent/ChatComposer";
@@ -25,13 +25,12 @@ import { missingProviderAction, performInPlace } from "@/components/providers/co
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { ComposerUsageLimit } from "@/components/providers/UsageLimitBanner";
 import { ChatFallbackNotice } from "@/components/providers/FallbackNotice";
-import { EMPTY_TABLE } from "@/components/providers/stateTable";
 import { useChatProviderStore } from "@/store/chatProviderStore";
 import { useComposerDraftStore } from "@/store/composerDraftStore";
 import { modelOverride, NEW_CHAT_KEY, useChatModelStore } from "@/store/chatModelStore";
 import { useChatSetupRequestStore } from "@/store/chatSetupStore";
 import { chosenWorkspace, useWorkspaceStore } from "@/store/workspaceStore";
-import { Nilo } from "@/components/brand/Nilo";
+import { FirstSession } from "@/components/agent/FirstSession";
 import { ThinkingStatus } from "@/components/brand/ThinkingStatus";
 import { liveActionParts } from "@/components/brand/liveAction";
 import { Transcript } from "@/components/agent-run/Transcript";
@@ -61,7 +60,7 @@ import { chordCaps, useIsMac } from "@/components/shell/keys";
 /* Hallmark · genre: modern-minimal editorial workspace
    macrostructure: Quiet Desk · design-system: design.md · designed-as-app */
 /**
- * Chats home — Cursor/Claude-like: messages for the active thread + composer.
+ * Chats home: messages for the active thread and the composer.
  * The harness picker sits in the composer toolbar. Run ladder is optional.
  */
 /** The first message of a new chat creates its thread; the model picked before that follows it. */
@@ -406,24 +405,6 @@ ${text}` : text);
   // Live action line: only what `run.plan[cursor]` actually carries. No harness
   // → wait on the provider; with a harness → node / phase / tool / step clock.
   const liveAction = enabled ? liveActionParts(run.plan[run.cursor], Date.now()) : undefined;
-  const suggestions = [
-    {
-      icon: Code2,
-      title: "Build something",
-      prompt: "Help me plan and implement a feature in this project.",
-    },
-    {
-      icon: ListChecks,
-      title: "Work through a task",
-      prompt: "Break this work into clear steps and take the first one.",
-    },
-    {
-      icon: Search,
-      title: "Understand a project",
-      prompt: "Explore this project and explain the important parts to me.",
-    },
-  ];
-
   return (
     <div className="oh-agent-stage flex h-full min-h-0 flex-col">
       {live && !runInCurrentChat && (
@@ -441,45 +422,12 @@ ${text}` : text);
         className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12"
       >
         {messages.length === 0 && !live ? (
-          <div className="oh-agent-welcome mx-auto flex w-full max-w-[680px] flex-col pt-[clamp(2rem,10vh,7rem)]">
-            <div className="mb-6 flex items-end justify-between gap-8">
-              <div className="min-w-0 max-w-[560px]">
-                <h1 className="t-display text-display text-ink">What are we working on?</h1>
-                <p className="mt-2 text-reading text-ink-mute">Describe a task, or pick one to start.</p>
-              </div>
-              <Nilo className="hidden flex-none sm:block" />
-            </div>
-
-            <ul className="divide-y divide-line-soft border-y border-line-soft" aria-label="Starting prompts">
-              {suggestions.map(({ icon: Icon, title, prompt }) => (
-                <li key={title}>
-                  <button
-                    type="button"
-                    className="oh-focus-inner group flex min-h-control-lg w-full items-center gap-3 px-1 py-2.5 text-left transition-colors hover:bg-sub-100"
-                    onClick={() => applySuggestion(prompt)}
-                  >
-                    <span className="grid h-8 w-8 place-items-center text-ink-mute transition-colors group-hover:text-signal-text">
-                      <Icon size={16} strokeWidth={1.7} aria-hidden />
-                    </span>
-                    <span className="text-title text-ink-dim group-hover:text-ink">{title}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            <p className="mt-4 flex min-h-control-md items-center text-body text-ink-mute">
-              {provider ? (
-                <>
-                  {enabled ? `${activeBundle?.manifest?.name ?? "Your harness"} · ` : "Direct · "}
-                  <span className="ml-1 text-ink-dim">{provider.label}</span>
-                </>
-              ) : (
-                <Button variant="ghost" size="sm" className="-ml-2 text-signal-text" onClick={() => requestProviderSetup(missing?.id ?? null)}>
-                  {missing?.text ?? t(EMPTY_TABLE["no-connection"].text)}
-                </Button>
-              )}
-            </p>
-          </div>
+          <FirstSession
+            readyLabel={provider?.label}
+            harnessName={activeBundle?.manifest?.name}
+            direct={!enabled}
+            onSuggest={applySuggestion}
+          />
         ) : (
           <>
           <h1 className="sr-only">Chat</h1>

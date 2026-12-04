@@ -1479,6 +1479,24 @@ export const en = {
   "chat.thinking.phase.routing": "routing",
   "chat.thinking.tool": "running {name}",
   "chat.thinking.step": "this step {time}",
+
+  "onboard.title": "What are we working on?",
+  "onboard.lead": "Describe a task, or pick an idea to start.",
+  "onboard.ideas": "Starting prompts",
+  "onboard.idea.build": "Build something",
+  "onboard.idea.buildPrompt": "Help me plan and implement a feature in this project.",
+  "onboard.idea.task": "Work through a task",
+  "onboard.idea.taskPrompt": "Break this work into clear steps and take the first one.",
+  "onboard.idea.explore": "Understand a project",
+  "onboard.idea.explorePrompt": "Explore this project and explain the important parts to me.",
+  "onboard.direct": "Direct",
+  "onboard.harnessFallback": "This harness",
+  "onboard.setupTitle": "Let's get Nilo ready",
+  "onboard.setupLead": "Nothing is ready to answer yet. Take the next step below, or open the list of connections.",
+  "onboard.setupEmpty": "There is no connection yet. Open the list to install, sign in, or finish what is missing.",
+  "onboard.openProviders": "Open connections",
+  "onboard.otherConnections": "Other connections",
+  "onboard.signingIn": "Sign-in in progress",
 };
 
 export type MessageKey = keyof typeof en;

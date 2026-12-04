@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { axeViolations } from "@/test/axe";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
+import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { AgentStage } from "./AgentStage";
 
 vi.mock("@/components/agent-run/useRunStream", () => ({
@@ -17,12 +18,19 @@ vi.mock("@/components/agent/WorkspacePicker", () => ({ WorkspacePicker: () => <d
 vi.mock("@/components/agent-run/Gate", () => ({ Gate: () => null }));
 vi.mock("@/components/agent-run/Transcript", () => ({ Transcript: () => null }));
 
+const ready: Connection = {
+  id: "local", provider: "ollama", label: "Local test", residence: "local",
+  endpoint: "http://localhost:11434", secret: null, health: "live", detail: "",
+  probes: [], facts: [], models: [], defaultModel: "test-model", enabled: true, lastProbe: "",
+};
+
 const scrollIntoView = vi.fn();
 beforeEach(() => {
   scrollIntoView.mockClear();
   Element.prototype.scrollIntoView = scrollIntoView;
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null, hydrate: async () => undefined });
+  useProviderStore.setState({ connections: [ready], hydrated: true, loadState: "ready" });
 });
 afterEach(cleanup);
 

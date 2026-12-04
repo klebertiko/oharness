@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useThreadStore } from "@/store/threadStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useCanvasStore } from "@/store/canvasStore";
+import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { startDirectRun } from "@/components/agent-run/runClient";
 import { AgentStage } from "./AgentStage";
 
@@ -13,12 +14,19 @@ vi.mock("@/components/agent-run/runClient", () => ({
   sendControl: vi.fn(async () => undefined),
 }));
 
+const ready: Connection = {
+  id: "local", provider: "ollama", label: "Local test", residence: "local",
+  endpoint: "http://localhost:11434", secret: null, health: "live", detail: "",
+  probes: [], facts: [], models: [], defaultModel: "test-model", enabled: true, lastProbe: "",
+};
+
 describe("AgentStage composition", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
     useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
     useCanvasStore.setState({ executionMode: "mock", isRunning: false });
+    useProviderStore.setState({ connections: [ready], hydrated: true, loadState: "ready" });
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   afterEach(cleanup);
