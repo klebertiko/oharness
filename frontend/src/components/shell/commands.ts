@@ -157,6 +157,16 @@ export function shellNavCommands(): Command[] {
       run: () => useShellStore.getState().setKeymapOpen(true),
     },
     {
+      id: "settings:open",
+      label: tr("shell.cmd.goSettings"),
+      group: tr("shell.cmd.group.goTo"),
+      icon: Settings,
+      chord: bind("settings:open", "Mod+,"),
+      defaultChord: "Mod+,",
+      keywords: "preferences language theme",
+      run: () => useShellStore.getState().setSection("settings"),
+    },
+    {
       id: "regions:cycle",
       label: tr("shell.cmd.cycleRegions"),
       group: tr("shell.cmd.group.view"),
