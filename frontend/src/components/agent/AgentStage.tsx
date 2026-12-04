@@ -179,6 +179,8 @@ export function AgentStage() {
   // offered by that message (HistoricalRunDetail); the stage only offers it for
   // a run that has no message to carry it — one still in flight.
   const stageDetailId = useId();
+  const runSettingsId = useId();
+  const [runSettingsOpen, setRunSettingsOpen] = useState(false);
   const runSavedOnMessage = Boolean(run.runId) && messages.some((m) => m.runId === run.runId);
   const showStageDetailControl =
     (runInCurrentChat && live) ||
@@ -595,11 +597,34 @@ ${text}` : text);
           {!firstSession && chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
           {firstSession ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
+            <HarnessBar />
             {setupSession ? (
-              <Button variant="primary" size="lg" disabled title={t("onboard.connectToSend")}>{t("onboard.connectToSend")}</Button>
+              <>
+                <span className="flex-1" />
+                <Button variant="primary" size="lg" disabled title={t("onboard.connectToSend")}>{t("onboard.connectToSend")}</Button>
+              </>
             ) : (
               <>
                 <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={runSettingsOpen}
+                  aria-controls={runSettingsId}
+                  onClick={() => setRunSettingsOpen((open) => !open)}
+                >
+                  {t("onboard.runSettings")}
+                </Button>
+                {runSettingsOpen ? (
+                  <span id={runSettingsId} className="contents">
+                    <SubagentToggle unavailable={enabled ? "harness" : permission.mode === "plan" ? "plan" : undefined} />
+                    <WorkspacePicker />
+                    {enabled && workspace?.rootPath && <WorktreeToggle disabled={live} />}
+                    {enabled && <FlowToggle />}
+                    <RunBudgetField />
+                    <ToolHooksButton />
+                  </span>
+                ) : null}
                 <span className="flex-1" />
                 <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
                   <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send

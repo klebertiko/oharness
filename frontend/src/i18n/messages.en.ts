@@ -1516,6 +1516,7 @@ export const en = {
   "onboard.localOllamaTitle": "Ollama on this machine",
   "onboard.localOllamaLead": "No account and no key.",
   "onboard.connectToSend": "Connect a provider to send",
+  "onboard.runSettings": "Run settings",
   "onboard.offer.claude": "Claude Code",
   "onboard.offer.claudeHint": "Uses your Claude subscription.",
   "onboard.offer.codex": "Codex",

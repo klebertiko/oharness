@@ -1518,6 +1518,7 @@ export const ptBR: Record<MessageKey, string> = {
   "onboard.localOllamaTitle": "Ollama nesta máquina",
   "onboard.localOllamaLead": "Sem conta e sem chave.",
   "onboard.connectToSend": "Conecte um provedor para enviar",
+  "onboard.runSettings": "Ajustes da execução",
   "onboard.offer.claude": "Claude Code",
   "onboard.offer.claudeHint": "Usa a sua assinatura do Claude.",
   "onboard.offer.codex": "Codex",
