@@ -24,6 +24,8 @@ class ClaudeAdapter(AgentAdapter):
         return AdapterResult(
             content=content,
             tokens_used=(usage.input_tokens + usage.output_tokens) if usage else 0,
+            input_tokens=usage.input_tokens if usage else None,
+            output_tokens=usage.output_tokens if usage else None,
             model=msg.model,
         )
 

@@ -19,17 +19,35 @@ MAX_PROBE_MODELS = 2000
 MAX_MODEL_ID_LEN = MAX_CUSTOM_MODEL_LEN  # one bound for typed and listed model ids
 
 
-def reported_tokens(usage) -> int | None:
-    """The provider's own count for one call (prompt included), or None when it reported none."""
+def _usage_int(value) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def reported_usage(usage) -> dict | None:
+    """Provider usage as `{"tokens", "input_tokens"?, "output_tokens"?}`, or None."""
     if not isinstance(usage, dict):
         return None
-    total = usage.get('total_tokens')
-    if isinstance(total, int) and not isinstance(total, bool):
-        return total
-    parts = [usage.get('prompt_tokens'), usage.get('completion_tokens')]
-    if any(isinstance(part, int) and not isinstance(part, bool) for part in parts):
-        return sum(part for part in parts if isinstance(part, int) and not isinstance(part, bool))
-    return None
+    input_tokens = _usage_int(usage.get('prompt_tokens'))
+    output_tokens = _usage_int(usage.get('completion_tokens'))
+    total = _usage_int(usage.get('total_tokens'))
+    if total is None and (input_tokens is not None or output_tokens is not None):
+        total = (input_tokens or 0) + (output_tokens or 0)
+    if total is None:
+        return None
+    out: dict = {'tokens': total}
+    if input_tokens is not None:
+        out['input_tokens'] = input_tokens
+    if output_tokens is not None:
+        out['output_tokens'] = output_tokens
+    return out
+
+
+def reported_tokens(usage) -> int | None:
+    """The provider's own count for one call (prompt included), or None when it reported none."""
+    parts = reported_usage(usage)
+    return int(parts['tokens']) if parts else None
 
 
 class OpenAICompatibleAdapter(AgentAdapter):
@@ -71,9 +89,9 @@ class OpenAICompatibleAdapter(AgentAdapter):
                         data = json.loads(line[6:])
                     except ValueError:
                         continue
-                    tokens = reported_tokens(data.get('usage'))
-                    if tokens is not None:
-                        yield {'kind': 'usage', 'tokens': tokens}
+                    usage = reported_usage(data.get('usage'))
+                    if usage is not None:
+                        yield {'kind': 'usage', **usage}
                     choices = data.get('choices') or []
                     if not choices:
                         continue
@@ -269,12 +287,18 @@ class OpenAICompatibleAdapter(AgentAdapter):
             resp.raise_for_status()
             data = resp.json()
             choice = data["choices"][0]["message"]["content"]
-            usage = data.get("usage", {})
-            return AdapterResult(
+            usage = reported_usage(data.get("usage"))
+            result = AdapterResult(
                 content=choice,
-                tokens_used=usage.get("total_tokens", 0),
+                tokens_used=(usage or {}).get("tokens", 0),
                 model=data.get("model", config.model),
             )
+            if usage:
+                if "input_tokens" in usage:
+                    result.input_tokens = usage["input_tokens"]
+                if "output_tokens" in usage:
+                    result.output_tokens = usage["output_tokens"]
+            return result
 
     async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
         endpoint = config.endpoint or DEFAULT_ENDPOINTS.get(config.adapter, "https://api.openai.com/v1")

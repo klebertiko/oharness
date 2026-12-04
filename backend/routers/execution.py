@@ -190,7 +190,13 @@ async def _enforce_node_budget(model: str | None, residence: str | None, billing
         )
 
 
-def _reply_only_events(run_id: str, mode: str, routed, elapsed_ms: int = 0) -> list[dict]:
+def _reply_only_events(
+    run_id: str,
+    mode: str,
+    routed,
+    elapsed_ms: int = 0,
+    connections: dict[str, dict] | None = None,
+) -> list[dict]:
     """The full SSE event sequence for a routed-direct reply — same shape a
     real one-node harness run would produce (run_start/node_start/
     node_phase/node_stream/node_done/harness_done), so the frontend needs no
@@ -203,7 +209,9 @@ def _reply_only_events(run_id: str, mode: str, routed, elapsed_ms: int = 0) -> l
     step as the handler timed it. A literal 0 here used to reach the UI as
     "0ms" / "— elapsed" for every plain chat answer; an unmeasured value is
     now simply 0 only when nothing was timed, which the UI reads as "not
-    captured" rather than as a measurement."""
+    captured" rather than as a measurement. Cost / in-out (#300) come from
+    `node_done_metrics` when the triage call reported them; a single-shot
+    invoke has no streamed first-token, so `first_token_ms` stays absent."""
     node_view = {
         "node_id": "reply",
         "type": "agent",
@@ -213,6 +221,27 @@ def _reply_only_events(run_id: str, mode: str, routed, elapsed_ms: int = 0) -> l
         "connection_id": routed.connection_id,
         "intrinsic": False,
     }
+    residence, billing = usage_tracking.connection_billing(
+        (connections or {}).get(routed.connection_id) if routed.connection_id else None
+    )
+    node_done = {
+        "node_id": "reply",
+        "output": routed.reply,
+        "tokens": routed.tokens,
+        "tokens_estimated": routed.tokens_estimated,
+        "latency_ms": routed.latency_ms,
+        "connection_id": routed.connection_id,
+        "provider_verified": bool(routed.connection_id),
+        **usage_tracking.node_done_metrics(
+            tokens=routed.tokens,
+            tokens_estimated=routed.tokens_estimated,
+            model=routed.model or "",
+            billing=billing,
+            residence=residence,
+            input_tokens=routed.input_tokens,
+            output_tokens=routed.output_tokens,
+        ),
+    }
     return [
         {
             "event": "run_start",
@@ -221,13 +250,7 @@ def _reply_only_events(run_id: str, mode: str, routed, elapsed_ms: int = 0) -> l
         {"event": "node_start", "data": node_view},
         {"event": "node_phase", "data": {"node_id": "reply", "phase": "writing", "detail": routed.adapter_name}},
         {"event": "node_stream", "data": {"node_id": "reply", "chunk": routed.reply}},
-        {
-            "event": "node_done",
-            "data": {"node_id": "reply", "output": routed.reply, "tokens": routed.tokens,
-                     "tokens_estimated": routed.tokens_estimated,
-                     "latency_ms": routed.latency_ms, "connection_id": routed.connection_id,
-                     "provider_verified": bool(routed.connection_id)},
-        },
+        {"event": "node_done", "data": node_done},
         {
             "event": "harness_done",
             "data": {"status": "complete", "total_tokens": routed.tokens,
@@ -484,7 +507,9 @@ async def _execute_run(body: ExecuteRequest, request: Request, db: AsyncSession,
                 events.append(route_evt)
                 yield _sse(route_evt["event"], route_evt["data"])
             if routed is not None and not routed.engage_harness:
-                for evt in _reply_only_events(run_id, body.mode, routed, routed_elapsed_ms):
+                for evt in _reply_only_events(
+                    run_id, body.mode, routed, routed_elapsed_ms, connections
+                ):
                     events.append(evt)
                     if evt["event"] == "harness_done":
                         status = evt["data"]["status"]
@@ -870,6 +895,9 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
         status = STATUS_ERROR
         total_tokens = 0
         node_tokens = 0
+        node_input_tokens: int | None = None
+        node_output_tokens: int | None = None
+        first_token_ms: int | None = None
         effective_model = model  # replaced by the model the provider reports (#418)
         tokens_estimated = False
         collected: list[str] = []
@@ -961,10 +989,13 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                                 {"node_id": node_id, "chunk": ev.get("text", "")},
                             )
                         elif kind == "text":
-                            collected.append(ev.get("text", ""))
+                            chunk = ev.get("text", "")
+                            if first_token_ms is None and chunk:
+                                first_token_ms = int((time.time() - node_start) * 1000)
+                            collected.append(chunk)
                             yield emit(
                                 "node_stream",
-                                {"node_id": node_id, "chunk": ev.get("text", "")},
+                                {"node_id": node_id, "chunk": chunk},
                             )
                             if not broker and run_budget.exceeded((len(prompt) + sum(map(len, collected))) // 4):
                                 # A single turn has no tool loop to stop between turns:
@@ -997,6 +1028,12 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                         elif kind == "usage":
                             node_tokens = int(ev.get("tokens", 0))
                             effective_model = reported_model(ev.get("model"), effective_model)
+                            in_tok = ev.get("input_tokens")
+                            out_tok = ev.get("output_tokens")
+                            if isinstance(in_tok, int) and not isinstance(in_tok, bool) and in_tok >= 0:
+                                node_input_tokens = in_tok
+                            if isinstance(out_tok, int) and not isinstance(out_tok, bool) and out_tok >= 0:
+                                node_output_tokens = out_tok
                             if not broker and budget_hit is None and run_budget.exceeded(node_tokens):
                                 # The provider's own count arrives after the text; it outranks the length estimate.
                                 budget_hit = {"max_tokens": run_budget.max_tokens, "used_tokens": node_tokens}
@@ -1013,6 +1050,16 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                     total_tokens = node_tokens
                     nodes_run = 1 if not control.stop.is_set() else 0
                     latency = int((time.time() - node_start) * 1000)
+                    metrics = usage_tracking.node_done_metrics(
+                        tokens=node_tokens,
+                        tokens_estimated=tokens_estimated,
+                        model=effective_model or model or "",
+                        billing=billing,
+                        residence=residence,
+                        input_tokens=node_input_tokens,
+                        output_tokens=node_output_tokens,
+                        first_token_ms=first_token_ms,
+                    )
 
                     if control.stop.is_set():
                         status = STATUS_STOPPED
@@ -1024,6 +1071,7 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                                 "tokens": node_tokens,
                                 "tokens_estimated": tokens_estimated,
                                 "latency_ms": latency,
+                                **metrics,
                             },
                         )
                         yield emit("run_stopped", {"at_node": node_id})
@@ -1042,6 +1090,7 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                                 **({"model": effective_model} if effective_model else {}),
                                 "connection_id": connection_id,
                                 "provider_verified": connection_id is not None and (not broker or broker.provider_called),
+                                **metrics,
                             },
                         )
                         if broker and stored == "plan" and broker.permission_mode == "plan" and tool_options.preset is None and tool_options.thread_id and output.strip():
