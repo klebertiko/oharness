@@ -20,6 +20,6 @@ describe("shell in pt-BR", () => {
     act(() => useLocaleStore.getState().setLocale("pt-BR"));
     render(<KeymapSheet open onClose={() => {}} />);
     expect(screen.getByText("Todo atalho também está na paleta de comandos.")).toBeTruthy();
-    expect(shellNavCommands()[0].label).toBe("Ir para Chats");
+    expect(shellNavCommands()[0].label).toBe("Ir para Conversas");
   });
 });

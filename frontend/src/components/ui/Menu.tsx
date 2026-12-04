@@ -29,6 +29,7 @@ function MenuList({
   onClose,
   onTabOut,
   submenu,
+  flip,
 }: {
   items: MenuItem[];
   labelledBy?: string;
@@ -36,6 +37,8 @@ function MenuList({
   /** Tab leaves the menu: close everything and let focus move on. */
   onTabOut?: () => void;
   submenu?: boolean;
+  /** Submenus open to the left, for a menu anchored to the right edge. */
+  flip?: boolean;
 }) {
   const [index, setIndex] = useState(() => items.findIndex((item) => !item.disabled));
   const [openChild, setOpenChild] = useState<string | null>(null);
@@ -135,8 +138,8 @@ function MenuList({
             {item.items?.length ? <ChevronRight aria-hidden className="size-(--icon) text-fg-3" /> : null}
           </button>
           {item.items?.length && openChild === item.id && (
-            <div className="absolute top-0 left-full z-10 ps-(--pad-1)">
-              <MenuList items={item.items} submenu onClose={() => setOpenChild(null)} onTabOut={onTabOut ?? onClose} />
+            <div className={cn("absolute top-0 z-10", flip ? "right-full pe-(--pad-1)" : "left-full ps-(--pad-1)")}>
+              <MenuList items={item.items} submenu flip={flip} onClose={() => setOpenChild(null)} onTabOut={onTabOut ?? onClose} />
             </div>
           )}
         </div>
@@ -148,13 +151,14 @@ function MenuList({
 /**
  * A menu with optional submenus. On the trigger, Down (or Enter/Space) opens it
  * on the first item. Arrows move, Right opens a submenu, Left and Escape close,
- * Tab closes and moves on.
+ * Tab closes and moves on. `align="end"` hangs the menu from the trigger's right
+ * edge (and opens submenus to the left), for a trigger at the end of a bar.
  */
-export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
+export function Menu({ label, items, align = "start", hint }: { label: string; items: MenuItem[]; align?: "start" | "end"; hint?: string }) {
   const auto = useId();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const [box, setBox] = useState({ top: 0, left: 0 });
+  const [box, setBox] = useState<{ top: number; left?: number; right?: number }>({ top: 0, left: 0 });
   const close = () => {
     setOpen(false);
     triggerRef.current?.focus();
@@ -168,7 +172,11 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
     // A transformed host (a sheet mid-entrance) is the containing block of a fixed child.
     const offset = getComputedStyle(container).transform !== "none" ? container.getBoundingClientRect() : { top: 0, left: 0 };
     setHost(container);
-    setBox({ top: rect.bottom + 4 - offset.top, left: rect.left - offset.left });
+    const top = rect.bottom + 4 - offset.top;
+    if (align === "end") {
+      const edge = "right" in offset ? offset.right : document.documentElement.clientWidth;
+      setBox({ top, right: edge - rect.right });
+    } else setBox({ top, left: rect.left - offset.left });
   };
 
   useEffect(() => {
@@ -189,6 +197,7 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         ref={triggerRef}
         type="button"
         id={auto}
+        title={hint}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => {
@@ -207,8 +216,8 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
       </button>
       {open && typeof document !== "undefined"
         ? createPortal(
-            <div style={{ top: box.top, left: box.left }} className="fixed z-50">
-              <MenuList items={items} labelledBy={auto} onClose={close} />
+            <div style={{ top: box.top, left: box.left, right: box.right }} className="fixed z-50">
+              <MenuList items={items} labelledBy={auto} onClose={close} flip={align === "end"} />
             </div>,
             host ?? document.body,
           )

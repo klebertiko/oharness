@@ -8,17 +8,12 @@ import { PROPOSAL_STATES } from "@/lib/studioNilo/rules";
 import { useAssistProvider } from "@/lib/studioNilo/useAssistProvider";
 import { useStudioNiloStore, type Turn } from "@/store/studioNiloStore";
 import { useT } from "@/i18n/store";
-import { EMPTY_TABLE } from "@/components/providers/stateTable";
 import { ProposalCard } from "./ProposalCard";
 import { ProviderLine } from "./ProviderLine";
 
 const MAX_PROMPT = 2000;
 const COUNTER_FROM = 1800;
-const STARTERS = [
-  "Build a research → writing → review workflow",
-  "Add an agent and help me define how it should behave",
-  "Add a skill with a clear outcome and a human approval gate",
-];
+const STARTERS = ["nilo.starter.research", "nilo.starter.agent", "nilo.starter.skill"] as const;
 
 function useElapsed(active: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -47,7 +42,7 @@ function TurnView({ turn }: { turn: Turn }) {
   return (
     <div className="space-y-2">
       {turn.text && <p className="t-body whitespace-pre-wrap wrap-break-word text-ink-dim">{turn.text}</p>}
-      {turn.source === "offline" && <span className="t-meta text-ink-mute">Offline draft</span>}
+      {turn.source === "offline" && <span className="t-meta text-ink-mute">{t("nilo.offlineDraft")}</span>}
       {turn.error && (
         <div role="alert" className="space-y-1.5">
           <p className="t-body text-fault-text">{turn.error.text}</p>
@@ -58,7 +53,7 @@ function TurnView({ turn }: { turn: Turn }) {
                 onClick={() => void send(turn.error!.retry!, { mode, connectionId })}
                 className="h-7 rounded-control border border-line px-2.5 text-body font-medium text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
               >
-                Try again
+                {t("nilo.retry")}
               </button>
             )}
             {turn.error.link === "providers" && (
@@ -80,9 +75,10 @@ export function StudioNiloPanel() {
   const send = useStudioNiloStore((s) => s.send);
   const cancel = useStudioNiloStore((s) => s.cancel);
   const isRunning = useCanvasStore((s) => s.isRunning);
-  const { mode, connectionId, provider, missing, requestSetup } = useAssistProvider();
+  const { mode, connectionId, provider } = useAssistProvider();
   const t = useT();
   const [draft, setDraft] = useState("");
+  const [offlineOn, setOfflineOn] = useState(false);
   const working = status === "working";
   // A proposal still waiting for review is what this request refines.
   const refining = turns.some((t) => t.proposal && PROPOSAL_STATES[t.proposal.state].pending);
@@ -104,10 +100,12 @@ export function StudioNiloPanel() {
   }, [draft]);
 
   const blocked = working || isRunning;
-  /** `offline` forces the rule-based draft; otherwise the chat's provider answers. */
-  const submit = (text: string, offline = false) => {
+  /** With no provider ready, the offline switch lets the rule-based draft answer; otherwise the chat's provider does. */
+  const offline = !provider && offlineOn;
+  const canSend = Boolean(provider) || offline;
+  const submit = (text: string) => {
     const message = text.trim();
-    if (!message || blocked || (!provider && !offline)) return;
+    if (!message || blocked || !canSend) return;
     setDraft("");
     void send(message, offline ? { mode: "mock", connectionId: null } : { mode, connectionId });
   };
@@ -115,24 +113,24 @@ export function StudioNiloPanel() {
   return (
     <Panel variant="dock" className="h-full">
       <div className="flex h-full min-h-0 flex-col">
-        <ProviderLine onUseOffline={() => submit(draft, true)} canUseOffline={!blocked && draft.trim() !== ""} />
+        <ProviderLine offline={offline} onToggleOffline={() => setOfflineOn((on) => !on)} disabled={blocked} />
         <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
           {turns.length === 0 && (
             <div className="space-y-3">
               <div>
-                <p className="t-body font-medium text-ink">Build the graph in plain language</p>
-                <p className="t-body mt-1 text-ink-mute">Describe the outcome, who should act, and where a person must review. Nilo proposes one reversible graph change at a time.</p>
+                <p className="t-body font-medium text-ink">{t("nilo.intro.title")}</p>
+                <p className="t-body mt-1 text-ink-mute">{t("nilo.intro.body")}</p>
               </div>
               <div className="flex flex-col items-start gap-1.5">
-                {STARTERS.map((s) => (
+                {STARTERS.map((key) => (
                   <button
-                    key={s}
+                    key={key}
                     type="button"
                     disabled={blocked}
-                    onClick={() => (provider ? submit(s) : setDraft(s))}
+                    onClick={() => (canSend ? submit(t(key)) : setDraft(t(key)))}
                     className="rounded-control border border-line px-2.5 py-1.5 text-left text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal disabled:opacity-40"
                   >
-                    {s}
+                    {t(key)}
                   </button>
                 ))}
               </div>
@@ -143,13 +141,13 @@ export function StudioNiloPanel() {
           ))}
           {working && (
             <div role="status" className="flex items-center gap-2">
-              <span className="t-meta text-ink-mute">{refining ? "Refining the proposal" : "Drafting"} · {seconds}s</span>
+              <span className="t-meta text-ink-mute">{refining ? t("nilo.refining") : t("nilo.drafting")} · {seconds}s</span>
               <button
                 type="button"
                 onClick={cancel}
                 className="h-6 rounded-control border border-line px-2 text-body text-ink hover:bg-sub-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
               >
-                Cancel
+                {t("common.cancel")}
               </button>
             </div>
           )}
@@ -158,7 +156,7 @@ export function StudioNiloPanel() {
         <div className="flex-none border-t border-line p-2.5">
           {isRunning && (
             <p role="status" className="mb-1.5 text-body text-warn-text">
-              Stop the run to ask Nilo.
+              {t("nilo.stopRun")}
             </p>
           )}
           <textarea
@@ -167,8 +165,8 @@ export function StudioNiloPanel() {
             value={draft}
             disabled={blocked}
             id="nilo-composer"
-            aria-label="Ask Nilo"
-            placeholder="Describe the change…"
+            aria-label={t("nilo.composerAria")}
+            placeholder={t("nilo.composerPlaceholder")}
             onChange={(e) => setDraft(e.target.value.slice(0, MAX_PROMPT))}
             onKeyDown={(e) => {
               if (e.key === "Escape" && working) {
@@ -181,17 +179,11 @@ export function StudioNiloPanel() {
             }}
             className="w-full resize-none rounded-control border border-line-strong bg-sub-200 px-2 py-1.5 text-title leading-5 text-ink placeholder:text-ink-mute hover:bg-sub-300 disabled:opacity-50"
           />
-          <div className="mt-1.5 flex items-center justify-between">
-            <span className="t-meta text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : "Enter to send · Shift+Enter for a new line"}</span>
-            {provider ? (
-              <Button variant="primary" disabled={blocked || draft.trim() === ""} onClick={() => submit(draft)}>
-                Send
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={requestSetup}>
-                {missing?.text ?? t(EMPTY_TABLE["no-connection"].text)}
-              </Button>
-            )}
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
+            <span className="t-meta min-w-0 flex-1 basis-full text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : canSend ? t("nilo.hint") : t("nilo.needConnection")}</span>
+            <Button variant={canSend ? "primary" : "secondary"} disabled={blocked || !canSend || draft.trim() === ""} onClick={() => submit(draft)}>
+              {t("nilo.send")}
+            </Button>
           </div>
         </div>
       </div>

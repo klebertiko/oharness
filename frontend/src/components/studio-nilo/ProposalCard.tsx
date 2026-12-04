@@ -5,8 +5,8 @@ import { useReactFlow } from "@xyflow/react";
 import { PROPOSAL_STATES } from "@/lib/studioNilo/rules";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useStudioNiloStore, type Proposal } from "@/store/studioNiloStore";
+import { useI18n } from "@/i18n/store";
 
-const plural = (n: number) => `${n} change${n === 1 ? "" : "s"}`;
 const COMPOSER_ID = "nilo-composer";
 
 /**
@@ -23,6 +23,7 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
   const isRunning = useCanvasStore((s) => s.isRunning);
   const { setCenter, getNode } = useReactFlow();
   const applyRef = useRef<HTMLButtonElement>(null);
+  const { t, plural } = useI18n();
 
   const rules = PROPOSAL_STATES[proposal.state];
   const total = proposal.lines.length;
@@ -38,10 +39,10 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
     applyRef.current?.focus();
   }, [proposal.state, proposal.seen, turnId, markSeen]);
 
-  if (proposal.state === "kept") return <p className="t-meta text-ink-mute">Kept {plural(total)}</p>;
-  if (proposal.state === "undone") return <p className="t-meta text-ink-mute">Undone</p>;
-  if (proposal.state === "rejected") return <p className="t-meta text-ink-mute">Discarded</p>;
-  if (proposal.state === "replaced") return <p className="t-meta text-ink-mute">Replaced by a newer request</p>;
+  if (proposal.state === "kept") return <p className="t-meta text-ink-mute">{plural("nilo.prop.kept", total)}</p>;
+  if (proposal.state === "undone") return <p className="t-meta text-ink-mute">{t("nilo.prop.undone")}</p>;
+  if (proposal.state === "rejected") return <p className="t-meta text-ink-mute">{t("nilo.prop.rejected")}</p>;
+  if (proposal.state === "replaced") return <p className="t-meta text-ink-mute">{t("nilo.prop.replaced")}</p>;
 
   const reveal = (nodeId: string) => {
     setSelectedNode(nodeId);
@@ -53,7 +54,7 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
   const applied = proposal.state === "applied";
   return (
     <section
-      aria-label={applied ? "Applied changes" : "Proposed changes"}
+      aria-label={applied ? t("nilo.prop.appliedAria") : t("nilo.prop.proposedAria")}
       className="rounded-float border border-line bg-sub-200"
       onKeyDown={(e) => {
         if (e.key === "Escape" && rules.canReject) {
@@ -63,11 +64,11 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
       }}
     >
       <h2 className="t-title border-b border-line-soft px-3 py-2 text-ink">
-        {applied ? `Applied ${plural(total)}` : `Proposed changes · ${chosen}`}
+        {applied ? plural("nilo.prop.applied", total) : t("nilo.prop.proposedTitle", { n: String(chosen) })}
       </h2>
       {proposal.state === "pending" && (
         <p role="status" className="sr-only">
-          Nilo proposes {plural(total)}. Apply them or press Escape to discard.
+          {plural("nilo.prop.proposes", total)}
         </p>
       )}
       <ul className="space-y-0.5 px-1.5 py-1.5">
@@ -97,10 +98,10 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
                 <button
                   type="button"
                   onClick={() => reveal(nodeId)}
-                  aria-label={`Show ${line.text}`}
+                  aria-label={t("nilo.prop.showAria", { text: line.text })}
                   className="t-meta flex-none rounded-control px-1 text-signal-text hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
                 >
-                  Show
+                  {t("nilo.prop.show")}
                 </button>
               )}
             </li>
@@ -109,7 +110,7 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
       </ul>
       {isRunning && rules.canApply && (
         <p role="status" className="t-body border-t border-line-soft px-3 py-2 text-warn-text">
-          Stop the run to apply changes
+          {t("nilo.prop.stopToApply")}
         </p>
       )}
       {proposal.notice && (
@@ -120,21 +121,21 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
       <div className="flex flex-wrap items-center gap-2 border-t border-line-soft px-3 py-2">
         {rules.canApply && (
           <Button ref={applyRef} variant="primary" disabled={chosen === 0 || isRunning} onClick={() => apply(turnId)}>
-            Apply {plural(chosen)}
+            {plural("nilo.prop.apply", chosen)}
           </Button>
         )}
         {rules.canKeep && (
           <Button variant="primary" onClick={() => keep(turnId)}>
-            Keep
+            {t("nilo.prop.keep")}
           </Button>
         )}
         {rules.canUndo && (
-          <Button onClick={() => undo(turnId)} disabled={!undoAvailable} title={undoAvailable ? undefined : "The graph changed since — use Undo (Mod+Z)"}>
-            Undo
+          <Button onClick={() => undo(turnId)} disabled={!undoAvailable} title={undoAvailable ? undefined : t("nilo.prop.undoStale")}>
+            {t("nilo.prop.undo")}
           </Button>
         )}
-        {rules.canReject && <Button onClick={() => reject(turnId)}>Discard</Button>}
-        {rules.pending && <Button variant="ghost" onClick={refine}>Refine</Button>}
+        {rules.canReject && <Button onClick={() => reject(turnId)}>{t("nilo.prop.discard")}</Button>}
+        {rules.pending && <Button variant="ghost" onClick={refine}>{t("nilo.prop.refine")}</Button>}
       </div>
     </section>
   );

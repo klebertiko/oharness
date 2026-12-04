@@ -26,10 +26,14 @@ const mutants = [
   ["Menu ignores Escape", "Menu.tsx", '} else if (event.key === "Escape") {', '} else if (event.key === "__none__") {'],
   ["Menu stays open on Tab", "Menu.tsx", '} else if (event.key === "Tab") {', '} else if (event.key === "__none__") {'],
   ["Menu trigger ignores ArrowDown", "Menu.tsx", 'if (event.key !== "ArrowDown" || open) return;', "return;"],
+  ["Menu aligned to the end loses its right edge", "Menu.tsx", "style={{ top: box.top, left: box.left, right: box.right }}", "style={{ top: box.top, left: box.left }}"],
+  ["Menu submenus never open to the left", "Menu.tsx", 'flip ? "right-full pe-(--pad-1)" : "left-full ps-(--pad-1)"', '"left-full ps-(--pad-1)"'],
   ["Tabs forget the disabled tab", "Tabs.tsx", "disabled={tab.disabled}", "disabled={false}"],
   ["Tooltip ignores Escape", "Tooltip.tsx", "<TooltipPrimitive.Content", "<TooltipPrimitive.Content onEscapeKeyDown={(event) => event.preventDefault()}"],
   ["Toast leaves while focused", "Toast.tsx", "onFocus={() => hold(item.id)}", "onFocus={() => {}}"],
   ["Dialog drops focus on close", "Dialog.tsx", "              el.focus();", "              void el;"],
+  ["a disabled primary fades instead of turning grey", "Button.tsx", "disabled:border-line disabled:bg-sub-300 disabled:text-ink-mute disabled:hover:bg-sub-300", "disabled:opacity-45"],
+  ["a disabled secondary loses its muted ink", "Button.tsx", "disabled:border-line disabled:text-ink-mute disabled:hover:bg-sub-200", "disabled:opacity-45"],
   ["ErrorState keeps saying Copied", "ErrorState.tsx", "setTimeout(() => setCopied(false), COPIED_HOLD)", "setTimeout(() => {}, COPIED_HOLD)"],
 ];
 

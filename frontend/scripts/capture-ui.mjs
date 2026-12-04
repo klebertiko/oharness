@@ -82,8 +82,8 @@ const screens = [
   { id: "forja", path: "/forja" },
   { id: "plugins", path: "/plugins" },
   // The Studio editor with its right panel, to check the center keeps its minimum width.
-  { id: "studio-editor", path: "/studio", click: [/^(Novo harness|New harness)$/] },
-  { id: "studio-panel", path: "/studio", click: [/^(Novo harness|New harness)$/, /^(Perguntar ao Nilo|Ask Nilo)$/] },
+  { id: "studio-editor", path: "/studio", click: [/^(Começar em branco|Start blank)$/] },
+  { id: "studio-panel", path: "/studio", click: [/^(Começar em branco|Start blank)$/, /^(Pedir ao Nilo|Ask Nilo)$/] },
 ];
 
 const launch = process.env.OHM_BROWSER_EXECUTABLE

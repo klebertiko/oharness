@@ -11,6 +11,7 @@ import { HARNESS_PRESETS } from "@/lib/templates";
 import { discardStudioChanges, flushAutosave, hasStudioDraft, openSavedHarness, removeSavedHarness, useStudioDocsStore } from "@/lib/studioDocuments";
 import { formatRelativeTime, relativeKind } from "@/lib/time";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
+import { useListColumn } from "@/components/shell/listColumn";
 import { KbdChord } from "@/components/ui";
 import { STUDIO_NILO_ENABLED } from "@/lib/features";
 import { startStudioNiloFromOverview } from "@/lib/studioNiloEntry";
@@ -23,6 +24,12 @@ import { ScrollRail } from "./ScrollRail";
 const railCard = "flex w-68 flex-none flex-col items-start gap-3 rounded-float border border-line bg-sub-100 p-4 [&_h3]:line-clamp-2 [&_h3]:wrap-anywhere [&_p]:wrap-anywhere [&_h3+p]:line-clamp-3";
 const PROMPT_LIMIT = 2000;
 const DRAFT_ROW = "__draft__";
+/** A short label and the full request it puts in the field; the person still edits it before sending. */
+const IDEAS = [
+  ["studio.ov.ideaResearch", "nilo.starter.research"],
+  ["studio.ov.ideaAgent", "nilo.starter.agent"],
+  ["studio.ov.ideaSkill", "nilo.starter.skill"],
+] as const;
 
 // The engine stores naive UTC timestamps; read them as UTC, not local time.
 function edited(iso: string | null | undefined): string {
@@ -53,6 +60,7 @@ function DocumentLine({ name, status, live }: { name: string; status: string; li
 export function StudioOverview() {
   const t = useT();
   const mac = useIsMac();
+  const listInShell = useListColumn();
   const { harnessMeta, nodes, edges, isRunning } = useCanvasStore();
   const { setStudioView, setLibraryOpen } = useShellStore();
   const { items, loaded, error: listError, saveState, dirty, refresh } = useStudioDocsStore();
@@ -76,6 +84,7 @@ export function StudioOverview() {
   const [drafting, setDrafting] = useState(false);
   const [studioNiloError, setStudioNiloError] = useState("");
   const request = useRef<AbortController | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => () => request.current?.abort(), []);
 
   const openSaved = async (id: string) => {
@@ -118,6 +127,11 @@ export function StudioOverview() {
   const canDraft = description.length > 0 && !drafting && !isRunning && !loading;
   const draftWithStudioNilo = async (e?: FormEvent) => {
     e?.preventDefault();
+    // An empty field is not an error: the button stays a button, and sends the person to the field.
+    if (description.length === 0 && !drafting && !isRunning && !loading) {
+      promptRef.current?.focus();
+      return;
+    }
     if (!canDraft) return;
     setStudioNiloError("");
     setDrafting(true);
@@ -138,10 +152,13 @@ export function StudioOverview() {
 
   const startDisabled = loading || isRunning;
   const newHarness = (
-    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "secondary" : "primary"} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
+    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "ghost" : "primary"} title={STUDIO_NILO_ENABLED ? t("studio.ov.blankHint") : undefined} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
       {t("studio.ov.newHarness")}
     </Button>
   );
+  // The destination list already offers "Start blank" whenever it is on screen; the stage only
+  // carries it where the list is folded away (a narrow window), so there is one way to start, not two.
+  const newHarnessHere = listInShell ? null : newHarness;
   const openOhm = (
     <Button size="lg" variant={STUDIO_NILO_ENABLED ? "ghost" : "secondary"} onClick={() => setLibraryOpen(true)} disabled={startDisabled} icon={<FolderOpen size={14} aria-hidden />}>
       {t("studio.ov.openOhm")}
@@ -159,6 +176,7 @@ export function StudioOverview() {
             <form onSubmit={(e) => void draftWithStudioNilo(e)} className="oh-agent-composer mt-5">
               <label htmlFor="studio-describe" className="sr-only">{t("studio.ov.describeLabel")}</label>
               <textarea
+                ref={promptRef}
                 id="studio-describe"
                 value={prompt}
                 onChange={(e) => { setPrompt(e.target.value); if (studioNiloError) setStudioNiloError(""); }}
@@ -170,15 +188,23 @@ export function StudioOverview() {
                 className="block min-h-22 w-full resize-y rounded-t-composer bg-transparent px-4 pb-2 pt-4 text-reading text-ink placeholder:text-ink-mute focus-visible:outline-hidden"
               />
               <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
-                <div className="flex flex-wrap gap-2">{newHarness}{openOhm}</div>
+                <div className="flex flex-wrap gap-2">{newHarnessHere}{openOhm}</div>
                 <div className="ml-auto flex items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden"><KbdChord caps={chordCaps("Mod+Enter", mac)} /> {t("studio.ov.toDraft")}</span>
-                  <Button type="submit" size="lg" variant="primary" disabled={!canDraft} loading={drafting} title={!canDraft && !drafting ? t("studio.ov.describeFirst") : undefined} icon={<ArrowRight size={14} aria-hidden />}>
+                  <span className="flex items-center gap-1.5 text-meta text-ink-dim max-sm:hidden"><KbdChord caps={chordCaps("Mod+Enter", mac)} /> {t("studio.ov.toDraft")}</span>
+                  <Button type="submit" size="lg" variant="primary" disabled={drafting || isRunning || loading} loading={drafting} title={description.length === 0 && !drafting ? t("studio.ov.describeFirst") : undefined} icon={<ArrowRight size={14} aria-hidden />}>
                     {drafting ? t("studio.ov.drafting") : t("studio.ov.draftWithNilo")}
                   </Button>
                 </div>
               </div>
             </form>
+            <div role="group" aria-label={t("studio.ov.ideas")} className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="t-meta text-ink-dim">{t("studio.ov.ideas")}</span>
+              {IDEAS.map(([label, text]) => (
+                <Button key={label} size="sm" disabled={startDisabled} onClick={() => { setPrompt(t(text)); promptRef.current?.focus(); }}>
+                  {t(label)}
+                </Button>
+              ))}
+            </div>
             {studioNiloError && <Notice tone="fault" className="mt-3"><span id="studio-describe-error">{studioNiloError}</span></Notice>}
           </header>
         ) : (
@@ -187,7 +213,7 @@ export function StudioOverview() {
               <h1 id="studio-heading" className="t-display text-display text-ink wrap-anywhere">{t("studio.ov.title")}</h1>
               <p className="mt-2 text-title leading-6 text-ink-mute">{t("studio.ov.heroPlain")}</p>
             </div>
-            <div className="flex flex-wrap gap-2">{newHarness}{openOhm}</div>
+            <div className="flex flex-wrap gap-2">{newHarnessHere}{openOhm}</div>
           </header>
         )}
 
@@ -302,10 +328,10 @@ export function StudioOverview() {
                   <Badge>{t("studio.ov.bundledBadge")}</Badge>
                 </div>
                 <div className="min-w-0">
-                  <h3 className="t-title text-ink">Agile Harness</h3>
+                  <h3 className="t-title text-ink">{t("studio.ov.agileTitle")}</h3>
                   <p className="mt-1 text-body leading-5 text-ink-mute">{t("studio.ov.agileBody")}</p>
                 </div>
-                <Button disabled={startDisabled} loading={loading} aria-label={t("studio.ov.openHarnessAria", { name: "Agile Harness" })} className="mt-auto flex-row-reverse" icon={<ArrowRight size={14} aria-hidden />} onClick={() => void startFresh(openFramework)}>
+                <Button disabled={startDisabled} loading={loading} aria-label={t("studio.ov.openHarnessAria", { name: t("studio.ov.agileTitle") })} className="mt-auto flex-row-reverse" icon={<ArrowRight size={14} aria-hidden />} onClick={() => void startFresh(openFramework)}>
                   {loading ? t("studio.ov.opening") : t("studio.ov.openHarness")}
                 </Button>
               </article>

@@ -38,7 +38,7 @@ export const screens = [
   { id: "chats-keymap", nav: "Chats", act: (p) => click(p, "Keyboard map") },
   { id: "studio-overview", nav: "Studio" },
   { id: "studio-editor", nav: "Studio", act: async (p) => {
-    await p.getByRole("button", { name: /new harness/i }).first().click({ timeout: 3000 });
+    await p.getByRole("button", { name: /start blank/i }).first().click({ timeout: 3000 });
     await p.waitForTimeout(800);
   } },
   { id: "providers", nav: "Providers" },

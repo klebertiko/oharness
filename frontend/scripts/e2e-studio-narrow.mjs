@@ -93,7 +93,7 @@ for (const theme of ["dark", "light"]) {
       // Describe -> proposal in the sheet.
       await clickDestination(page, "Studio");
       await page.getByRole("textbox", { name: /Describe the harness/ }).fill("Research a topic then check the brief");
-      await page.getByRole("button", { name: "Draft with Nilo" }).click();
+      await page.getByRole("button", { name: "Ask Nilo" }).click();
       const card = page.getByRole("region", { name: "Proposed changes" });
       await card.waitFor();
       const cardBox = await card.boundingBox();
@@ -126,7 +126,7 @@ for (const theme of ["dark", "light"]) {
     await page.goto(base, { waitUntil: "networkidle" });
     await clickDestination(page, "Studio");
     await page.getByRole("textbox", { name: /Describe the harness/ }).fill("Research a topic then check the brief");
-    await page.getByRole("button", { name: "Draft with Nilo" }).click();
+    await page.getByRole("button", { name: "Ask Nilo" }).click();
     await page.getByLabel("Proposed: Agent Researcher").waitFor({ state: "attached" });
     const name = await page.getByLabel("Proposed: Agent Researcher").evaluate((n) => getComputedStyle(n).animationName);
     assert.equal(name, "oh-ghost-in", "ghost fades in when motion is allowed");

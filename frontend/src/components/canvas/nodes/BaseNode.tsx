@@ -11,6 +11,8 @@ import { PORTS, portRows } from "@/lib/ports";
 import { ROLE_CODE, ROLE_ICON, ROLE_VAR } from "@/lib/roles";
 import type { Mark } from "@/lib/studioNilo/preview";
 import type { NodeData, NodeType } from "@/lib/types";
+import { portName } from "@/lib/vocab";
+import { useT } from "@/i18n/store";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    The node plate.
@@ -104,6 +106,7 @@ export interface BaseNodeProps {
 }
 
 export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps) {
+  const t = useT();
   const [hover, setHover] = useState(false);
   const edges = useCanvasStore((s) => s.edges);
   const duplicateNode = useCanvasStore((s) => s.duplicateNode);
@@ -126,7 +129,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
   const isAwaitingHuman = type === "hitl" && awaitingHuman?.nodeId === id;
 
   const handleReject = () => {
-    const rejectionNote = window.prompt("Reason for rejecting (optional):");
+    const rejectionNote = window.prompt(t("canvas.node.rejectReason"));
     if (rejectionNote === null) return; // person cancelled — leave the run parked
     resolveHitl("reject", rejectionNote.trim());
   };
@@ -154,9 +157,9 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
     >
       <NodeToolbar isVisible={!ghost && (hover || selected)} position={Position.Top} offset={9}>
         <div className="oh-float flex overflow-hidden">
-          <ToolbarButton icon={Copy} label="Duplicate node" onClick={() => duplicateNode(id)} />
-          <ToolbarButton icon={Unlink} label="Detach all wires" onClick={() => detachNode(id)} />
-          <ToolbarButton icon={Trash2} label="Delete node" danger onClick={() => removeNode(id)} />
+          <ToolbarButton icon={Copy} label={t("canvas.node.duplicate")} onClick={() => duplicateNode(id)} />
+          <ToolbarButton icon={Unlink} label={t("canvas.node.detach")} onClick={() => detachNode(id)} />
+          <ToolbarButton icon={Trash2} label={t("canvas.node.delete")} danger onClick={() => removeNode(id)} />
         </div>
       </NodeToolbar>
 
@@ -217,7 +220,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
         {isAwaitingHuman && awaitingHuman?.context && (
           <details className="border-t border-line-soft px-[11px] py-1">
             <summary className="t-meta cursor-pointer text-ink-mute hover:text-ink-dim">
-              show what it is asking you to approve
+              {t("canvas.node.showContext")}
             </summary>
             <p className="t-body mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-ink-mute">
               {awaitingHuman.context}
@@ -245,7 +248,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
                       className={wiredIn.has(pin.id) ? styles.portWired : undefined}
                       style={{ ["--port-tone" as string]: role }}
                     />
-                    <span className="t-meta truncate text-ink-mute">{pin.label}</span>
+                    <span className="t-meta truncate text-ink-mute">{portName(t, pin.label)}</span>
                   </>
                 ) : (
                   <span />
@@ -260,15 +263,15 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
                         }
                         aria-label={
                           pout.id === "approve"
-                            ? "Approve this step and continue the run"
-                            : "Reject this step and end the run"
+                            ? t("canvas.node.approveAria")
+                            : t("canvas.node.rejectAria")
                         }
                         className="oh-focus-inner t-meta truncate rounded-none underline decoration-dotted underline-offset-2"
                         style={{
                           color: pout.tone === "accept" ? "var(--signal-text)" : "var(--fault-text)",
                         }}
                       >
-                        {pout.label}
+                        {portName(t, pout.label)}
                       </button>
                     ) : (
                       <span
@@ -282,7 +285,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
                                 : "var(--ink-mute)",
                         }}
                       >
-                        {pout.label}
+                        {portName(t, pout.label)}
                       </span>
                     )}
                     <Handle

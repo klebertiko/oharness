@@ -1,19 +1,35 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ValidateDock } from "./ValidateDock";
 import { Toolbar } from "@/components/toolbar/Toolbar";
 import { formatRelativeTime, relativeKind } from "@/lib/time";
 import { useLocaleStore } from "@/i18n/store";
+import { useCanvasStore } from "@/store/canvasStore";
 
-afterEach(() => act(() => useLocaleStore.getState().setLocale("en")));
+afterEach(() => {
+  cleanup();
+  act(() => useLocaleStore.getState().setLocale("en"));
+});
 
 describe("studio in pt-BR", () => {
-  it("translates the bundle dock and the run controls", () => {
+  it("translates the bundle dock and the run controls once there is a flow", () => {
     act(() => useLocaleStore.getState().setLocale("pt-BR"));
+    act(() => useCanvasStore.getState().loadGraph([{ id: "a", type: "agent", position: { x: 0, y: 0 }, data: { label: "a" } } as never], []));
     render(<><ValidateDock /><Toolbar onRun={() => {}} onStop={() => {}} /></>);
     expect(screen.getByRole("button", { name: "Validar" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Importar .ohm" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Importar arquivo" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
+    act(() => useCanvasStore.getState().loadGraph([], []));
+  });
+
+  it("on an empty canvas says why Run is off and hides undo and redo", () => {
+    act(() => useLocaleStore.getState().setLocale("pt-BR"));
+    act(() => useCanvasStore.getState().loadGraph([], []));
+    render(<Toolbar onRun={() => {}} onStop={() => {}} />);
+    expect((screen.getByRole("button", { name: "Executar" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Adicione um bloco para executar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Refazer" })).toBeNull();
   });
 
   it("formats relative time per language", () => {

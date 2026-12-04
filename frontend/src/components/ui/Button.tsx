@@ -35,10 +35,10 @@ const SQUARE: Record<ButtonSize, string> = {
 };
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-signal-fill text-signal-fill-ink hover:bg-[color-mix(in_oklab,var(--signal-fill)_88%,var(--ink-primary))] active:bg-signal-deep",
-  secondary: "border-line-strong bg-sub-200 text-ink hover:bg-sub-300 active:bg-sub-400",
-  ghost: "text-ink-dim hover:bg-sub-200 hover:text-ink active:bg-sub-300",
-  danger: "border-fault bg-transparent text-fault-text hover:bg-[color-mix(in_oklab,var(--fault)_14%,transparent)]",
+  primary: "bg-signal-fill text-signal-fill-ink hover:bg-[color-mix(in_oklab,var(--signal-fill)_88%,var(--ink-primary))] active:bg-signal-deep disabled:border-line disabled:bg-sub-300 disabled:text-ink-mute disabled:hover:bg-sub-300",
+  secondary: "border-line-strong bg-sub-200 text-ink hover:bg-sub-300 active:bg-sub-400 disabled:border-line disabled:text-ink-mute disabled:hover:bg-sub-200",
+  ghost: "text-ink-dim hover:bg-sub-200 hover:text-ink active:bg-sub-300 disabled:text-ink-mute disabled:hover:bg-transparent",
+  danger: "border-fault bg-transparent text-fault-text hover:bg-[color-mix(in_oklab,var(--fault)_14%,transparent)] disabled:border-line disabled:text-ink-mute disabled:hover:bg-transparent",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -55,7 +55,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       onClick={loading ? (e) => e.preventDefault() : onClick}
       className={cn(
         "relative inline-flex flex-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-control border border-transparent font-medium transition-colors",
-        "disabled:cursor-not-allowed disabled:opacity-45 aria-busy:cursor-progress",
+        "disabled:cursor-not-allowed aria-busy:cursor-progress",
         SIZE[size],
         iconOnly && SQUARE[size],
         VARIANT[variant],

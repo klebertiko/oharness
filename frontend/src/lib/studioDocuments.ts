@@ -4,6 +4,9 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useHarnessLibraryStore } from "@/store/harnessLibraryStore";
 import { useHarnessSessionStore, type HarnessBundle } from "@/store/harnessSessionStore";
+import { en } from "@/i18n/messages.en";
+import { ptBR } from "@/i18n/messages.pt-BR";
+import { tr } from "@/i18n/store";
 import { api } from "./api";
 import { composeBundleFromCanvas } from "./bundlesApi";
 import { bundleFromSavedRecord } from "./savedHarnessBundle";
@@ -18,7 +21,8 @@ import type { HarnessGraph, HarnessMeta, HarnessNode } from "./types";
  * anything until the person edits it (`markClean`).
  */
 
-const DEFAULT_NAMES = new Set(["untitled harness"]);
+// The untouched name a new harness gets, in every language the app speaks.
+const DEFAULT_NAMES = new Set([en["studio.untitled"], ptBR["studio.untitled"]].map((name) => name.toLowerCase()));
 const RUNTIME_NODE_KEYS = ["status", "output", "tokens", "latencyMs", "error"] as const;
 const RUNTIME_EDGE_KEYS = ["live"] as const;
 // React Flow view state: selecting or measuring a node is not an edit.
@@ -326,7 +330,7 @@ export async function removeSavedHarness(id: string): Promise<void> {
   for (const [d, snap] of failed) if (snap.meta.id === id) { deleting.add(d); failed.delete(d); }
   useStudioDocsStore.setState((s) => ({ items: s.items.filter((i) => i.id !== id) }));
   if (openDoc !== null && openDoc === doc) {
-    loadIntoCanvas({ nodes: [], edges: [] }, { id: null, name: "Untitled harness", description: "" });
+    loadIntoCanvas({ nodes: [], edges: [] }, { id: null, name: tr("studio.untitled"), description: "" });
     useShellStore.getState().setStudioView("overview");
   }
 }
@@ -396,7 +400,7 @@ export async function discardStudioChanges(): Promise<void> {
   await queue;
   const id = useCanvasStore.getState().harnessMeta.id ?? docIds.get(session) ?? null;
   if (!id) {
-    loadIntoCanvas({ nodes: [], edges: [] }, { id: null, name: "Untitled harness", description: "" });
+    loadIntoCanvas({ nodes: [], edges: [] }, { id: null, name: tr("studio.untitled"), description: "" });
     useShellStore.getState().setStudioView("overview");
     return;
   }
