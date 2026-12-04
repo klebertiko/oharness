@@ -38,13 +38,15 @@ function RunChip({ tone, children }: { tone: BadgeTone; children: string }) {
 
 function runtimeText(t: Translate, runtime: NonNullable<RunState["runtime"]>): string {
   const kind = runtime.kind === "cli" ? t("run.runtime.kind.cli") : runtime.kind === "api" ? t("run.runtime.kind.api") : runtime.kind;
-  if (!runtime.reason) return t("run.runtime.chosen", { kind, name: runtime.name });
-  if (runtime.reason.toLowerCase().includes("not found")) return t("run.runtime.fallback", { name: runtime.name });
-  return t("run.runtime.reason", { kind, name: runtime.name, reason: runtime.reason });
+  if (runtime.code === "cli_not_found") return t("run.runtime.fallback", { name: runtime.name });
+  // Preferred path (empty code, empty reason) — or legacy wire with neither.
+  if (!runtime.code && !runtime.reason) return t("run.runtime.chosen", { kind, name: runtime.name });
+  // Missing/unknown code: never surface the backend `reason` as primary copy.
+  return t("run.runtime.generic", { kind, name: runtime.name });
 }
 
-function skipText(t: Translate, reason: string): string {
-  const detail = reason === "no matching condition" ? t("run.skip.noCondition") : reason;
+function skipText(t: Translate, skipCode: string | undefined): string {
+  const detail = skipCode === "no_matching_condition" ? t("run.skip.noCondition") : t("run.skip.generic");
   return t("run.skip.chip", { reason: detail });
 }
 
@@ -318,11 +320,19 @@ function SegmentView({
   const lastItemIndex = items.length - 1;
   const stepActivity = useMemo(() => segmentActivity(segment.blocks), [segment.blocks]);
   const chips: { tone: BadgeTone; text: string }[] = [
-    ...(segment.skipReason ? [{ tone: "neutral" as const, text: skipText(t, segment.skipReason) }] : []),
+    ...((segment.skipCode || segment.skipReason)
+      ? [{ tone: "neutral" as const, text: skipText(t, segment.skipCode) }]
+      : []),
+    ...(segment.retriesOmitted
+      ? [{ tone: "neutral" as const, text: t("run.retry.omitted", { n: segment.retriesOmitted }) }]
+      : []),
     ...(segment.retries ?? []).map((retry) => ({
       tone: "warn" as const,
       text: t("run.retry", { attempt: retry.attempt, cap: retry.cap, target: labelOf(retry.target) }),
     })),
+    ...(segment.warningsOmitted
+      ? [{ tone: "neutral" as const, text: t("run.tokenWarning.omitted", { n: segment.warningsOmitted }) }]
+      : []),
     ...(segment.warnings ?? []).map((warning) => ({
       tone: "warn" as const,
       text: t("run.tokenWarning", { pct: percent(warning.pct), tokens: number(warning.tokens), limit: number(warning.limit) }),
@@ -733,7 +743,9 @@ export function Transcript({
       {(run.runtime || run.budgetWarning) && (
         <div className="mb-2 flex max-w-full flex-wrap gap-1">
           {run.runtime && (
-            <RunChip tone={run.runtime.reason ? "warn" : "neutral"}>{runtimeText(t, run.runtime)}</RunChip>
+            <RunChip tone={run.runtime.code || run.runtime.reason ? "warn" : "neutral"}>
+              {runtimeText(t, run.runtime)}
+            </RunChip>
           )}
           {run.budgetWarning && (
             <span role="status">

@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { readSidecarTokenForDev } from "./src/lib/dataDir";
 
 /**
  * Static export for the Tauri webview (ADR 0001).
@@ -16,30 +14,19 @@ import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
  * `Authorization: Bearer <token>` on every route but /health
  * (backend/security/sidecar_token.py). This is the dev-only half of getting
  * that token to the browser: read the same file the backend persists it to
- * (`%LOCALAPPDATA%/OHarness/sidecar.token`) once, at `next dev`/`next
- * build` start, and bake it into the client bundle as
- * `NEXT_PUBLIC_OH_SIDECAR_TOKEN` — read by `src/lib/apiAuth.ts`. This works
- * today because dev always talks to a sidecar already running on this same
- * machine. It is NOT the production design: the packaged desktop build
- * doesn't yet spawn the sidecar as a Tauri-managed child at all (no
+ * (`{resolveDataDir()}/sidecar.token`, matching `backend/data_dir.py`; if
+ * that file is missing, fall back once to the pre-unification
+ * `%LOCALAPPDATA%/OHarness/sidecar.token` so an older sidecar still works)
+ * once, at `next dev`/`next build` start, and bake it into the client
+ * bundle as `NEXT_PUBLIC_OH_SIDECAR_TOKEN` — read by `src/lib/apiAuth.ts`.
+ * This works today because dev always talks to a sidecar already running on
+ * this same machine. It is NOT the production design: the packaged desktop
+ * build doesn't yet spawn the sidecar as a Tauri-managed child at all (no
  * `externalBin` in src-tauri/tauri.conf.json), and when that integration is
  * built, Tauri's Rust side should generate this token and inject it into
  * the webview directly (the same way `window.__OH_API__` already is) —
  * never bake a token into a static-exported bundle shipped to users.
  */
-function readSidecarTokenForDev(): string {
-  try {
-    const base = process.env.LOCALAPPDATA || os.homedir();
-    const tokenPath = path.join(base, "OHarness", "sidecar.token");
-    return fs.readFileSync(tokenPath, "utf-8").trim();
-  } catch {
-    // Backend hasn't run yet on this machine — no token to bake in. API
-    // calls will 401 until the backend has started at least once and the
-    // frontend dev server is restarted.
-    return "";
-  }
-}
-
 export default function nextConfig(phase: string): NextConfig {
   return {
     output: "export",
