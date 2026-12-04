@@ -10,7 +10,7 @@ import pytest
 
 import data_dir
 from oharness import headless
-from security import sidecar_token
+from security import owner_acl
 
 TAURI_CONF = Path(__file__).resolve().parents[2] / "src-tauri" / "tauri.conf.json"
 IDENTIFIER = json.loads(TAURI_CONF.read_text(encoding="utf-8"))["identifier"]
@@ -99,7 +99,7 @@ def test_an_explicit_override_may_be_a_link_the_person_chose(tmp_path: Path) -> 
 
 def test_a_directory_this_call_creates_is_restricted_to_the_user(monkeypatch, tmp_path: Path) -> None:
     calls: list[Path] = []
-    monkeypatch.setattr(sidecar_token, "restrict_to_current_user", lambda path: calls.append(path) or True)
+    monkeypatch.setattr(owner_acl, "restrict_to_current_user", lambda path: calls.append(path) or True)
     target = tmp_path / "made" / "app"
     data_dir.resolve_data_dir(env={"OH_DATA_DIR": str(target)})
     assert calls == [target]
@@ -107,7 +107,7 @@ def test_a_directory_this_call_creates_is_restricted_to_the_user(monkeypatch, tm
 
 def test_an_existing_directory_is_left_as_it_is(monkeypatch, tmp_path: Path) -> None:
     calls: list[Path] = []
-    monkeypatch.setattr(sidecar_token, "restrict_to_current_user", lambda path: calls.append(path) or True)
+    monkeypatch.setattr(owner_acl, "restrict_to_current_user", lambda path: calls.append(path) or True)
     data_dir.resolve_data_dir(env={"OH_DATA_DIR": str(tmp_path)})
     assert calls == []
 
@@ -115,7 +115,7 @@ def test_an_existing_directory_is_left_as_it_is(monkeypatch, tmp_path: Path) -> 
 @pytest.mark.skipif(platform.system() == "Windows", reason="POSIX mode bits")
 def test_posix_creation_is_0700_from_the_first_instant(monkeypatch, tmp_path: Path) -> None:
     """The mode is checked with the later chmod switched off: the directory must already be 0700 the instant `mkdir` returns."""
-    monkeypatch.setattr(sidecar_token, "restrict_to_current_user", lambda path: True)
+    monkeypatch.setattr(owner_acl, "restrict_to_current_user", lambda path: True)
     target = tmp_path / "private"
     old = os.umask(0)  # a permissive umask would leave 0777 behind if the mode were not passed to mkdir
     try:
@@ -145,7 +145,7 @@ def test_restrict_to_current_user_gives_a_directory_0700_and_a_file_0600(tmp_pat
     folder, afile = tmp_path / "d", tmp_path / "f"
     folder.mkdir(mode=0o777)
     afile.write_text("x", encoding="utf-8")
-    assert sidecar_token.restrict_to_current_user(folder) and sidecar_token.restrict_to_current_user(afile)
+    assert owner_acl.restrict_to_current_user(folder) and owner_acl.restrict_to_current_user(afile)
     assert (folder.stat().st_mode & 0o777) == 0o700 and (afile.stat().st_mode & 0o777) == 0o600
 
 

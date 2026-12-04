@@ -337,7 +337,8 @@ def test_a_shim_path_cmd_could_reinterpret_is_refused(monkeypatch: pytest.Monkey
 
 @pytest.mark.skipif(os.name != "nt", reason="cmd.exe resolves names only on Windows")
 def test_a_claude_cmd_planted_where_runs_write_does_not_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Runs write under %LOCALAPPDATA%\OHarness\cli-runs. A shim planted there must not start on "Sign in".
+    # Runs write under the unified data dir's cli-runs. A shim planted there must not start on "Sign in".
+    monkeypatch.setenv("OH_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     # The Windows default: cmd.exe searches its current directory before PATH.
     monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)

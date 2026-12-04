@@ -477,7 +477,7 @@ def test_nothing_in_the_sidecar_can_merge():
 
 
 def test_the_merge_observation_endpoint_reads_git_of_a_registered_project(db_ready, tmp_path, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     from fastapi.testclient import TestClient
     from main import app
     runner = WorkspaceService().runner
