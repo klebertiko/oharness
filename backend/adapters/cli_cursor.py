@@ -346,20 +346,13 @@ class CursorCliAdapter(AgentAdapter):
                 detail="cursor-agent CLI is installed but not logged in. Run `cursor-agent login`.",
             )
 
-        user = status.get("userInfo") or {}
-        email = user.get("email", "")
-        facts = [
-            f for f in [
-                ("account", email, "dim"),
-                ("cli", f"{CLI_NAME} · on PATH", "signal"),
-            ]
-            if f[1]
-        ]
+        # No captured status output names a plan, so none is read from it: the
+        # screen says the plan is not verified rather than show a guess.
         return ProbeResult(
             ok=True,
             health="live",
-            detail=f"Logged in as {email or 'unknown'}. Delegation only — no completion endpoint exists.",
-            facts=facts,
+            detail="Signed in. Delegation only.",
+            facts=[("cli", f"{CLI_NAME} · on PATH", "signal")],
         )
 
 
