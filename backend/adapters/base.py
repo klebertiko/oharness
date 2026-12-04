@@ -19,6 +19,10 @@ class AdapterConfig:
 class AdapterResult:
     content: str
     tokens_used: int = 0
+    # Provider-reported split when known (#300). Absent means the adapter had
+    # no separate in/out count — never invent 0 to fill the gap.
+    input_tokens: int | None = None
+    output_tokens: int | None = None
     model: str = ""
     error: str = ""
     # Closed class of a CLI failure (cli-signin | cli-missing | cli-timeout | usage_limit | cli-error); "" otherwise.
@@ -88,7 +92,9 @@ class AgentAdapter(ABC):
             {"kind": "tool_call",   "call_id": str, "name": str, "args": str}
             {"kind": "tool_result", "call_id": str, "ok": bool,
                                     "result": str, "duration_ms": int}
-            {"kind": "usage",       "tokens": int}
+            {"kind": "usage",       "tokens": int,
+                                    # optional when the provider splits them (#300):
+                                    "input_tokens": int, "output_tokens": int}
 
         The default implementation lifts a plain text stream into this shape, so
         an adapter that only knows how to emit tokens keeps working unchanged

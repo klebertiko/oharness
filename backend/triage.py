@@ -197,6 +197,10 @@ class RouteResult:
     # provider reported no usage; False for a provider-reported count (and
     # for the zero-call defaults, which carry no tokens at all).
     tokens_estimated: bool = False
+    # Provider-reported split when known (#300). Absent (None) means the
+    # adapter had no separate in/out count — never invent 0 to fill the gap.
+    input_tokens: int | None = None
+    output_tokens: int | None = None
     decision_source: str = "model"
     decision_reason: str = "laya_not_requested"
     decision_confidence: float | None = None
@@ -334,6 +338,8 @@ async def route_message(
             connection_id=resolved.connection_id,
             model=resolved.config.model,
             latency_ms=latency_ms,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
             decision_source="model_fallback" if laya_decision else decision_source,
             decision_reason="provider_unavailable" if laya_decision else decision_reason,
             decision_confidence=laya_decision.confidence if laya_decision else None,
@@ -354,6 +360,8 @@ async def route_message(
             connection_id=resolved.connection_id,
             model=resolved.config.model,
             latency_ms=latency_ms,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
             decision_source=decision_source,
             decision_reason=decision_reason,
             decision_confidence=laya_decision.confidence if laya_decision else None,
@@ -369,6 +377,8 @@ async def route_message(
         model=resolved.config.model,
         latency_ms=latency_ms,
         tokens_estimated=not result.tokens_used,
+        input_tokens=result.input_tokens if result.tokens_used else None,
+        output_tokens=result.output_tokens if result.tokens_used else None,
         decision_source=decision_source,
         decision_reason=decision_reason,
         decision_confidence=laya_decision.confidence if laya_decision else None,

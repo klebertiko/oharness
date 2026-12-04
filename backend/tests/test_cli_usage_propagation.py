@@ -62,19 +62,31 @@ def _usage(events: list[dict]) -> dict | None:
     return next((e for e in events if e.get("kind") == "usage"), None)
 
 
-@pytest.mark.parametrize("adapter,tokens,model", [
-    (ClaudeCliAdapter(runner=_runner(CLAUDE_OUT)), 6, "claude-sonnet-5-20261001"),
-    (CursorCliAdapter(runner=_runner(CURSOR_OUT)), 7, "gpt-5.1"),
+@pytest.mark.parametrize("adapter,tokens,model,inp,out", [
+    (ClaudeCliAdapter(runner=_runner(CLAUDE_OUT)), 6, "claude-sonnet-5-20261001", 2, 4),
+    (CursorCliAdapter(runner=_runner(CURSOR_OUT)), 7, "gpt-5.1", 3, 4),
 ])
-def test_cli_reports_usage_and_effective_model(adapter, tokens, model):
+def test_cli_reports_usage_and_effective_model(adapter, tokens, model, inp, out):
     events = asyncio.run(_events(adapter))
     assert "".join(e["text"] for e in events if e.get("kind") == "text") == "pong"
-    assert _usage(events) == {"kind": "usage", "tokens": tokens, "model": model}
+    assert _usage(events) == {
+        "kind": "usage",
+        "tokens": tokens,
+        "model": model,
+        "input_tokens": inp,
+        "output_tokens": out,
+    }
 
 
 def test_codex_reports_usage_and_keeps_requested_model_when_cli_names_none():
     events = asyncio.run(_events(CodexCliAdapter(runner=_runner(CODEX_OUT)), model="gpt-5.5"))
-    assert _usage(events) == {"kind": "usage", "tokens": 7, "model": "gpt-5.5"}
+    assert _usage(events) == {
+        "kind": "usage",
+        "tokens": 7,
+        "model": "gpt-5.5",
+        "input_tokens": 5,
+        "output_tokens": 2,
+    }
 
 
 def test_cli_that_reports_no_usage_emits_no_invented_count():
@@ -140,7 +152,13 @@ def test_malformed_reported_model_never_travels():
     out = json.dumps({"result": "pong", "usage": {"input_tokens": 1, "output_tokens": 1},
                       "modelUsage": {"bad model; rm -rf /": {"outputTokens": 9}}})
     events = asyncio.run(_events(ClaudeCliAdapter(runner=_runner(out)), model="claude-opus-5"))
-    assert _usage(events) == {"kind": "usage", "tokens": 2, "model": "claude-opus-5"}
+    assert _usage(events) == {
+        "kind": "usage",
+        "tokens": 2,
+        "model": "claude-opus-5",
+        "input_tokens": 1,
+        "output_tokens": 1,
+    }
 
 
 # ── #509 review: a missing or malformed usage report is never a count ────────

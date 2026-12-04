@@ -71,9 +71,9 @@ from .cli_shared import (
     CliRunResult,
     classify_cli_failure,
     failure_result,
+    apply_reported_usage,
     completed_result_events,
     reported_model,
-    reported_tokens,
     cli_model_args,
     default_cli_cwd,
     find_cli,
@@ -388,11 +388,12 @@ def _parse_result(stdout: str, *, model: str = "") -> AdapterResult:
             if isinstance(value, str) and value:
                 # usage/model are taken only when cursor-agent reports them;
                 # their shape is unverified against a real run (see above).
-                return AdapterResult(
+                result = AdapterResult(
                     content=value,
-                    tokens_used=reported_tokens(payload.get("usage")),
                     model=reported_model(payload.get("model"), model),
                 )
+                apply_reported_usage(result, payload.get("usage"))
+                return result
         # Valid JSON, no error flag, but none of the known content keys held
         # a non-empty string. Silently returning raw stdout here (SEC P3-3,
         # harness Security Gate 2026-09-11) would let an unrecognised
