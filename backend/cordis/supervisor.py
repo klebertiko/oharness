@@ -219,6 +219,8 @@ class CordisSupervisor:
                 kwargs['creationflags'] = 0x08000000  # CREATE_NO_WINDOW
             else:
                 kwargs['start_new_session'] = True
+            # nosemgrep: opengrep-rules.python.lang.security.audit.dangerous-subprocess-use-audit
+            # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-audit
             proc = subprocess.Popen(  # list, no shell; the environment is a short allowlist plus the plugin folder
                 args, cwd=host_dir, env=host_environment(self._source_env, self.plugins_dir),
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs,
