@@ -131,12 +131,18 @@ export interface Segment {
   error?: string;
   /** The provider failure row (`provider_failure` mapped onto the catalog). Absent when the class named no cause. */
   failure?: ProviderErrorCode;
-  /** Why a PASS/FAIL branch was not taken (`node_skipped.reason`). Absent when the engine did not say, including a pending node `harness_done` marks skipped. */
+  /** Why a PASS/FAIL branch was not taken (`node_skipped.reason`). Absent when the engine did not say, including a pending node `harness_done` marks skipped. Truncated for storage. */
   skipReason?: string;
-  /** Gate fail-port loops (`gate_retry`), oldest first. `target` is the node id execution resumed at. */
+  /** Closed discriminator from `node_skipped.code` for i18n. Absent when the engine omitted it. */
+  skipCode?: string;
+  /** Gate fail-port loops (`gate_retry`), oldest→newest capped; older entries may be dropped. */
   retries?: { attempt: number; cap: number; target: string }[];
+  /** How many older `gate_retry` rows were dropped to stay under the cap. */
+  retriesOmitted?: number;
   /** This node's own token limit crossed 80% (`node_token_warning`). `pct` is the fraction the engine sends, not a 0–100 figure. */
   warnings?: { tokens: number; limit: number; pct: number }[];
+  /** How many older `node_token_warning` rows were dropped to stay under the cap. */
+  warningsOmitted?: number;
 
   gate?: {
     question: string;
@@ -222,8 +228,8 @@ export interface RunState {
   notices: string[];
   /** Who made the Nilo-vs-Harness choice. Persisted as `route_decision`. */
   routeDecision: RouteDecision | null;
-  /** CLI probe or API fallback (`runtime_selected`). `reason` is empty when the preferred runtime was used. */
-  runtime: { kind: string; name: string; reason: string } | null;
+  /** CLI probe or API fallback (`runtime_selected`). `reason`/`code` empty when the preferred runtime was used; UI copy comes from `code`, never raw `reason`. */
+  runtime: { kind: string; name: string; reason: string; code: string } | null;
   /** Spend is past 80% of the USD budget and the run is still allowed (`budget_warning` from the execution router). `pct` is a fraction. */
   budgetWarning: { spentUsd: number; limitUsd: number; pct: number } | null;
   /** The plan a Plan-mode run ended in (`plan_proposed`); nothing executes until a person approves it. */

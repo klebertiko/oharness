@@ -3,6 +3,23 @@ import { tr } from "@/i18n/store";
 import type { NodeType } from "@/lib/types";
 import type { Block, FailoverAttempt, RunState, Segment, Subagent, ToolCall } from "./types";
 
+/** Max characters kept for free-form run strings (`reason`, `name`, `skipReason`). */
+export const RUN_STRING_MAX = 200;
+/** Max `gate_retry` / `node_token_warning` rows kept per segment (most recent). */
+export const RUN_LIST_MAX = 50;
+
+function clipRunString(raw: string): string {
+  if (raw.length <= RUN_STRING_MAX) return raw;
+  return `${raw.slice(0, RUN_STRING_MAX - 1)}…`;
+}
+
+function appendCapped<T>(prev: T[] | undefined, next: T): { items: T[]; omitted: number } {
+  const joined = [...(prev ?? []), next];
+  if (joined.length <= RUN_LIST_MAX) return { items: joined, omitted: 0 };
+  const dropped = joined.length - RUN_LIST_MAX;
+  return { items: joined.slice(dropped), omitted: dropped };
+}
+
 export const emptyRun: RunState = {
   runId: null,
   status: "idle",
@@ -461,15 +478,16 @@ export function runReducer(state: RunState, action: Action): RunState {
       // 2026-09-12) — distinct from "error": nothing went wrong, this path
       // just wasn't selected. `nodesRun` in `harness_done`'s totals already
       // excludes it; this only updates how the segment itself renders.
-      // `reason` is the engine's own words ("no matching condition"); a
-      // pending node that `harness_done` marks skipped has no reason.
-      const reason = typeof action.data.reason === "string" ? action.data.reason.trim() : "";
+      // UI copy uses `code` (closed); `reason` is kept clipped for diagnostics.
+      const reason = typeof action.data.reason === "string" ? clipRunString(action.data.reason.trim()) : "";
+      const skipCode = typeof action.data.code === "string" ? action.data.code.trim() : "";
       return patch(state, String(d.node_id), (s) => ({
         ...s,
         state: "skipped",
         phase: "",
         endedAt: Date.now(),
         ...(reason ? { skipReason: reason } : {}),
+        ...(skipCode ? { skipCode } : {}),
       }));
     }
 
@@ -478,14 +496,21 @@ export function runReducer(state: RunState, action: Action): RunState {
       // integers; a fractional or empty payload is not a retry to show.
       const attempt = finite(action.data.attempt);
       const cap = finite(action.data.cap);
-      const target = typeof action.data.target === "string" ? action.data.target.trim() : "";
+      const targetRaw = typeof action.data.target === "string" ? action.data.target.trim() : "";
+      const target = clipRunString(targetRaw);
       if (attempt === undefined || cap === undefined || !Number.isInteger(attempt) || !Number.isInteger(cap) || attempt < 1 || cap < 1 || !target) {
         return state;
       }
-      return patch(state, String(d.node_id), (s) => ({
-        ...s,
-        retries: [...(s.retries ?? []), { attempt, cap, target }],
-      }));
+      return patch(state, String(d.node_id), (s) => {
+        const { items, omitted } = appendCapped(s.retries, { attempt, cap, target });
+        return {
+          ...s,
+          retries: items,
+          ...(omitted || s.retriesOmitted
+            ? { retriesOmitted: (s.retriesOmitted ?? 0) + omitted }
+            : {}),
+        };
+      });
     }
 
     case "node_token_warning": {
@@ -495,20 +520,29 @@ export function runReducer(state: RunState, action: Action): RunState {
       const limit = finite(action.data.limit);
       const pct = finite(action.data.pct);
       if (tokens === undefined || limit === undefined || pct === undefined || tokens < 0 || limit <= 0 || pct < 0) return state;
-      return patch(state, String(d.node_id), (s) => ({
-        ...s,
-        warnings: [...(s.warnings ?? []), { tokens, limit, pct }],
-      }));
+      return patch(state, String(d.node_id), (s) => {
+        const { items, omitted } = appendCapped(s.warnings, { tokens, limit, pct });
+        return {
+          ...s,
+          warnings: items,
+          ...(omitted || s.warningsOmitted
+            ? { warningsOmitted: (s.warningsOmitted ?? 0) + omitted }
+            : {}),
+        };
+      });
     }
 
     case "runtime_selected": {
       // Emitted after run_start by execute_harness: CLI when the binary is
-      // on PATH, otherwise API plus the reason it fell back.
+      // on PATH, otherwise API plus a closed `code` for why it fell back.
       const kind = typeof action.data.kind === "string" ? action.data.kind.trim() : "";
-      const name = typeof action.data.name === "string" ? action.data.name.trim() : "";
-      if (!kind || !name) return state;
-      const reason = typeof action.data.reason === "string" ? action.data.reason.trim() : "";
-      return { ...state, runtime: { kind, name, reason } };
+      const nameRaw = typeof action.data.name === "string" ? action.data.name.trim() : "";
+      if (!kind || !nameRaw) return state;
+      const name = clipRunString(nameRaw);
+      const reason =
+        typeof action.data.reason === "string" ? clipRunString(action.data.reason.trim()) : "";
+      const code = typeof action.data.code === "string" ? action.data.code.trim() : "";
+      return { ...state, runtime: { kind, name, reason, code } };
     }
 
     case "hitl_pause":

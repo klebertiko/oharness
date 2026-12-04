@@ -455,14 +455,14 @@ function warnedRun() {
         { node_id: "other", type: "agent", label: "Other", adapter: "claude", model: "" },
       ],
     }],
-    ["runtime_selected", { kind: "api", name: "claude", reason: FALLBACK }],
+    ["runtime_selected", { kind: "api", name: "claude", reason: FALLBACK, code: "cli_not_found" }],
     ["node_start", { node_id: "writer" }],
     ["node_token_warning", { node_id: "writer", tokens: 820, limit: 1000, pct: 0.82 }],
     ["node_done", { node_id: "writer", tokens: 820, output: "draft", latency_ms: 10 }],
     ["node_start", { node_id: "gate" }],
     ["node_done", { node_id: "gate", tokens: 0, output: "FAIL", latency_ms: 4 }],
     ["gate_retry", { node_id: "gate", attempt: 2, cap: 3, target: "writer" }],
-    ["node_skipped", { node_id: "other", reason: "no matching condition" }],
+    ["node_skipped", { node_id: "other", reason: "no matching condition", code: "no_matching_condition" }],
   ]);
 }
 
@@ -503,17 +503,35 @@ describe("Transcript — warnings, retries and skip reasons", () => {
   it("names a CLI that was found, and does not invent a fallback", () => {
     const run = replay([
       ["run_start", { run_id: "r", mode: "live", order: [{ node_id: "a", type: "agent", label: "A" }], unreachable: [] }],
-      ["runtime_selected", { kind: "cli", name: "codex", reason: "" }],
+      ["runtime_selected", { kind: "cli", name: "codex", reason: "", code: "" }],
     ]);
     render(<Transcript run={run} onResolve={() => {}} />);
     expect(screen.getByText("CLI · codex")).toBeTruthy();
     expect(screen.queryByText(/not found|ausente/i)).toBeNull();
   });
 
-  it("keeps an unknown runtime reason instead of dropping the why", () => {
-    const run = replay([["runtime_selected", { kind: "api", name: "claude", reason: "operator asked for the API" }]]);
+  it("uses the generic runtime copy when code is missing or unknown — never the raw reason", () => {
+    const run = replay([
+      ["runtime_selected", { kind: "api", name: "claude", reason: "operator asked for the API CANARY-reason" }],
+    ]);
     render(<Transcript run={run} onResolve={() => {}} />);
-    expect(screen.getByText("API · claude — operator asked for the API")).toBeTruthy();
+    expect(screen.getByText("API · claude — preferred runtime unavailable")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("CANARY-reason");
+  });
+
+  it("uses the generic skip copy when code is unknown — never the raw reason", () => {
+    const run = replay([
+      ["run_start", {
+        run_id: "r",
+        mode: "live",
+        order: [{ node_id: "other", type: "agent", label: "Other" }],
+        unreachable: [],
+      }],
+      ["node_skipped", { node_id: "other", reason: "weird backend prose CANARY-skip", code: "future_code" }],
+    ]);
+    render(<Transcript run={run} onResolve={() => {}} />);
+    expect(screen.getByText(/Skipped · this branch was not taken/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("CANARY-skip");
   });
 
   it("does not invent a skip chip for a pending node the run simply never reached", () => {

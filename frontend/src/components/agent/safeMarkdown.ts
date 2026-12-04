@@ -1,10 +1,10 @@
 /**
- * Safe subset of markdown for an assistant reply (issue #299).
+ * Safe subset of markdown for an assistant reply (issue #299, follow-ups #484).
  *
  * Model text is untrusted. This parser returns data; the component turns that
  * data into React elements. It never produces HTML. A link is kept only when
- * the URL's scheme is http or https after WHATWG parsing. Anything else
- * (including raw tags) stays text.
+ * the URL's scheme is http or https after WHATWG parsing, and the host is not
+ * loopback, link-local, or private. Anything else (including raw tags) stays text.
  */
 
 export type Inline =
@@ -15,16 +15,29 @@ export type Inline =
   | { type: "em"; children: Inline[] }
   | { type: "link"; href: string; children: Inline[] };
 
+export type TableAlign = "left" | "center" | "right" | null;
+
 export type MarkdownBlock =
   | { type: "paragraph"; children: Inline[] }
   | { type: "heading"; children: Inline[] }
   | { type: "code"; text: string }
-  | { type: "list"; ordered: boolean; start: number; items: Inline[][] };
+  | { type: "list"; ordered: boolean; start: number; items: Inline[][] }
+  | { type: "table"; alignments: TableAlign[]; header: Inline[][]; rows: Inline[][][] };
+
+export type MarkdownParseCache = {
+  source: string;
+  frozen: string;
+  frozenBlocks: MarkdownBlock[];
+  blocks: MarkdownBlock[];
+};
 
 const LIST_RE = /^( {0,3})(?:([-*+])|(\d{1,9})[.)])\s+(\S.*)$/;
 const FENCE_RE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 const FENCE_CLOSE_RE = /^ {0,3}(`{3,}|~{3,})\s*$/;
 const HEADING_RE = /^ {0,3}#{1,6}\s+(\S.*)$/;
+// Table lines are split by hand (trim + split), not by a regex over the whole
+// line, so a long hostile line stays linear.
+const TABLE_SEP_CELL_RE = /^:?-+:?$/;
 const ESCAPABLE = /[\\`*_{}[\]()#+\-.!]/;
 const WORD = /[A-Za-z0-9]/;
 const LABEL_MAX = 1000;
@@ -43,7 +56,147 @@ function hasUnsafeUrlChar(value: string): boolean {
   return false;
 }
 
-/** http(s) only, normalized by the URL parser. Rejects spaces, quotes, and other schemes. */
+function parseIpv4Parts(host: string): number[] | null {
+  const parts = host.split(".");
+  if (parts.length !== 4) return null;
+  const out: number[] = [];
+  for (const part of parts) {
+    if (!part || !/^[0-9]+$/.test(part)) return null;
+    // Leading zero → octal in legacy parsers; reject non-decimal forms outright.
+    if (part.length > 1 && part.startsWith("0")) return null;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    out.push(n);
+  }
+  return out;
+}
+
+function isPrivateIpv4(octets: number[]): boolean {
+  const [a, b] = octets;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a >= 224) return true; // multicast / reserved — not a public page target
+  return false;
+}
+
+function parseIpv4FromHostname(host: string): number[] | null {
+  const dotted = parseIpv4Parts(host);
+  if (dotted) return dotted;
+
+  // Single-number / hex / octal host tricks (e.g. 2130706433, 0x7f000001).
+  if (/^0x[0-9a-f]+$/i.test(host)) {
+    const n = Number.parseInt(host, 16);
+    if (!Number.isFinite(n) || n < 0 || n > 0xffffffff) return null;
+    return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  }
+  if (/^0[0-7]+$/.test(host)) {
+    const n = Number.parseInt(host, 8);
+    if (!Number.isFinite(n) || n < 0 || n > 0xffffffff) return null;
+    return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  }
+  if (/^[1-9][0-9]*$/.test(host)) {
+    const n = Number(host);
+    if (!Number.isFinite(n) || n < 0 || n > 0xffffffff) return null;
+    return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+  }
+  // Dotted with octal/hex segments (0177.0.0.1).
+  if (host.includes(".")) {
+    const parts = host.split(".");
+    if (parts.length !== 4) return null;
+    const out: number[] = [];
+    for (const part of parts) {
+      let n: number;
+      if (/^0x[0-9a-f]+$/i.test(part)) n = Number.parseInt(part, 16);
+      else if (/^0[0-7]*$/.test(part)) n = part === "0" ? 0 : Number.parseInt(part, 8);
+      else if (/^[1-9][0-9]*$/.test(part)) n = Number(part);
+      else return null;
+      if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+      out.push(n);
+    }
+    return out;
+  }
+  return null;
+}
+
+function expandIpv6(host: string): number[] | null {
+  let raw = host.toLowerCase();
+  if (raw.startsWith("[") && raw.endsWith("]")) raw = raw.slice(1, -1);
+  // IPv4-mapped: ::ffff:127.0.0.1
+  const v4mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(raw);
+  if (v4mapped) {
+    const octets = parseIpv4Parts(v4mapped[1]);
+    if (!octets) return null;
+    return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff, ...octets];
+  }
+  if (!raw.includes(":")) return null;
+  const [head, tail] = raw.split("::");
+  const parseSide = (side: string | undefined): number[] => {
+    if (!side) return [];
+    return side.split(":").filter(Boolean).map((h) => Number.parseInt(h, 16));
+  };
+  let parts: number[];
+  if (raw.includes("::")) {
+    const left = parseSide(head);
+    const right = parseSide(tail);
+    if (left.some((n) => !Number.isFinite(n)) || right.some((n) => !Number.isFinite(n))) return null;
+    const fill = 8 - left.length - right.length;
+    if (fill < 0) return null;
+    parts = [...left, ...Array(fill).fill(0), ...right];
+  } else {
+    parts = parseSide(raw);
+  }
+  if (parts.length !== 8 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffff)) return null;
+  return parts;
+}
+
+function isPrivateIpv6(parts: number[]): boolean {
+  // ::1
+  if (parts.every((p, i) => (i === 7 ? p === 1 : p === 0))) return true;
+  // :: (unspecified)
+  if (parts.every((p) => p === 0)) return true;
+  // fe80::/10 link-local
+  if ((parts[0] & 0xffc0) === 0xfe80) return true;
+  // fc00::/7 unique local
+  if ((parts[0] & 0xfe00) === 0xfc00) return true;
+  // IPv4-mapped
+  if (
+    parts[0] === 0 &&
+    parts[1] === 0 &&
+    parts[2] === 0 &&
+    parts[3] === 0 &&
+    parts[4] === 0 &&
+    parts[5] === 0xffff
+  ) {
+    return isPrivateIpv4([(parts[6] >> 8) & 255, parts[6] & 255, (parts[7] >> 8) & 255, parts[7] & 255]);
+  }
+  return false;
+}
+
+/** True when the host must not become a clickable assistant link. */
+export function isBlockedMarkdownHost(hostname: string): boolean {
+  let host = hostname.trim().toLowerCase();
+  if (!host) return true;
+  while (host.endsWith(".")) host = host.slice(0, -1);
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+
+  if (host.includes(":")) {
+    const parts = expandIpv6(host);
+    if (!parts) return true;
+    return isPrivateIpv6(parts);
+  }
+
+  const ipv4 = parseIpv4FromHostname(host);
+  if (ipv4) return isPrivateIpv4(ipv4);
+
+  // Bare single-label hosts (intranet, printer) — no public DNS name.
+  if (!host.includes(".")) return true;
+  return false;
+}
+
+/** http(s) only, normalized by the URL parser. Rejects spaces, quotes, other schemes, and private hosts. */
 export function safeHref(raw: string): string | null {
   const trimmed = raw.trim();
   if (trimmed.length === 0 || trimmed.length > DEST_MAX) return null;
@@ -57,6 +210,7 @@ export function safeHref(raw: string): string | null {
   if (url.protocol !== "http:" && url.protocol !== "https:") return null;
   if (!/^https?:\/\//.test(url.href)) return null;
   if (hasUnsafeUrlChar(url.href)) return null;
+  if (isBlockedMarkdownHost(url.hostname)) return null;
   return url.href;
 }
 
@@ -78,6 +232,41 @@ function listMatch(line: string): { ordered: boolean; number: number; text: stri
     number: match[3] !== undefined ? Number(match[3]) : 1,
     text: match[4],
   };
+}
+
+function separatorCells(line: string): string[] | null {
+  let body = line.trim();
+  if (body.startsWith("|")) body = body.slice(1);
+  if (body.endsWith("|")) body = body.slice(0, -1);
+  const cells = body.split("|").map((cell) => cell.trim());
+  if (cells.length < 2) return null;
+  return cells.every((cell) => TABLE_SEP_CELL_RE.test(cell)) ? cells : null;
+}
+
+function isTableSep(line: string): boolean {
+  return separatorCells(line) !== null;
+}
+
+function splitTableRow(line: string): string[] | null {
+  const body = line.trim();
+  if (body.length < 3 || !body.startsWith("|") || !body.endsWith("|")) return null;
+  return body.slice(1, -1).split("|").map((cell) => cell.trim());
+}
+
+function parseAlignments(sep: string, columns: number): TableAlign[] | null {
+  const parts = separatorCells(sep);
+  if (!parts || parts.length < columns) return null;
+  const aligns: TableAlign[] = [];
+  for (let i = 0; i < columns; i += 1) {
+    const cell = parts[i];
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    if (left && right) aligns.push("center");
+    else if (right) aligns.push("right");
+    else if (left) aligns.push("left");
+    else aligns.push(null);
+  }
+  return aligns;
 }
 
 function isBlockStart(line: string): boolean {
@@ -333,6 +522,26 @@ function parseList(lines: string[], start: number): { block: MarkdownBlock; next
   return { block: { type: "list", ordered: first.ordered, start: startNum, items }, next: i };
 }
 
+function parseTable(lines: string[], start: number): { block: MarkdownBlock; next: number } | null {
+  const headerCells = splitTableRow(lines[start]);
+  if (!headerCells || headerCells.length === 0) return null;
+  if (start + 1 >= lines.length || !isTableSep(lines[start + 1])) return null;
+  const alignments = parseAlignments(lines[start + 1], headerCells.length);
+  if (!alignments) return null;
+  const header = headerCells.map((cell) => parseInlines(cell));
+  const rows: Inline[][][] = [];
+  let i = start + 2;
+  while (i < lines.length) {
+    const cells = splitTableRow(lines[i]);
+    if (!cells) break;
+    const padded = [...cells];
+    while (padded.length < headerCells.length) padded.push("");
+    rows.push(padded.slice(0, headerCells.length).map((cell) => parseInlines(cell)));
+    i += 1;
+  }
+  return { block: { type: "table", alignments, header, rows }, next: i };
+}
+
 /** Parse an assistant reply. An unclosed fence (a stream still in progress) is a code block. */
 export function parseAssistantMarkdown(source: string): MarkdownBlock[] {
   if (!source || !source.trim()) return [];
@@ -360,6 +569,12 @@ export function parseAssistantMarkdown(source: string): MarkdownBlock[] {
       i += 1;
       continue;
     }
+    const table = parseTable(lines, i);
+    if (table) {
+      blocks.push(table.block);
+      i = table.next;
+      continue;
+    }
     const list = parseList(lines, i);
     if (list) {
       blocks.push(list.block);
@@ -368,10 +583,72 @@ export function parseAssistantMarkdown(source: string): MarkdownBlock[] {
     }
     const para: string[] = [];
     while (i < lines.length && lines[i].trim() !== "" && !isBlockStart(lines[i])) {
+      // A table starting mid-paragraph ends the paragraph.
+      if (i + 1 < lines.length && splitTableRow(lines[i]) && isTableSep(lines[i + 1])) break;
       para.push(lines[i]);
       i += 1;
     }
     if (para.length > 0) blocks.push({ type: "paragraph", children: joinLines(para) });
   }
   return blocks;
+}
+
+/** Char offset after the last blank line that is outside a fence (stable streaming prefix). */
+export function stableMarkdownPrefixLength(source: string): number {
+  const normalized = source.replace(/\r\n?/g, "\n");
+  const lines = normalized.split("\n");
+  let inFence = false;
+  let fenceChar = "";
+  let fenceMin = 0;
+  let offset = 0;
+  let lastCommit = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const withNl = i < lines.length - 1 ? line.length + 1 : line.length;
+    if (inFence) {
+      const close = FENCE_CLOSE_RE.exec(line);
+      if (close && close[1][0] === fenceChar && close[1].length >= fenceMin) {
+        inFence = false;
+      }
+      offset += withNl;
+      continue;
+    }
+    if (isFence(line)) {
+      const open = FENCE_RE.exec(line);
+      if (open) {
+        inFence = true;
+        fenceChar = open[2][0];
+        fenceMin = open[2].length;
+      }
+      offset += withNl;
+      continue;
+    }
+    if (line.trim() === "") {
+      lastCommit = offset + withNl;
+    }
+    offset += withNl;
+  }
+  return lastCommit;
+}
+
+/**
+ * Same blocks as parseAssistantMarkdown. When `source` only grows past a frozen
+ * blank-line boundary, reuses the previous frozen block objects and reparses only the tail.
+ */
+export function parseAssistantMarkdownStable(source: string, prev: MarkdownParseCache | null): MarkdownParseCache {
+  if (prev && prev.source === source) return prev;
+  const normalized = source.replace(/\r\n?/g, "\n");
+  const frozenLen = stableMarkdownPrefixLength(normalized);
+  const frozen = normalized.slice(0, frozenLen);
+  const live = normalized.slice(frozenLen);
+
+  let frozenBlocks: MarkdownBlock[];
+  if (prev && prev.frozen === frozen) {
+    frozenBlocks = prev.frozenBlocks;
+  } else {
+    frozenBlocks = parseAssistantMarkdown(frozen);
+  }
+  const liveBlocks = parseAssistantMarkdown(live);
+  const blocks = frozenBlocks.length === 0 ? liveBlocks : liveBlocks.length === 0 ? frozenBlocks : frozenBlocks.concat(liveBlocks);
+  return { source: normalized, frozen, frozenBlocks, blocks };
 }

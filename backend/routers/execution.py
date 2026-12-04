@@ -34,6 +34,7 @@ from providers.outcomes import failure_details
 from providers.preference import failover_reason_class, saved_order
 from flow import config as flow_config
 from flow.config import resolve_flow_switch
+from flow.mode import FlowModeTracker
 from sandbox.approval import ApprovalConflict
 from sandbox.turn_diff_store import TurnTracker
 from sandbox.hook_store import load_hooks
@@ -926,6 +927,10 @@ async def run_direct(body: DirectRequest, request: Request, db: AsyncSession = D
                     "unreachable": [],
                 },
             )
+            _flow_mode = FlowModeTracker()
+            _mode_payload = _flow_mode.poll()
+            if _mode_payload is not None:
+                yield emit("flow_mode", _mode_payload)
 
             if control.stop.is_set():
                 status = STATUS_STOPPED

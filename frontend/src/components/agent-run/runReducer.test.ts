@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyRun, runReducer } from "./runReducer";
+import { emptyRun, RUN_LIST_MAX, runReducer } from "./runReducer";
 
 describe("runReducer", () => {
   it("run_start seeds the plan from the pre-run preview, including its placeholder adapter", () => {
@@ -571,13 +571,17 @@ describe("runReducer · warnings, retries, runtime and skip reason", () => {
 
   const segment = (state: ReturnType<typeof seeded>, nodeId: string) => state.plan.find((s) => s.nodeId === nodeId);
 
-  it("node_skipped keeps the reason the engine sent, and does not treat the branch as a failure", () => {
+  it("node_skipped keeps the reason and code the engine sent, and does not treat the branch as a failure", () => {
     const state = runReducer(seeded(), {
       type: "sse",
       event: "node_skipped",
-      data: { node_id: "other", reason: "no matching condition" },
+      data: { node_id: "other", reason: "no matching condition", code: "no_matching_condition" },
     });
-    expect(segment(state, "other")).toMatchObject({ state: "skipped", skipReason: "no matching condition" });
+    expect(segment(state, "other")).toMatchObject({
+      state: "skipped",
+      skipReason: "no matching condition",
+      skipCode: "no_matching_condition",
+    });
     expect(state.status).not.toBe("error");
   });
 
@@ -699,13 +703,13 @@ describe("runReducer · warnings, retries, runtime and skip reason", () => {
     expect(state).toBe(emptyRun);
   });
 
-  it("runtime_selected records the CLI or API the run uses, including why it fell back", () => {
+  it("runtime_selected records the CLI or API the run uses, including the closed code", () => {
     const cli = runReducer(seeded(), {
       type: "sse",
       event: "runtime_selected",
-      data: { kind: "cli", name: "claude", reason: "" },
+      data: { kind: "cli", name: "claude", reason: "", code: "" },
     });
-    expect(cli.runtime).toEqual({ kind: "cli", name: "claude", reason: "" });
+    expect(cli.runtime).toEqual({ kind: "cli", name: "claude", reason: "", code: "" });
     expect(cli.plan).toEqual(seeded().plan);
     const api = runReducer(cli, {
       type: "sse",
@@ -714,12 +718,14 @@ describe("runReducer · warnings, retries, runtime and skip reason", () => {
         kind: "api",
         name: "claude",
         reason: "claude CLI not found on PATH; falling back to API. Install the CLI or switch the runtime preference to API.",
+        code: "cli_not_found",
       },
     });
     expect(api.runtime).toEqual({
       kind: "api",
       name: "claude",
       reason: "claude CLI not found on PATH; falling back to API. Install the CLI or switch the runtime preference to API.",
+      code: "cli_not_found",
     });
   });
 
@@ -727,6 +733,50 @@ describe("runReducer · warnings, retries, runtime and skip reason", () => {
     const state = runReducer(emptyRun, { type: "sse", event: "runtime_selected", data: { kind: "cli", reason: "x" } });
     expect(state.runtime).toBeNull();
     expect(state).toBe(emptyRun);
+  });
+
+  it("runtime_selected and node_skipped clip over-long strings", () => {
+    const long = "x".repeat(250);
+    const runtime = runReducer(seeded(), {
+      type: "sse",
+      event: "runtime_selected",
+      data: { kind: "api", name: long, reason: long, code: "cli_not_found" },
+    });
+    expect(runtime.runtime?.name).toHaveLength(200);
+    expect(runtime.runtime?.name.endsWith("…")).toBe(true);
+    expect(runtime.runtime?.reason).toHaveLength(200);
+    const skipped = runReducer(seeded(), {
+      type: "sse",
+      event: "node_skipped",
+      data: { node_id: "other", reason: long, code: "no_matching_condition" },
+    });
+    expect(segment(skipped, "other")?.skipReason).toHaveLength(200);
+    expect(segment(skipped, "other")?.skipCode).toBe("no_matching_condition");
+  });
+
+  it("gate_retry and node_token_warning keep the most recent rows under the cap", () => {
+    let state = seeded();
+    for (let i = 1; i <= RUN_LIST_MAX + 3; i += 1) {
+      state = runReducer(state, {
+        type: "sse",
+        event: "gate_retry",
+        data: { node_id: "gate", attempt: i, cap: RUN_LIST_MAX + 10, target: "writer" },
+      });
+      state = runReducer(state, {
+        type: "sse",
+        event: "node_token_warning",
+        data: { node_id: "writer", tokens: i, limit: 1000, pct: 0.8 },
+      });
+    }
+    const retries = segment(state, "gate")?.retries ?? [];
+    const warnings = segment(state, "writer")?.warnings ?? [];
+    expect(retries).toHaveLength(RUN_LIST_MAX);
+    expect(retries[0]?.attempt).toBe(4);
+    expect(retries[retries.length - 1]?.attempt).toBe(RUN_LIST_MAX + 3);
+    expect(segment(state, "gate")?.retriesOmitted).toBe(3);
+    expect(warnings).toHaveLength(RUN_LIST_MAX);
+    expect(warnings[0]?.tokens).toBe(4);
+    expect(segment(state, "writer")?.warningsOmitted).toBe(3);
   });
 
   it("a new run drops the previous runtime and budget warning", () => {
@@ -738,7 +788,7 @@ describe("runReducer · warnings, retries, runtime and skip reason", () => {
     const picked = runReducer(warned, {
       type: "sse",
       event: "runtime_selected",
-      data: { kind: "cli", name: "codex", reason: "" },
+      data: { kind: "cli", name: "codex", reason: "", code: "" },
     });
     const reset = runReducer(picked, { type: "reset", mode: "live", step: false });
     expect(reset.runtime).toBeNull();
