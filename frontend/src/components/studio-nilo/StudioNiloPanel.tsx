@@ -1,7 +1,6 @@
 "use client";
 import { Button } from "@/components/ui/Button";
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
 import { Panel } from "@/components/ui";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
@@ -80,7 +79,6 @@ export function StudioNiloPanel() {
   const status = useStudioNiloStore((s) => s.status);
   const send = useStudioNiloStore((s) => s.send);
   const cancel = useStudioNiloStore((s) => s.cancel);
-  const close = useStudioNiloStore((s) => s.close);
   const isRunning = useCanvasStore((s) => s.isRunning);
   const { mode, connectionId, provider, missing, requestSetup } = useAssistProvider();
   const t = useT();
@@ -115,21 +113,7 @@ export function StudioNiloPanel() {
   };
 
   return (
-    <Panel
-      variant="dock"
-      title="Nilo"
-      className="h-full"
-      actions={
-        <button
-          type="button"
-          onClick={close}
-          aria-label="Close Nilo"
-          className="grid h-6 w-6 place-items-center rounded-control text-ink-mute hover:bg-sub-300 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal"
-        >
-          <X size={13} aria-hidden />
-        </button>
-      }
-    >
+    <Panel variant="dock" className="h-full">
       <div className="flex h-full min-h-0 flex-col">
         <ProviderLine onUseOffline={() => submit(draft, true)} canUseOffline={!blocked && draft.trim() !== ""} />
         <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">

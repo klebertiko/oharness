@@ -2,7 +2,9 @@
  * Peek of the folded session list, and the center width with the right panel
  * open (QA on #594). At 1440px the open Nilo panel folds the list into the
  * icon strip; hovering the strip must show the list (pointer-events: auto) so
- * a click on a session lands. #oh-main must stay 720px (1440 - 72 - 648).
+ * a click on a session lands. At 1440px the default panel (320) keeps the list
+ * open and #oh-main is 784px (1440 - 336 - 320). Peek is exercised at 1024px,
+ * where the list is already folded into the strip.
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -60,10 +62,17 @@ await leavePeek(page);
 await page.getByRole("button", { name: "New harness" }).first().click();
 await page.getByRole("button", { name: "Ask Nilo" }).first().click();
 await page.locator("#oh-dock").waitFor();
-await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 72);
+await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 336);
 
 const main = await page.evaluate(() => Math.round(document.getElementById("oh-main").getBoundingClientRect().width));
-assert.equal(main, 720, `#oh-main should be 720px at 1440 with the panel open, got ${main}`);
+assert.equal(main, 784, `#oh-main should be 784px at 1440 with the default panel (1440 - 336 - 320), got ${main}`);
+
+// Peek lives on the folded strip; 1024px is already in that mode, and Chats
+// owns the session list (Studio's list is harnesses).
+await page.setViewportSize({ width: 1024, height: 900 });
+await page.getByRole("button", { name: "Chats", exact: true }).first().click();
+await leavePeek(page);
+await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 72);
 
 const peek = page.locator(".oh-peek");
 assert.equal(await peek.isVisible(), false, "peek stays closed until hover");
@@ -104,6 +113,9 @@ const afterEsc = await page.evaluate(() => {
 assert.equal(afterEsc.inStrip, true, "Esc returns focus to the icon strip");
 assert.equal(afterEsc.inPeek, false, "Esc must not leave focus in the peek");
 
+// The Studio click above left the peek on harnesses; sessions live on Chats.
+await page.getByRole("button", { name: "Chats", exact: true }).first().click();
+await leavePeek(page);
 await page.locator(".oh-peek-host").hover();
 await peek.waitFor({ state: "visible" });
 const events = await peek.evaluate((el) => getComputedStyle(el).pointerEvents);
@@ -117,4 +129,4 @@ await page.getByText("Hello from the peek session").waitFor();
 assert.deepEqual(errors, []);
 await context.close();
 await browser.close();
-console.log("PASS: peek mouse, Tab into the list, Esc closes; #oh-main is 720px at 1440 with the panel open.");
+console.log("PASS: peek mouse, Tab into the list, Esc closes; #oh-main is 784px at 1440 with the default panel.");

@@ -10,6 +10,7 @@ import { AccountOrderPanel } from "./PreferenceOrder";
 import { UsageStrip } from "./UsageWindows";
 import { useProviderStore } from "./providerStore";
 import { defaultConnectionId } from "./view";
+import { useListColumn } from "@/components/shell/listColumn";
 
 /**
  * The Providers destination (ADR 0035): a Curated Library that owns the whole
@@ -55,6 +56,7 @@ export function ProvidersScreen() {
     if (!pinned && (loadState === "ready" || loadState === "offline") && connections.length) setPinned(defaultConnectionId(connections));
   }, [pinned, loadState, connections]);
   const shown = opened ?? connections.find((c) => c.id === pinned) ?? connections.find((c) => c.id === defaultConnectionId(connections));
+  const listInShell = useListColumn();
 
   return (
     <div className="@container flex h-full min-h-0 flex-col">
@@ -78,10 +80,12 @@ export function ProvidersScreen() {
       {!offline && !loading && <UsageStrip connections={connections} />}
       {!offline && !loading && <AccountOrderPanel />}
       <div className="grid min-h-0 flex-1 @2xl:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside aria-label={t("list.title")} className={`min-h-0 border-line-soft bg-sub-000 @2xl:border-r ${opened ? "@max-2xl:hidden" : ""}`}>
-          <ConnectionList connections={connections} selectedId={shown?.id ?? ""} onSelect={select} offline={offline} loading={loading} />
-        </aside>
-        <section className={`min-h-0 ${opened ? "" : "hidden @2xl:block"}`}>
+        {!listInShell && (
+          <aside aria-label={t("list.title")} className={`min-h-0 border-line-soft bg-sub-000 @2xl:border-r ${opened ? "@max-2xl:hidden" : ""}`}>
+            <ConnectionList connections={connections} selectedId={shown?.id ?? ""} onSelect={select} offline={offline} loading={loading} />
+          </aside>
+        )}
+        <section className={`min-h-0 ${listInShell || opened ? "" : "hidden @2xl:block"}`}>
           {loading ? <DetailSkeleton /> : shown && <ConnectionDetail key={shown.id} c={shown} offline={offline} onBack={() => select("")} />}
         </section>
       </div>

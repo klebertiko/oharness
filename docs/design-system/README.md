@@ -75,6 +75,7 @@ Generated, not hand-written: `node scripts/check-contrast.mjs --md` computes WCA
 | `ink-faint` on `sub-000`, `sub-100`, `sub-200`, `sub-300` | 4.5:1 | 6.3 / 5.9 / 5.3 / 4.6 | 5.4 / 5.8 / 5.0 / 4.5 | Pass |
 | `signal` on `sub-000`, `sub-100` | 4.5:1 | 7.5 / 7.0 | 4.6 / 4.9 | Pass |
 | `signal-ink` on `signal` | 4.5:1 | 7.6 | 4.9 | Pass |
+| `signal-fill-ink` on `signal-fill` | 4.5:1 | 5.8 | 7.7 | Pass |
 | `fault-ink` on `fault` | 4.5:1 | 5.0 | 5.0 | Pass |
 | `warn` on `sub-000`, `sub-100` | 3:1 | 5.2 / 4.9 | 3.3 / 3.5 | Pass |
 | `warn-text` on `sub-000`, `sub-100`, `sub-200`, `sub-300` | 4.5:1 | 6.3 / 5.9 / 5.4 / 4.6 | 5.5 / 5.8 / 5.1 / 4.6 | Pass |

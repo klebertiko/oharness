@@ -61,14 +61,16 @@ describe("dock box", () => {
     expect(tight.kind).toBe("overlay");
   });
 
-  it("folds the list into the strip when the open panel would leave the center under reading width", () => {
-    expect(foldsList(1440, SIDEBAR_OPEN, true, null)).toBe(true);
+  it("keeps the list at 1440 with the default panel, and folds only when a wider panel would squeeze the center under reading width", () => {
+    expect(foldsList(1440, SIDEBAR_OPEN, true, null)).toBe(false);
+    expect(1440 - SIDEBAR_OPEN - dockBox(1440, SIDEBAR_OPEN, true, null).width).toBe(784);
+    expect(foldsList(1440, SIDEBAR_OPEN, true, 648)).toBe(true);
     expect(foldsList(1440, SIDEBAR_OPEN, false, null)).toBe(false);
     expect(foldsList(1440, SIDEBAR_RAIL, true, null)).toBe(false);
     expect(foldsList(2560, SIDEBAR_OPEN, true, null)).toBe(false);
     // Folded, the center gets the list's width back and keeps its minimum.
-    const dock = dockBox(1440, SIDEBAR_RAIL, true, null);
-    expect(1440 - SIDEBAR_RAIL - dock.width).toBeGreaterThan(1440 - SIDEBAR_OPEN - dockBox(1440, SIDEBAR_OPEN, true, null).width);
+    const dock = dockBox(1440, SIDEBAR_RAIL, true, 648);
+    expect(1440 - SIDEBAR_RAIL - dock.width).toBeGreaterThan(1440 - SIDEBAR_OPEN - dockBox(1440, SIDEBAR_OPEN, true, 648).width);
     expect(1440 - SIDEBAR_RAIL - dock.width).toBe(720);
     expect(CENTER_MIN).toBe(640);
   });

@@ -35,7 +35,7 @@ const SQUARE: Record<ButtonSize, string> = {
 };
 
 const VARIANT: Record<ButtonVariant, string> = {
-  primary: "bg-signal text-signal-ink hover:bg-[color-mix(in_oklab,var(--signal)_88%,var(--ink-primary))] active:bg-signal-deep",
+  primary: "bg-signal-fill text-signal-fill-ink hover:bg-[color-mix(in_oklab,var(--signal-fill)_88%,var(--ink-primary))] active:bg-signal-deep",
   secondary: "border-line-strong bg-sub-200 text-ink hover:bg-sub-300 active:bg-sub-400",
   ghost: "text-ink-dim hover:bg-sub-200 hover:text-ink active:bg-sub-300",
   danger: "border-fault bg-transparent text-fault-text hover:bg-[color-mix(in_oklab,var(--fault)_14%,transparent)]",

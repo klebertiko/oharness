@@ -15,6 +15,7 @@ import { listSessions } from "./sessions";
 import { startSession } from "./commands";
 import { SessionRow, groupByRecency } from "./SessionRow";
 import { SIDEBAR_RAIL } from "./frame";
+import { DestinationList } from "./DestinationList";
 import { useShellStore, type RailSection } from "./shellStore";
 
 type Variant = "open" | "rail" | "drawer" | "list";
@@ -45,13 +46,20 @@ function go(section: RailSection) {
  * the end). `rail` is the strip alone, with New session at its top; `list` is
  * the list alone, for the hover peek beside the strip.
  */
+function ListColumn() {
+  const section = useShellStore((s) => s.section);
+  return section === "chats" ? <SessionPanel /> : <DestinationList />;
+}
+
 export function Sidebar({ variant }: { variant: Variant }) {
-  if (variant === "list") return <SessionPanel />;
+  if (variant === "list") return <ListColumn />;
   const rail = variant === "rail";
   return (
     <div className="flex h-full min-h-0">
       <IconStrip withNew={rail} />
-      {!rail && <SessionPanel />}
+      {!rail && (
+        <ListColumn />
+      )}
     </div>
   );
 }
@@ -101,12 +109,12 @@ function StripItem({ id, label, icon: Icon, chord, active, mac }: Destination & 
       onClick={() => go(id)}
       className={cn(
         "h-auto w-16 px-0.5 pt-1.5 pb-1 font-normal max-sm:h-auto pointer-coarse:h-auto",
-        active ? "bg-sub-300 text-ink hover:bg-sub-300" : "text-ink-mute",
+        active ? "bg-sub-300 text-ink shadow-selected hover:bg-sub-300" : "text-ink-dim hover:bg-sub-200 hover:text-ink",
       )}
     >
       <span className="flex w-15 flex-col items-center gap-1">
         <Icon size={18} strokeWidth={active ? 2.2 : 1.8} aria-hidden className={active ? "text-signal-text" : undefined} />
-        <span className={cn("max-w-full truncate text-meta", active && "font-medium")}>{name}</span>
+        <span className={cn("max-w-full truncate text-ui", active && "font-medium")}>{name}</span>
       </span>
     </Button>
   );

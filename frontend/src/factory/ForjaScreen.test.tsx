@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocaleStore } from "@/i18n/store";
 import { axeViolations } from "@/test/axe";
 import { ForjaScreen } from "./ForjaScreen";
+import { useForjaNav } from "./forjaNav";
 
 const item = (over: Record<string, unknown> = {}) => ({
   id: "i1", factory_id: "payments", factory_version: null, title: "Fix login", source: { kind: "github", subtype: null, ref: "o/r#1", url: null, thread_ref: null },
@@ -17,6 +18,7 @@ let calls: { method: string; path: string; body?: unknown; headers: Record<strin
 const routes = new Map<string, Reply>();
 
 beforeEach(() => {
+  useForjaNav.setState({ tab: "board" });
   calls = [];
   routes.clear();
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {

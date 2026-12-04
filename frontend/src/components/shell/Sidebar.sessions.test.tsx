@@ -57,7 +57,8 @@ describe("Sidebar sessions", () => {
     cleanup();
     useShellStore.setState({ section: "studio" });
     render(<Sidebar variant="open" />);
-    expect(screen.getByRole("button", { name: "New session" }).className).not.toContain("bg-signal");
+    expect(screen.queryByRole("button", { name: "New session" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New harness" }).className).toContain("bg-signal");
   });
 
   it("shows the list alone for the hover peek, without a second strip", () => {

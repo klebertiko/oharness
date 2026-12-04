@@ -49,11 +49,18 @@ it("on a wide window the dock is a column anchored to the right, not a centered 
   expect(screen.getByText("Node settings")).toBeTruthy();
 });
 
-it("with content in the right panel, the list folds into the strip and the center keeps the room", () => {
+it("with a wide remembered panel, the list folds into the strip and the center keeps the room", () => {
   setWidth(1440);
   renderShell();
   expect(document.getElementById("oh-sidebar")?.style.width).toBe("72px");
   expect(document.querySelector(".oh-peek")).toBeTruthy();
+});
+
+it("at 1440 with the default 320px panel the list stays open", () => {
+  setWidth(1440);
+  useShellStore.setState({ dockOpen: true, dockWidth: 320, sidebar: "open", sidebarWidth: 336, hydrated: true });
+  renderShell();
+  expect(document.getElementById("oh-sidebar")?.style.width).toBe("336px");
 });
 
 it("when the center cannot keep its minimum, the dock anchors to the right edge", () => {
