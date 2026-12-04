@@ -58,15 +58,15 @@ async function open(viewport) {
   return { context, page };
 }
 
-// 1440: the list is docked, so the stage must not offer a second "Novo harness".
+// 1440: the list is docked, so the stage must not offer a second "Começar em branco".
 {
   const { context, page } = await open({ width: 1440, height: 900 });
   await leavePeek(page);
   await page.getByRole("heading", { level: 1, name: "Studio" }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Novo harness", exact: true }).count(), 1, "one Novo harness on the Studio screen");
-  assert.equal(await page.locator("#oh-main").getByRole("button", { name: "Novo harness", exact: true }).count(), 0, "the stage does not repeat it");
+  assert.equal(await page.getByRole("button", { name: "Começar em branco", exact: true }).count(), 1, "one Começar em branco on the Studio screen");
+  assert.equal(await page.locator("#oh-main").getByRole("button", { name: "Começar em branco", exact: true }).count(), 0, "the stage does not repeat it");
   assert.equal(await page.getByRole("button", { name: "Pesquisa e revisão" }).count(), 1, "the ideas are offered");
-  assert.deepEqual(await primaries(page), ["Montar com o Nilo"], "the stage has one primary, and the list's Novo harness is not it");
+  assert.deepEqual(await primaries(page), ["Pedir ao Nilo"], "the stage has one primary, and the list's Começar em branco is not it");
   const rail = await page.locator(".oh-shell").textContent();
   for (const label of ["Conversas", "Conexões", "Extensões"]) assert.match(rail, new RegExp(label), `the rail says ${label}`);
   assert.doesNotMatch(rail, /\bChats\b/, "the first destination is not left in English");
@@ -76,7 +76,7 @@ async function open(viewport) {
   assert.match(stageText, /Exporte uma cópia/);
   await page.locator("#oh-main").getByRole("button", { name: "Abrir arquivo", exact: true }).waitFor();
 
-  await page.getByRole("button", { name: "Novo harness", exact: true }).click();
+  await page.getByRole("button", { name: "Começar em branco", exact: true }).click();
   await page.getByText("Este harness ainda não tem blocos").waitFor();
   for (const name of ["Pedir ao Nilo", "Adicionar bloco", "Abrir arquivo"]) {
     await page.getByRole("button", { name, exact: true }).waitFor();
@@ -92,7 +92,7 @@ async function open(viewport) {
   // One primary: the empty card asks Nilo. The header does not repeat it, Save is plain, Run waits
   // for a flow (disabled, no mode switch), and the list shows the open draft instead of a blank column.
   assert.deepEqual(await primaries(page), ["Pedir ao Nilo"], "the empty editor has one primary");
-  assert.equal(await page.getByRole("button", { name: "Perguntar ao Nilo" }).count(), 0, "the header does not repeat asking Nilo");
+  assert.equal(await page.getByRole("button", { name: "Pedido ao Nilo" }).count(), 0, "the header does not repeat asking Nilo");
   assert.equal(await page.getByRole("button", { name: "Usar no chat" }).count(), 0, "nothing to use in chat yet");
   assert.equal(await page.getByRole("button", { name: "Executar" }).isDisabled(), true, "Executar waits for a flow");
   await page.getByText("Adicione um bloco para executar", { exact: true }).waitFor();
@@ -123,12 +123,16 @@ async function open(viewport) {
     const save = await page.getByRole("button", { name: "Salvar", exact: true }).boundingBox();
     assert.ok(Math.abs(back.y - save.y) < 8, `${label}: back and save share a row (${back.y} vs ${save.y})`);
     assert.ok(save.x + save.width <= 1440, `${label}: save is inside the window`);
+    // One bar, not two: running sits on the same row as back and save.
+    const run = await page.getByRole("button", { name: "Executar", exact: true }).boundingBox();
+    assert.ok(Math.abs(run.y - save.y) < 8, `${label}: Executar shares the row with save (${run.y} vs ${save.y})`);
+    assert.equal(await page.locator("section[aria-label]").filter({ has: page.getByRole("button", { name: "Executar", exact: true }) }).count(), 0, `${label}: no second bar for the run controls`);
   };
   await sameRow("panel closed");
 
   await page.getByRole("button", { name: "Pedir ao Nilo", exact: true }).click();
   await page.getByRole("tab", { name: "Nilo", selected: true }).waitFor();
-  const composer = page.getByRole("textbox", { name: "Perguntar ao Nilo" });
+  const composer = page.getByRole("textbox", { name: "Pedido ao Nilo" });
   await composer.waitFor();
   await page.getByText("Monte o fluxo conversando").waitFor();
   const panelText = await page.locator("#oh-dock").textContent();
@@ -137,13 +141,10 @@ async function open(viewport) {
   }
   assert.equal(await composer.getAttribute("placeholder"), "Descreva o que este harness deve fazer…", "the composer asks for what the harness should do");
 
-  // With the panel open the composer's Enviar is the one primary: the card's own button steps down
-  // to a plain one and only points at the field.
-  assert.deepEqual(await primaries(page), ["Enviar"], "one primary with the panel open");
-  const card = page.getByRole("button", { name: "Pedir ao Nilo", exact: true });
-  assert.doesNotMatch((await card.getAttribute("class")) ?? "", /bg-signal-fill/, "the card's button is not filled");
-  await card.click();
-  assert.equal(await composer.evaluate((el) => el === document.activeElement), true, "the card sends the person to the field");
+  // With the panel open the canvas card does not ask a second time: Conectar is the one primary until there is
+  // a connection or the offline switch is on.
+  assert.equal(await page.getByRole("button", { name: "Pedir ao Nilo", exact: true }).count(), 0, "the card does not repeat asking Nilo");
+  assert.deepEqual(await primaries(page), ["Conectar"], "one primary with the panel open and no connection");
 
   // No connection is a notice at the top, with Connect (the person picks the provider) and the offline switch;
   // Enviar waits for one of them and never names a provider.
@@ -153,13 +154,14 @@ async function open(viewport) {
   const send = dock.getByRole("button", { name: "Enviar", exact: true });
   await composer.fill("montar um fluxo de revisão");
   assert.equal(await send.isDisabled(), true, "Enviar is off until there is a connection or the offline switch is on");
+  assert.doesNotMatch((await send.getAttribute("class")) ?? "", /(^|\s)bg-signal-fill/, "and it does not look like the primary while it waits");
   assert.match(await dock.textContent(), /Conecte um provedor ou use sem conexão para enviar/);
   const offline = dock.getByRole("button", { name: "Usar sem conexão" });
   assert.equal(await offline.getAttribute("aria-pressed"), "false");
   await offline.click();
   assert.equal(await offline.getAttribute("aria-pressed"), "true");
   assert.equal(await send.isDisabled(), false, "Usar sem conexão confirms sending");
-  assert.deepEqual(await primaries(page), ["Enviar"], "still one primary");
+  assert.deepEqual(await primaries(page), ["Enviar"], "Enviar becomes the one primary once a path exists");
   await composer.fill("");
   assert.equal(await send.isDisabled(), true, "and an empty field still cannot be sent");
   await sameRow("panel open");
@@ -170,7 +172,7 @@ async function open(viewport) {
 // 390: the list is folded into a drawer, so the stage carries the way to start.
 {
   const { context, page } = await open({ width: 390, height: 844 });
-  await page.locator("#oh-main").getByRole("button", { name: "Novo harness", exact: true }).waitFor();
+  await page.locator("#oh-main").getByRole("button", { name: "Começar em branco", exact: true }).waitFor();
   await context.close();
 }
 

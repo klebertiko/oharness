@@ -24,9 +24,11 @@ const MODES: { id: Extract<ExecutionMode, "mock" | "live">; label: MessageKey; h
 interface Props {
   onRun: () => void;
   onStop: () => void;
+  /** Controls only, to sit in another bar (the Studio editor's header) instead of in a bar of their own. */
+  inline?: boolean;
 }
 
-export function Toolbar({ onRun, onStop }: Props) {
+export function Toolbar({ onRun, onStop, inline = false }: Props) {
   const t = useT();
   const mac = useIsMac();
   const { nodes, executionMode, isRunning, setExecutionMode, undo, redo, canUndo, canRedo } = useCanvasStore();
@@ -39,9 +41,8 @@ export function Toolbar({ onRun, onStop }: Props) {
   const undoCaps = chordCaps("Mod+Z", mac).join(" ");
   const redoCaps = chordCaps("Mod+Shift+Z", mac).join(" ");
 
-  return (
-    <section aria-label={t("studio.toolbar.controls")} className="flex-none border-b border-line bg-sub-100">
-      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className="flex min-h-control-lg flex-wrap items-center gap-2 px-2 py-1">
+  const controls = (
+      <div role="toolbar" aria-label={t("studio.toolbar.runHistory")} className={inline ? "flex flex-none items-center gap-2" : "flex min-h-control-lg flex-wrap items-center gap-2 px-2 py-1"}>
         {isRunning ? (
           <Button onClick={onStop} icon={<Square size={10} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.stop")}
@@ -66,7 +67,7 @@ export function Toolbar({ onRun, onStop }: Props) {
           </>
         )}
 
-        {!runnable && !isRunning && <span id="run-reason" className="t-meta text-ink-mute">{t("studio.toolbar.addNode")}</span>}
+        {!runnable && !isRunning && <span id="run-reason" className={inline ? "t-meta text-ink-mute max-md:hidden" : "t-meta text-ink-mute"}>{t("studio.toolbar.addNode")}</span>}
 
         {showHistory && (
           <>
@@ -75,6 +76,11 @@ export function Toolbar({ onRun, onStop }: Props) {
           </>
         )}
       </div>
+  );
+  if (inline) return controls;
+  return (
+    <section aria-label={t("studio.toolbar.controls")} className="flex-none border-b border-line bg-sub-100">
+      {controls}
     </section>
   );
 }

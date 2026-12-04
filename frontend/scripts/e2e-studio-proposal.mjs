@@ -73,7 +73,7 @@ for (const theme of ["dark", "light"]) {
     await page.getByRole("button", { name: "Studio", exact: true }).first().click();
     await leavePeek(page);
     await page.getByRole("textbox", { name: /Describe the harness/ }).fill("Research a topic then check the brief");
-    await page.getByRole("button", { name: "Draft with Nilo" }).click();
+    await page.getByRole("button", { name: "Ask Nilo" }).click();
 
     // 1. Pending: ghosts on the canvas, history untouched, focus on Apply.
     const card = page.getByRole("region", { name: "Proposed changes" });

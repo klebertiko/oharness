@@ -60,7 +60,7 @@ const screens = [
     id: "studio-editor",
     nav: "Studio",
     act: async (page) => {
-      await page.getByRole("button", { name: /new harness/i }).first().click();
+      await page.getByRole("button", { name: /start blank/i }).first().click();
       await page.getByRole("heading", { level: 1 }).first().waitFor();
     },
   },

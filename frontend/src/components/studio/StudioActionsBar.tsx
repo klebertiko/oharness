@@ -15,6 +15,7 @@ import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { Badge, Button, Notice } from "@/components/ui";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { Toolbar } from "@/components/toolbar/Toolbar";
 import { useT } from "@/i18n/store";
 import { cn } from "@/lib/utils";
 import { openStudioExample, useStudioInChat } from "@/lib/studio";
@@ -28,7 +29,10 @@ const Label = ({ children, at }: { children: ReactNode; at: "3xl" | "6xl" }) => 
   <span className={at === "3xl" ? "@max-3xl:sr-only" : "@max-6xl:sr-only"}>{children}</span>
 );
 
-export function StudioActionsBar() {
+const noop = () => {};
+
+/** One header for the editor: back, run and history, where the draft stands, then save and the file menu. */
+export function StudioActionsBar({ onRun = noop, onStop = noop }: { onRun?: () => void; onStop?: () => void } = {}) {
   const t = useT();
   const { harnessMeta, nodes, isRunning } = useCanvasStore();
   const bundleId = useHarnessSessionStore((s) => s.activeBundle?.manifest?.id);
@@ -125,6 +129,7 @@ export function StudioActionsBar() {
         <Button variant="ghost" onClick={() => setStudioView("overview")} title={t("studio.bar.back")} icon={<ArrowLeft size={14} aria-hidden />}>
           <Label at="3xl">{t("studio.bar.back")}</Label>
         </Button>
+        <Toolbar inline onRun={onRun} onStop={onStop} />
         <div className="min-w-0 flex-1">
           {/* The name lives in the title bar, where it is edited; the heading stays for assistive tech. */}
           <h1 className="sr-only">{harnessMeta.name}</h1>

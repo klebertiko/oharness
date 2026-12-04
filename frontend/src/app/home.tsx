@@ -32,7 +32,6 @@ import { READING_WIDTH } from "@/components/shell/frame";
 import { currentPath, parsePath } from "@/components/shell/routes";
 import { apiUrl } from "@/lib/apiBase";
 
-import { Toolbar } from "@/components/toolbar/Toolbar";
 import { StudioSidePanel } from "@/components/studio-nilo/StudioSidePanel";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { HarnessCanvas } from "@/components/canvas/HarnessCanvas";
@@ -319,7 +318,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
 
   const studioStage = studioView === "overview" ? <StudioOverview /> : (
     <div className="flex h-full min-h-0 flex-col">
-      <StudioActionsBar />
+      <StudioActionsBar onRun={actions.run} onStop={actions.stop} />
       <div className="relative min-h-0 flex-1">
         <HarnessCanvas onNodeClick={(id) => setSelectedNode(id)} />
         {nodes.length === 0 && (
@@ -381,14 +380,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
         selectedId={selectedNodeId}
         backendOk={backendOk}
         immersive={isStudio && studioView === "overview"}
-        toolbar={
-          isStudio && studioView === "editor" ? (
-            <Toolbar
-              onRun={actions.run}
-              onStop={actions.stop}
-            />
-          ) : null
-        }
+        toolbar={null}
         left={null}
         breadcrumb={breadcrumb}
         stage={stage}

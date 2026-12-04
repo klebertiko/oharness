@@ -11,27 +11,19 @@ describe("EmptyCanvasCard", () => {
   it("is the editor's one primary while the Nilo panel is closed, and asks Nilo", async () => {
     const p = props();
     render(<EmptyCanvasCard niloPanelOpen={false} {...p} />);
-    const ask = screen.getByRole("button", { name: "Build with Nilo" });
+    const ask = screen.getByRole("button", { name: "Ask Nilo" });
     expect(ask.className).toMatch(/bg-signal-fill/);
     await userEvent.setup().click(ask);
     expect(p.onAskNilo).toHaveBeenCalledOnce();
   });
 
-  it("steps down to a plain button once the panel is open, and only focuses the composer", async () => {
+  it("leaves asking Nilo to the open panel: no second button, and the body points at the panel", () => {
     const p = props();
-    render(
-      <>
-        <textarea id="nilo-composer" aria-label="composer" />
-        <EmptyCanvasCard niloPanelOpen {...p} />
-      </>,
-    );
-    const ask = screen.getByRole("button", { name: "Build with Nilo" });
-    expect(ask.className).not.toMatch(/bg-signal-fill/);
-    await userEvent.setup().click(ask);
-    expect(p.onAskNilo).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(screen.getByLabelText("composer"));
+    render(<EmptyCanvasCard niloPanelOpen {...p} />);
+    expect(screen.queryByRole("button", { name: "Ask Nilo" })).toBeNull();
+    expect(screen.getByText(/in the Nilo panel/)).toBeTruthy();
+    expect(document.body.innerHTML).not.toMatch(/bg-signal-fill/);
   });
-
   it("offers the other two steps as plain buttons in both states, with no file extension in the words", async () => {
     const p = props();
     render(<EmptyCanvasCard niloPanelOpen={false} {...p} />);

@@ -14,8 +14,8 @@ import { useT } from "@/i18n/store";
  * opens the same picker the chat composer has, so a provider is chosen and
  * fixed in one place everywhere. With none ready, the line is a notice at the top
  * of the panel: connect one (the person chooses which, on the Providers screen)
- * or confirm the honest offline draft with a switch. The composer's button is
- * always "send"; it waits for one of the two.
+ * or confirm the honest offline draft with a switch. Connect is the panel's one
+ * primary until then; the composer's "send" waits, plainly disabled, for one of the two.
  */
 export function ProviderLine({ offline, onToggleOffline, disabled }: { offline: boolean; onToggleOffline: () => void; disabled: boolean }) {
   const { provider } = useAssistProvider();
@@ -38,7 +38,7 @@ export function ProviderLine({ offline, onToggleOffline, disabled }: { offline: 
           {offline && <span className="text-ink-mute"> · {t("nilo.offlineNote")}</span>}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setSection("providers")}>
+          <Button variant={offline ? "secondary" : "primary"} size="sm" onClick={() => setSection("providers")}>
             {t("nilo.connectAction")}
           </Button>
         <Button variant={offline ? "secondary" : "ghost"} size="sm" aria-pressed={offline} disabled={disabled} onClick={onToggleOffline}>

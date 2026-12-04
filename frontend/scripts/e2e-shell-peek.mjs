@@ -59,8 +59,8 @@ page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(base, { waitUntil: "networkidle" });
 await page.getByRole("button", { name: "Studio", exact: true }).first().click();
 await leavePeek(page);
-await page.getByRole("button", { name: "New harness" }).first().click();
-await page.getByRole("button", { name: "Build with Nilo" }).first().click();
+await page.getByRole("button", { name: "Start blank" }).first().click();
+await page.getByRole("button", { name: "Ask Nilo" }).first().click();
 await page.locator("#oh-dock").waitFor();
 await page.waitForFunction(() => Math.round(document.getElementById("oh-sidebar")?.getBoundingClientRect().width ?? 0) === 336);
 

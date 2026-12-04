@@ -26,14 +26,14 @@ it("on Studio the list is harnesses, not sessions", () => {
   useShellStore.setState({ section: "studio" });
   render(<DestinationList />);
   expect(screen.getByRole("heading", { name: "Harnesses" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "New harness" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start blank" })).toBeTruthy();
   expect(screen.queryByText(/sess/i)).toBeNull();
 });
 
-it("keeps New harness plain: Studio's one primary lives in the stage", () => {
+it("keeps Start blank plain: Studio's one primary lives in the stage", () => {
   useShellStore.setState({ section: "studio" });
   render(<DestinationList />);
-  expect(screen.getByRole("button", { name: "New harness" }).className).not.toContain("bg-signal");
+  expect(screen.getByRole("button", { name: "Start blank" }).className).not.toContain("bg-signal");
 });
 
 it("lists the harness open in the editor, selected, even before it is saved", () => {

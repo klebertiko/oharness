@@ -115,7 +115,7 @@ it("exposes new/import actions", async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Open file" }));
   expect(useShellStore.getState().libraryOpen).toBe(true);
-  await user.click(screen.getByRole("button", { name: "New harness" }));
+  await user.click(screen.getByRole("button", { name: "Start blank" }));
   await waitFor(() => expect(newStudioHarness).toHaveBeenCalledOnce());
 });
 
@@ -124,7 +124,7 @@ it("keeps an active run available to inspect while blocking replacement starters
   useCanvasStore.setState({ isRunning: true, harnessMeta: { id: "h1", name: "Triage loop", description: "" } });
   render(<StudioOverview />);
   await screen.findByRole("heading", { name: "Triage loop" });
-  for (const name of ["New harness", "Open file", "Open harness: Agent + review", "Open harness: Agile Harness", "Delete Triage loop"]) {
+  for (const name of ["Start blank", "Open file", "Open harness: Agent + review", "Open harness: Agile Harness", "Delete Triage loop"]) {
     expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
   }
   expect((screen.getByRole("button", { name: /Continue editing/ }) as HTMLButtonElement).disabled).toBe(false);
@@ -157,11 +157,11 @@ it("Escape cancels a delete confirmation and returns focus to the row", async ()
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Delete Triage loop"));
 });
 
-it("with Nilo off, the hero offers New harness as the primary start and renders no composer", async () => {
+it("with Nilo off, the hero offers Start blank as the primary start and renders no composer", async () => {
   render(<StudioOverview />);
   expect(screen.queryByRole("textbox", { name: /Describe the harness/ })).toBeNull();
-  expect(screen.queryByRole("button", { name: /Draft with Nilo/ })).toBeNull();
-  expect(screen.getByRole("button", { name: "New harness" }).className).toMatch(/bg-signal/);
+  expect(screen.queryByRole("button", { name: /Ask Nilo/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Start blank" }).className).toMatch(/bg-signal/);
   expect(screen.getByRole("button", { name: "Open file" })).toBeTruthy();
 });
 
@@ -171,14 +171,18 @@ it("with Nilo on, the composer hands the description to the Nilo entry point", a
   render(<StudioOverview />);
   const user = userEvent.setup();
   const box = screen.getByRole("textbox", { name: /Describe the harness/ });
-  const send = screen.getByRole("button", { name: "Draft with Nilo" }) as HTMLButtonElement;
-  expect(send.disabled).toBe(true);
+  const send = screen.getByRole("button", { name: "Ask Nilo" }) as HTMLButtonElement;
+  // Empty, it is not greyed out: it sends the person to the field instead of failing silently.
+  expect(send.disabled).toBe(false);
+  await user.click(send);
+  expect(document.activeElement).toBe(box);
+  expect(startStudioNiloFromOverview).not.toHaveBeenCalled();
   await user.type(box, "  Research, write, then review  ");
   expect(send.disabled).toBe(false);
   await user.click(send);
   await waitFor(() => expect(startStudioNiloFromOverview).toHaveBeenCalledWith("Research, write, then review"));
-  // Where the list is folded away, the stage carries "New harness" as a secondary control.
-  expect(screen.getByRole("button", { name: "New harness" }).className).not.toMatch(/bg-signal/);
+  // Where the list is folded away, the stage carries "Start blank" as a secondary control.
+  expect(screen.getByRole("button", { name: "Start blank" }).className).not.toMatch(/bg-signal/);
 });
 
 it("with Nilo on, Ctrl+Enter submits and an unavailable Nilo is reported, keeping the text", async () => {
@@ -198,7 +202,7 @@ it("with Nilo on, drafting is blocked while a run is in progress", async () => {
   useCanvasStore.setState({ isRunning: true });
   render(<StudioOverview />);
   await userEvent.setup().type(screen.getByRole("textbox", { name: /Describe the harness/ }), "anything");
-  expect((screen.getByRole("button", { name: "Draft with Nilo" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "Ask Nilo" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("shows a loading line until the harness list arrives", async () => {
@@ -288,12 +292,12 @@ it("saved harnesses and starting points each sit in a named scroll rail, and cla
   expect(screen.getByRole("group", { name: "Starting points" }).className).toContain("oh-rail");
   expect(screen.getByText(long).getAttribute("title")).toBe(long);
 });
-it("with the destination list on screen, the stage does not repeat New harness", async () => {
+it("with the destination list on screen, the stage does not repeat Start blank", async () => {
   flags.studioNilo = true;
   render(<ListColumnProvider value={true}><StudioOverview /></ListColumnProvider>);
-  expect(screen.queryByRole("button", { name: "New harness" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start blank" })).toBeNull();
   expect(screen.getByRole("button", { name: "Open file" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Draft with Nilo" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Ask Nilo" })).toBeTruthy();
 });
 
 it("the ideas under the composer fill the field with a full request", async () => {
@@ -302,4 +306,13 @@ it("the ideas under the composer fill the field with a full request", async () =
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Research and review" }));
   expect((screen.getByRole("textbox", { name: /Describe the harness/ }) as HTMLTextAreaElement).value).toBe("Build a research → writing → review workflow");
+});
+
+it("keeps the helper text on the stage at a readable weight in both themes", () => {
+  flags.studioNilo = true;
+  render(<StudioOverview />);
+  for (const text of ["Ideas", /to ask/]) {
+    const el = screen.getByText(text);
+    expect(el.className, String(text)).toMatch(/text-ink-dim/);
+  }
 });

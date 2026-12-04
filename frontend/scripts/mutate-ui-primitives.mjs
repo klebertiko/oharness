@@ -32,6 +32,8 @@ const mutants = [
   ["Tooltip ignores Escape", "Tooltip.tsx", "<TooltipPrimitive.Content", "<TooltipPrimitive.Content onEscapeKeyDown={(event) => event.preventDefault()}"],
   ["Toast leaves while focused", "Toast.tsx", "onFocus={() => hold(item.id)}", "onFocus={() => {}}"],
   ["Dialog drops focus on close", "Dialog.tsx", "              el.focus();", "              void el;"],
+  ["a disabled primary fades instead of turning grey", "Button.tsx", "disabled:border-line disabled:bg-sub-300 disabled:text-ink-mute disabled:hover:bg-sub-300", "disabled:opacity-45"],
+  ["a disabled secondary loses its muted ink", "Button.tsx", "disabled:border-line disabled:text-ink-mute disabled:hover:bg-sub-200", "disabled:opacity-45"],
   ["ErrorState keeps saying Copied", "ErrorState.tsx", "setTimeout(() => setCopied(false), COPIED_HOLD)", "setTimeout(() => {}, COPIED_HOLD)"],
 ];
 

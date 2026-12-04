@@ -42,6 +42,17 @@ describe("Studio copy in pt-BR", () => {
     expect(en["nilo.composerPlaceholder"]).toBe("Describe what this harness should do…");
   });
 
+  it("uses one verb to start with Nilo, and names the blank start for what it is", () => {
+    const own = keys.filter((k) => /^studio\./.test(k));
+    for (const k of own) expect(ptBR[k], k).not.toMatch(/Montar com o Nilo|Perguntar ao Nilo|Novo harness/);
+    for (const k of own) expect(en[k], k).not.toMatch(/Build with Nilo|Draft with Nilo|New harness/);
+    expect(ptBR["studio.ov.draftWithNilo"]).toBe("Pedir ao Nilo");
+    expect(ptBR["studio.empty.askNilo"]).toBe("Pedir ao Nilo");
+    expect(ptBR["studio.bar.askNilo"]).toBe("Pedir ao Nilo");
+    expect(ptBR["studio.ov.newHarness"]).toBe("Começar em branco");
+    expect(ptBR["studio.ov.blankHint"]).toMatch(/sem o Nilo/);
+  });
+
   it("keeps the file extension out of what the Studio shows", () => {
     expect(ptBR["studio.ov.openOhm"]).toBe("Abrir arquivo");
     expect(ptBR["studio.empty.open"]).toBe("Abrir arquivo");

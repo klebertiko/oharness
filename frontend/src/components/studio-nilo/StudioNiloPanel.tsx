@@ -181,7 +181,7 @@ export function StudioNiloPanel() {
           />
           <div className="mt-2 flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
             <span className="t-meta min-w-0 flex-1 basis-full text-ink-mute">{draft.length > COUNTER_FROM ? `${draft.length} / ${MAX_PROMPT}` : canSend ? t("nilo.hint") : t("nilo.needConnection")}</span>
-            <Button variant="primary" disabled={blocked || !canSend || draft.trim() === ""} onClick={() => submit(draft)}>
+            <Button variant={canSend ? "primary" : "secondary"} disabled={blocked || !canSend || draft.trim() === ""} onClick={() => submit(draft)}>
               {t("nilo.send")}
             </Button>
           </div>

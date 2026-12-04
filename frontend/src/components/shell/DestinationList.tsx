@@ -72,17 +72,21 @@ function StudioList() {
     <ListShell
       title={t("shell.studio.listTitle")}
       action={
-        <Button
-          size="md"
-          icon={<Plus size={16} aria-hidden />}
-          className="w-full justify-start"
-          onClick={() => {
-            newStudioHarness();
-            setStudioView("editor");
-          }}
-        >
-          {t("studio.ov.newHarness")}
-        </Button>
+        <div className="flex flex-col gap-0.5">
+          <Button
+            variant="ghost"
+            size="md"
+            icon={<Plus size={16} aria-hidden />}
+            className="w-full justify-start"
+            onClick={() => {
+              newStudioHarness();
+              setStudioView("editor");
+            }}
+          >
+            {t("studio.ov.newHarness")}
+          </Button>
+          <p className="px-2 text-meta text-ink-dim">{t("studio.ov.blankHint")}</p>
+        </div>
       }
     >
       {items.length === 0 && !showCurrent ? (

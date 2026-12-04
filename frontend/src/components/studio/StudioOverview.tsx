@@ -127,6 +127,11 @@ export function StudioOverview() {
   const canDraft = description.length > 0 && !drafting && !isRunning && !loading;
   const draftWithStudioNilo = async (e?: FormEvent) => {
     e?.preventDefault();
+    // An empty field is not an error: the button stays a button, and sends the person to the field.
+    if (description.length === 0 && !drafting && !isRunning && !loading) {
+      promptRef.current?.focus();
+      return;
+    }
     if (!canDraft) return;
     setStudioNiloError("");
     setDrafting(true);
@@ -147,11 +152,11 @@ export function StudioOverview() {
 
   const startDisabled = loading || isRunning;
   const newHarness = (
-    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "secondary" : "primary"} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
+    <Button size="lg" variant={STUDIO_NILO_ENABLED ? "ghost" : "primary"} title={STUDIO_NILO_ENABLED ? t("studio.ov.blankHint") : undefined} onClick={() => void startFresh(newStudioHarness)} disabled={startDisabled} icon={<Plus size={14} aria-hidden />}>
       {t("studio.ov.newHarness")}
     </Button>
   );
-  // The destination list already offers "New harness" whenever it is on screen; the stage only
+  // The destination list already offers "Start blank" whenever it is on screen; the stage only
   // carries it where the list is folded away (a narrow window), so there is one way to start, not two.
   const newHarnessHere = listInShell ? null : newHarness;
   const openOhm = (
@@ -185,15 +190,15 @@ export function StudioOverview() {
               <div className="flex flex-wrap items-center gap-2 px-2.5 pb-2.5 pt-1">
                 <div className="flex flex-wrap gap-2">{newHarnessHere}{openOhm}</div>
                 <div className="ml-auto flex items-center gap-3">
-                  <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden"><KbdChord caps={chordCaps("Mod+Enter", mac)} /> {t("studio.ov.toDraft")}</span>
-                  <Button type="submit" size="lg" variant="primary" disabled={!canDraft} loading={drafting} title={!canDraft && !drafting ? t("studio.ov.describeFirst") : undefined} icon={<ArrowRight size={14} aria-hidden />}>
+                  <span className="flex items-center gap-1.5 text-meta text-ink-dim max-sm:hidden"><KbdChord caps={chordCaps("Mod+Enter", mac)} /> {t("studio.ov.toDraft")}</span>
+                  <Button type="submit" size="lg" variant="primary" disabled={drafting || isRunning || loading} loading={drafting} title={description.length === 0 && !drafting ? t("studio.ov.describeFirst") : undefined} icon={<ArrowRight size={14} aria-hidden />}>
                     {drafting ? t("studio.ov.drafting") : t("studio.ov.draftWithNilo")}
                   </Button>
                 </div>
               </div>
             </form>
             <div role="group" aria-label={t("studio.ov.ideas")} className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="t-meta text-ink-mute">{t("studio.ov.ideas")}</span>
+              <span className="t-meta text-ink-dim">{t("studio.ov.ideas")}</span>
               {IDEAS.map(([label, text]) => (
                 <Button key={label} size="sm" disabled={startDisabled} onClick={() => { setPrompt(t(text)); promptRef.current?.focus(); }}>
                   {t(label)}

@@ -75,7 +75,7 @@ it("groups every file action in one File menu and keeps Save beside it", async (
   }
   // Creating a harness has one home, the destination list; the bar does not repeat it.
   expect(screen.queryByRole("button", { name: "New" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "New harness" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start blank" })).toBeNull();
 });
 
 it("has no primary action: Save is plain, and an empty canvas does not repeat Ask Nilo", () => {
@@ -157,4 +157,13 @@ it("Save runs the explicit save", async () => {
   render(<StudioActionsBar />);
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(docs.saveHarnessNow).toHaveBeenCalled();
+});
+
+it("carries the run controls in the same bar, so the editor has one row of chrome", () => {
+  setDraft("h1");
+  render(<StudioActionsBar />);
+  const controls = screen.getByRole("toolbar", { name: "Run and history" });
+  expect(controls.closest("section")).toBeNull();
+  expect(controls.parentElement?.contains(screen.getByRole("button", { name: "Save" }))).toBe(true);
+  expect(screen.getByRole("button", { name: /^Run/ })).toBeTruthy();
 });

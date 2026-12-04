@@ -107,9 +107,11 @@ describe("StudioNiloPanel with no provider", () => {
     const user = userEvent.setup();
     renderPanel();
     expect(screen.getByText("No connection")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
+    // Connect is the panel's one primary until a path exists; Send is plainly off, not a faded primary.
+    expect(screen.getByRole("button", { name: "Connect" }).className).toMatch(/bg-signal-fill/);
     const send = screen.getByRole("button", { name: "Send" }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
+    expect(send.className).not.toMatch(/(^|\s)bg-signal-fill/);
     expect(screen.getByText("Connect a provider or use without one to send.")).toBeTruthy();
     await user.type(composer(), "add a reviewer{Enter}");
     expect(mockPlan).not.toHaveBeenCalled();
@@ -157,6 +159,7 @@ describe("StudioNiloPanel with no provider", () => {
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     await user.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Connect" }).className).not.toMatch(/(^|\s)bg-signal-fill/);
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(true);
     await user.type(composer(), "write something");
     expect((screen.getByRole("button", { name: "Send" }) as HTMLButtonElement).disabled).toBe(false);

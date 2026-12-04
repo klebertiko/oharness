@@ -59,7 +59,7 @@ describe("Sidebar sessions", () => {
     render(<Sidebar variant="open" />);
     expect(screen.queryByRole("button", { name: "New session" })).toBeNull();
     // Studio's own primary is the composer or the editor's empty card, so the list's button stays plain.
-    expect(screen.getByRole("button", { name: "New harness" }).className).not.toContain("bg-signal");
+    expect(screen.getByRole("button", { name: "Start blank" }).className).not.toContain("bg-signal");
   });
 
   it("shows the list alone for the hover peek, without a second strip", () => {
