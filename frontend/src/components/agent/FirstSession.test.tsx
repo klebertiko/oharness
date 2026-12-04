@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { useShellStore } from "@/components/shell/shellStore";
-import { useLocaleStore } from "@/i18n/store";
-import { FirstSession } from "./FirstSession";
+import { tr, useLocaleStore } from "@/i18n/store";
+import { useChatProviderStore } from "@/store/chatProviderStore";
+import { nextStep } from "@/components/providers/nextStep";
+import { connectionStateWord, FirstSession } from "./FirstSession";
 
 const ready: Connection = {
   id: "local", provider: "ollama", label: "Local test", residence: "local",
@@ -242,5 +244,98 @@ describe("FirstSession", () => {
     expect(screen.getByText("Key needed")).toBeTruthy();
     expect(screen.queryByText("Anthropic")).toBeNull();
     expect(filled()).toHaveLength(1);
+  });
+});
+
+const claudeMissing: Connection = {
+  ...claudeOff,
+  id: "anthropic-missing",
+  enabled: true,
+  health: "setup",
+  detail: "Anthropic CLI not found on PATH.",
+  cliState: "not-installed",
+};
+const ollamaNoModel: Connection = { ...ready, id: "ollama-nomodel", defaultModel: "" };
+
+describe("connection state words", () => {
+  const word = (c: Connection) => connectionStateWord(c, nextStep(c), (key) => tr(key));
+
+  it("says each state in pt-BR, one distinct word per state", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    expect(word(claudeLogin)).toBe("Falta login");
+    expect(word(openrouterNeedsKey)).toBe("Falta chave");
+    expect(word(claudeMissing)).toBe("Falta instalar");
+    expect(word(ollamaNoModel)).toBe("Falta modelo");
+    expect(word(off)).toBe("Desligada");
+    expect(word(ready)).toBe("Pronta");
+  });
+
+  it("says the same states in English", () => {
+    expect(word(claudeLogin)).toBe("Sign-in needed");
+    expect(word(openrouterNeedsKey)).toBe("Key needed");
+    expect(word(claudeMissing)).toBe("Install needed");
+    expect(word(ollamaNoModel)).toBe("Model needed");
+    expect(word(off)).toBe("Off");
+    expect(word(ready)).toBe("Ready");
+  });
+
+  it("shows the sign-in word on the listed connection in pt-BR", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    useProviderStore.setState({ connections: [off, claudeLogin, openrouterNeedsKey], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com uma assinatura" }));
+    expect(screen.getByText("Falta login")).toBeTruthy();
+    expect(screen.queryByText("Sign-in needed")).toBeNull();
+  });
+});
+
+describe("focus in the setup flow", () => {
+  beforeEach(() => {
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+  });
+
+  it("moves focus to the way back when a way in is chosen, and back to the choice on return", () => {
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with a subscription" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Choose another way" }));
+    fireEvent.click(screen.getByRole("button", { name: "Choose another way" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Sign in with a subscription" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste a key" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Choose another way" }));
+  });
+
+  it("does not steal focus on the first render", () => {
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("what removing or turning off the chosen connection did", () => {
+  afterEach(() => useChatProviderStore.setState({ chosenId: null }));
+
+  it("says a turned-off choice cannot answer, naming it", () => {
+    useChatProviderStore.setState({ chosenId: "local" });
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toBe("Local test is off, so Nilo cannot answer through it. Turn it on again or pick another connection.");
+  });
+
+  it("says a removed choice no longer exists, in pt-BR", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    useChatProviderStore.setState({ chosenId: "sumiu" });
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toBe("A conexão que você tinha escolhido não existe mais. Escolha outra na lista de Conexões.");
+  });
+
+  it("says nothing without a choice, and nothing while the choice is merely not ready yet", () => {
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.queryByRole("status")).toBeNull();
+    cleanup();
+    useChatProviderStore.setState({ chosenId: "ollama-serve" });
+    useProviderStore.setState({ connections: [ollamaServe], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

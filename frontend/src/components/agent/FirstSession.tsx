@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Code2, ListChecks, Search } from "lucide-react";
 import { Nilo } from "@/components/brand/Nilo";
 import { Button } from "@/components/ui";
@@ -11,6 +11,7 @@ import { isChatCapable, providerFault, providerReadiness } from "@/components/ag
 import { specOf, useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useChatSetupRequestStore } from "@/store/chatSetupStore";
+import { useChatProviderStore } from "@/store/chatProviderStore";
 import type { MessageKey } from "@/i18n/translate";
 import type { ProviderId } from "@/components/providers/catalog";
 
@@ -108,11 +109,27 @@ export function FirstSession({
   const hydrate = useProviderStore((s) => s.hydrate);
   const goProviders = () => useShellStore.getState().setSection("providers");
   const requestSetup = useChatSetupRequestStore((s) => s.requestSetup);
+  const chosenId = useChatProviderStore((s) => s.chosenId);
   const [path, setPath] = useState<Path | null>(null);
+  // Choosing a way in (or going back) replaces the button that had focus; the focus moves on with the flow.
+  const chooseRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<"back" | "choose" | null>(null);
+  const goPath = (next: Path | null) => {
+    focusNext.current = next ? "back" : "choose";
+    setPath(next);
+  };
 
   useEffect(() => {
     if (loadState === "ready") void detectClis();
   }, [loadState, detectClis]);
+
+  useEffect(() => {
+    const target = focusNext.current;
+    focusNext.current = null;
+    if (target === "back") backRef.current?.focus();
+    else if (target === "choose") chooseRef.current?.focus();
+  }, [path]);
 
   if (loadState === "loading" || loadState === "idle") {
     return <StageFrame title={t("onboard.loading")} />;
@@ -172,6 +189,10 @@ export function FirstSession({
     goProviders();
   };
 
+  // What turning off or removing the chosen connection did to the chat: it can no longer answer.
+  const chosen = chosenId ? connections.find((c) => c.id === chosenId) : null;
+  const effect = !chosenId ? null : !chosen ? t("onboard.effectGone") : !chosen.enabled ? t("onboard.effectOff", { name: chosen.label }) : null;
+
   const nearReady = Boolean(localOllama && nextStep(localOllama));
   const lead = path
     ? t("onboard.setupLead")
@@ -183,6 +204,11 @@ export function FirstSession({
 
   return (
     <StageFrame title={t("onboard.setupTitle")} lead={lead}>
+      {effect && (
+        <p role="status" className="mb-4 text-body text-ink-dim">
+          {effect}
+        </p>
+      )}
       {!path && nearReady && localOllama && (
         <div className="mb-6">
           <SetupCard
@@ -203,17 +229,18 @@ export function FirstSession({
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Button
+              ref={chooseRef}
               variant={nearReady ? "secondary" : "primary"}
               size={nearReady ? "md" : "lg"}
               className={nearReady ? `${SECONDARY} justify-center` : "justify-center"}
-              onClick={() => setPath("subscription")}
+              onClick={() => goPath("subscription")}
             >
               {t("onboard.pathSubscription")}
             </Button>
             <Button
               size={nearReady ? "md" : "lg"}
               className={`${SECONDARY} justify-center`}
-              onClick={() => setPath("api-key")}
+              onClick={() => goPath("api-key")}
             >
               {t("onboard.pathApiKey")}
             </Button>
@@ -222,7 +249,7 @@ export function FirstSession({
       )}
       {path && (
         <div className="mb-4">
-          <Button variant="ghost" onClick={() => setPath(null)}>{t("onboard.pathBack")}</Button>
+          <Button ref={backRef} variant="ghost" onClick={() => goPath(null)}>{t("onboard.pathBack")}</Button>
         </div>
       )}
       {path && (

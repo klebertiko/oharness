@@ -79,13 +79,13 @@ export function ChatProviderPicker({
     };
     const usable = rest.filter((r) => r.ready || r.id === chosenId || pickable(r.id));
     if (chosenId && !usable.some((r) => r.id === chosenId)) {
-      usable.push({ id: chosenId, label: "Unavailable provider", detail: "Connection no longer available", ready: false, tone: "unconfigured" });
+      usable.push({ id: chosenId, label: t("chat.provider.unavailable"), detail: t("chat.provider.gone"), ready: false, tone: "unconfigured" });
     }
     return {
       rows: [auto, ...usable],
       needSetup: rest.filter((r) => !r.ready && !pickable(r.id)).length,
     };
-  }, [connections, chosenId]);
+  }, [connections, chosenId, t]);
   // Connections that cannot answer yet, nearest to ready first (at most three are shown), each with its one action.
   const needsAction = useMemo(
     () =>
@@ -125,8 +125,8 @@ export function ChatProviderPicker({
   // Auto that resolves to nothing has no status of its own to add.
   const unresolvedAuto = !chosenId && !provider;
   // `{connection} · {model}`; Auto names where it lands: `Auto → {connection} · {model}`.
-  const named = connection ? connection.label + " · " + (model ?? status) : "Unavailable provider";
-  const label = chosenId ? named : provider ? "Auto → " + named : "Auto · No available provider";
+  const named = connection ? connection.label + " · " + (model ?? status) : t("chat.provider.unavailable");
+  const label = chosenId ? named : provider ? "Auto → " + named : t("chat.provider.autoNone");
   const statusLine = unresolvedAuto
     ? label
     : label + (model ? " · " + status : "") + (pinned ? " · this conversation only" : "") + (lastChecked ? " · " + lastChecked : "");

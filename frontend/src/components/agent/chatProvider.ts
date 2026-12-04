@@ -240,7 +240,7 @@ export function chatProviderOptions(connections: Connection[]) {
     {
       id: null as string | null,
       label: "Auto",
-      detail: auto ? "Uses " + auto.label + " · " + chatProviderStatus(auto) : "No available provider",
+      detail: auto ? "Uses " + auto.label + " · " + chatProviderStatus(auto) : tr("chat.provider.none"),
       ready: Boolean(auto),
       tone: auto ? rowTone(auto) : ("unconfigured" as ChatProviderTone),
     },
