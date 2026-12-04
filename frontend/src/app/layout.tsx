@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script src="/theme-init.js" />
         {/* biome-ignore lint/performance/noSyncScripts: language and frame width must be known before first paint */}
         <script src="/shell-init.js" />
-        <style>{`html[data-resizing] .oh-side, html[data-resizing] .oh-dock-col { transition: none !important; } .oh-peek { display: none; pointer-events: none; } .oh-peek-host:hover > .oh-peek, .oh-peek-host:has(:focus-visible) > .oh-peek { display: flex; pointer-events: auto; }`}</style>
+        <style>{`html[data-resizing] .oh-side, html[data-resizing] .oh-dock-col { transition: none !important; } .oh-peek { display: none; pointer-events: none; } .oh-peek-host[data-open] > .oh-peek { display: flex; pointer-events: auto; }`}</style>
       </head>
       <body>{children}</body>
     </html>

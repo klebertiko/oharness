@@ -25,6 +25,7 @@ import {
   showsPeek,
   type SidebarMode,
 } from "./frame";
+import { usePeek } from "./usePeek";
 import { DockHost } from "@/components/dock/DockHost";
 import { useModeStore } from "@/store/modeStore";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -131,6 +132,7 @@ export function AppShell({
   const flow = folded ? SIDEBAR_RAIL : openFlow;
   const drawer = ready && showsDrawer(viewport);
   const peekable = ready && (showsPeek(sidebar, viewport) || folded);
+  const peek = usePeek(peekable);
   const dock = dockBox(viewport, flow ?? SIDEBAR_OPEN, wantsDock, dockWidth);
   // An empty dock must not cover the stage. A column can sit beside it; a sheet only when it has content.
   const showDock = dock.kind === "column" || (dock.kind === "overlay" && Boolean(right));
@@ -259,6 +261,7 @@ export function AppShell({
           <div
             className="oh-peek-host relative h-full flex-none"
             style={{ width: flow === null ? "var(--oh-side-w, 336px)" : flow }}
+            {...peek.hostProps}
           >
             <div
               id="oh-sidebar"

@@ -17,4 +17,6 @@ export async function leavePeek(page) {
   const box = await page.locator("#oh-main").boundingBox();
   if (!box || box.width < 16 || box.height < 16) return;
   await page.mouse.move(box.x + box.width - 8, box.y + 8);
+  const peek = page.locator(".oh-peek");
+  if (await peek.count()) await peek.waitFor({ state: "hidden" });
 }

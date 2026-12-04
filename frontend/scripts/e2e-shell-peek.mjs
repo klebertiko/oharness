@@ -80,6 +80,30 @@ const hit = await page.evaluate(() => {
 assert.equal(hit, true, "a click at x≈200 must hit #oh-main, not the peek");
 await page.mouse.click(200, 200);
 
+// Tab from the last strip icon must enter the peek; Esc must close it and return focus.
+// Do not call main.focus(): that would hide a focus-trap regression.
+const settings = page.locator("#oh-sidebar").getByRole("button", { name: /^(Settings|Ajustes)$/ });
+const providers = page.locator("#oh-sidebar").getByRole("button", { name: "Providers", exact: true });
+await providers.focus();
+await page.keyboard.press("Tab");
+assert.equal(await settings.evaluate((el) => el === document.activeElement), true, "Tab from Providers lands on Settings");
+await page.keyboard.press("Tab");
+const tabbed = await page.evaluate(() => {
+  const el = document.activeElement;
+  const host = el?.closest(".oh-peek");
+  return { inPeek: Boolean(host), visible: host ? getComputedStyle(host).display !== "none" : false };
+});
+assert.equal(tabbed.inPeek, true, "Tab from Settings lands on a control inside .oh-peek");
+assert.equal(tabbed.visible, true, "peek stays visible after Tab into it");
+await page.keyboard.press("Escape");
+await peek.waitFor({ state: "hidden" });
+const afterEsc = await page.evaluate(() => {
+  const el = document.activeElement;
+  return { inStrip: Boolean(el?.closest("#oh-sidebar")), inPeek: Boolean(el?.closest(".oh-peek")) };
+});
+assert.equal(afterEsc.inStrip, true, "Esc returns focus to the icon strip");
+assert.equal(afterEsc.inPeek, false, "Esc must not leave focus in the peek");
+
 await page.locator(".oh-peek-host").hover();
 await peek.waitFor({ state: "visible" });
 const events = await peek.evaluate((el) => getComputedStyle(el).pointerEvents);
@@ -93,4 +117,4 @@ await page.getByText("Hello from the peek session").waitFor();
 assert.deepEqual(errors, []);
 await context.close();
 await browser.close();
-console.log("PASS: peek opens with the mouse; #oh-main is 720px at 1440 with the panel open.");
+console.log("PASS: peek mouse, Tab into the list, Esc closes; #oh-main is 720px at 1440 with the panel open.");
