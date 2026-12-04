@@ -200,17 +200,13 @@ Os tamanhos são estimativas grosseiras: S ≤ 1 dia, M 2–4 dias, L 1 semana o
   - O Claude CLI com tools está fora de escopo enquanto `--tools ""` for política de segurança.
 - **DSH.** ✅ nativo (o próprio loop emite tudo).
 
-### 5. Custo, tokens in/out e TTFT por passo (M, backend + frontend)
+### 5. Custo, tokens in/out e TTFT por passo (M, backend + frontend) — **feito (#300)**
 
-- **O que é.** `node_done` passa a carregar `cost_usd` (já calculado em `UsageRecord`), `input_tokens`/`output_tokens` e `first_token_ms`. O `NodeBreakdown` ganha as colunas custo e TTFT, e o rodapé do turno mostra tok/s.
-- **Valor.** "Tempo, tokens e custo por passo" foi pedido explicitamente. Hoje o custo existe só no banco.
-- **Onde encaixa.**
-  - `backend/engine.py` (emissão de `node_done`, ~1036-1100)
-  - `backend/usage_tracking.py` (`record_usage`)
-  - adapters: o `usage` precisa separar in/out (`claude.py:23-26`, `openai_compatible.py:51-53`)
-  - `frontend/src/components/agent-run/types.ts` (`Segment`), `runReducer.ts` (`node_done`), `Transcript.tsx` (`NodeBreakdown` ~445, cabeçalho ~245)
-- **Dependências.** Manter a proveniência medida/estimada que o `rollup.ts` já respeita. **[backend]**
-- **DSH.** ◐ (Ran for, TTFT e tok/s por turno ✅; custo ?).
+- **O que é.** `node_done` carrega `cost_usd`, `input_tokens`/`output_tokens`, `first_token_ms` e `billing` quando medidos. O `NodeBreakdown` ganha custo, entrada, saída e TTFT; o rodapé do turno mostra TTFT e tok/s. Ausente = — / estimado; assinatura nunca inventa USD.
+- **Valor.** "Tempo, tokens e custo por passo" foi pedido explicitamente.
+- **Onde encaixa.** `usage_tracking.node_done_metrics`, `engine.py` / `routers/execution.py`, adapters com usage separado, `Segment` / `runReducer` / `Transcript` (`NodeBreakdown` + `RunRollup`).
+- **Dependências.** Proveniência medida/estimada do `rollup.ts` preservada.
+- **DSH.** ✅ (tempo, TTFT, tok/s; custo e in/out no breakdown).
 
 ### 6. Raciocínio dos provedores HTTP (M, backend)
 

@@ -108,6 +108,23 @@ export interface Segment {
       from output length, false = the provider reported it. Absent = the
       backend (or an older saved log) never said — unknown, not "real". */
   tokensEstimated?: boolean;
+  /** Provider-reported input tokens (`node_done.input_tokens`). Absent when
+      unmeasured or when the total was estimated — never invent 0 (#300). */
+  inputTokens?: number;
+  /** Provider-reported output tokens (`node_done.output_tokens`). Same
+      absence rules as `inputTokens`. */
+  outputTokens?: number;
+  /** USD for this node when the catalog could price it (`node_done.cost_usd`).
+      Absent for subscription seats and unknown models — never invent 0 for
+      those. A real free local turn may carry `0`. */
+  costUsd?: number;
+  /** Catalog billing for the connection that served this node. Present when
+      the backend said; `"subscription"` means the UI must not show a
+      calculated USD cost (#416 / #300). */
+  billing?: "subscription" | "credits" | "metered" | "none";
+  /** Time to first streamed token, in ms (`node_done.first_token_ms`).
+      Absent when unmeasured — a wire 0 is never stored as a measurement. */
+  firstTokenMs?: number;
   /** Wall time of the node, only when the backend captured one. Absent means
       "not captured" — a 0 from the wire is never stored as a measurement. */
   latencyMs?: number;
