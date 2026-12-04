@@ -34,7 +34,8 @@ def stack(tmp_path_factory):
 
 @pytest.fixture()
 def api(stack, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth
+    monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     client, net, service = stack
     yield client, net, service
     for row in client.get('/cordis/plugins').json()['plugins']:
@@ -234,7 +235,8 @@ def test_a_dependency_the_host_does_not_install_is_warned_about_in_the_preview(a
 
 
 def test_routes_answer_503_while_the_host_is_not_available(tmp_path, monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth
+    monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     service = CordisService(tmp_path, enabled=False)
     service.start()
     app = FastAPI()
