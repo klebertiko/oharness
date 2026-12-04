@@ -95,7 +95,7 @@ from .cli_shared import (
     CliRunResult,
     classify_cli_failure,
     failure_result,
-    reported_tokens,
+    reported_usage,
     apply_reported_usage,
     cli_model_args,
     find_cli,
@@ -381,9 +381,12 @@ def _events_from_jsonl_line(line: str, *, model: str = "") -> list[dict]:
         return []
     kind = payload.get("type")
     if kind == "turn.completed":
-        tokens = reported_tokens(payload.get("usage"))
+        parts = reported_usage(payload.get("usage"))
         # Codex names no model in its JSONL; the requested one is the effective one (#418).
-        return [{"kind": "usage", "tokens": tokens, "model": model or ""}] if tokens > 0 else []
+        # When the CLI split input/output, those travel on the usage event too (#300).
+        if not parts:
+            return []
+        return [{"kind": "usage", "model": model or "", **parts}]
     if kind in ("turn.failed", "error"):
         # Live stream still finishes via returncode / CliRunResult; ignore here.
         return []
