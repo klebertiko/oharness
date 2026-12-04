@@ -23,7 +23,7 @@ async def _reset() -> None:
 
 @pytest.fixture()
 def client(monkeypatch):
-    monkeypatch.setenv('OH_HUMAN_TOKEN', 'human-secret')
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', 'human-secret')
     with TestClient(app) as c:
         anyio.run(_reset)
         yield c
@@ -124,7 +124,7 @@ def test_client_cannot_name_its_actor(client):
 
 
 def test_human_credential_fails_closed_when_unconfigured(monkeypatch):
-    monkeypatch.delenv('OH_HUMAN_TOKEN', raising=False)
+    from factory import auth as _factory_auth; monkeypatch.setattr(_factory_auth, '_held', None)
     monkeypatch.delenv('OH_FACTORY_DEV_HUMAN', raising=False)
     with TestClient(app) as c:
         anyio.run(_reset)

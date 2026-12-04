@@ -17,7 +17,7 @@ from adapters.base import AdapterConfig
 from adapters.cli_claude import ClaudeCliAdapter
 from adapters.cli_codex import CodexCliAdapter
 from adapters.cli_cursor import CursorCliAdapter
-from adapters.cli_shared import CliFailure, CliRunResult, classify_cli_failure
+from adapters.cli_shared import CLI_FAILURE_MESSAGES, CliFailure, CliRunResult, classify_cli_failure
 from providers.outcomes import failure_details
 from test_execution_provider_resolution import client, _sse_events  # noqa: F401
 
@@ -76,10 +76,24 @@ def test_adapter_returns_the_class_for_a_nonzero_exit(_name, cls, _module) -> No
     adapter = cls(runner=_runner(CliRunResult(returncode=1, stdout="", stderr="Not logged in\nmore")))
     result = asyncio.run(adapter.invoke("hi", _config()))
     assert result.failure == "cli-signin"
+    assert result.error == CLI_FAILURE_MESSAGES["cli-signin"] and CANARY not in (result.error or "")
     adapter = cls(runner=_runner(CliRunResult(returncode=1, stdout="", stderr=f"boom {CANARY}")))
-    assert asyncio.run(adapter.invoke("hi", _config())).failure == "cli-error"
+    failed = asyncio.run(adapter.invoke("hi", _config()))
+    assert failed.failure == "cli-error"
+    assert failed.error == CLI_FAILURE_MESSAGES["cli-error"] and CANARY not in (failed.error or "")
     adapter = cls(runner=_runner(CliRunResult(returncode=-1, stdout="", stderr="timed out", timed_out=True)))
-    assert asyncio.run(adapter.invoke("hi", _config())).failure == "cli-timeout"
+    timed = asyncio.run(adapter.invoke("hi", _config()))
+    assert timed.failure == "cli-timeout"
+    assert timed.error == CLI_FAILURE_MESSAGES["cli-timeout"]
+
+
+@pytest.mark.parametrize(("_name", "cls", "_module"), ADAPTERS)
+def test_probe_detail_uses_the_closed_failure_message(_name, cls, _module) -> None:
+    adapter = cls(runner=_runner(CliRunResult(returncode=1, stdout="", stderr=f"boom {CANARY}")))
+    probe = asyncio.run(adapter.probe(_config()))
+    assert not probe.ok
+    assert probe.detail == CLI_FAILURE_MESSAGES["cli-error"]
+    assert CANARY not in probe.detail
 
 
 @pytest.mark.parametrize(("_name", "cls", "_module"), ADAPTERS)

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { NodeChangeset } from "@xyflow/react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { api } from "./api";
@@ -154,15 +155,15 @@ const openSaved = (id: string, name: string) => {
 
 it("selecting or measuring nodes is not an edit", async () => {
   openSaved("h1", "Mine");
-  await edit(() => useCanvasStore.getState().onNodesChange([{ id: "a", type: "select", selected: true }]));
-  await edit(() => useCanvasStore.getState().onNodesChange([{ id: "a", type: "dimensions", dimensions: { width: 200, height: 80 }, setAttributes: true }]));
+  await edit(() => useCanvasStore.getState().onNodesChange(new NodeChangeset([{ id: "a", type: "select", selected: true }])));
+  await edit(() => useCanvasStore.getState().onNodesChange(new NodeChangeset([{ id: "a", type: "dimensions", dimensions: { width: 200, height: 80 }, setAttributes: true }])));
   expect(h.update).not.toHaveBeenCalled();
   expect(h.create).not.toHaveBeenCalled();
 });
 
 it("dragging a node to a new place is an edit", async () => {
   openSaved("h1", "Mine");
-  await edit(() => useCanvasStore.getState().onNodesChange([{ id: "a", type: "position", position: { x: 99, y: 99 } }]));
+  await edit(() => useCanvasStore.getState().onNodesChange(new NodeChangeset([{ id: "a", type: "position", position: { x: 99, y: 99 } }])));
   expect(h.update).toHaveBeenCalledOnce();
 });
 

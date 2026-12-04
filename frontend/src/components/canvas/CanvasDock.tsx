@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useReactFlow, useStore } from "@xyflow/react";
+import { useReactFlow, useViewportStore } from "@xyflow/react";
 import { Minus, Plus, Maximize2, Grid2x2, Hand, Lock, Unlock, Network } from "lucide-react";
 import { useCanvasStore } from "@/store/canvasStore";
 import { chordCaps, useIsMac } from "@/components/shell/keys";
+import { FIT_PADDING } from "@/lib/fitPadding";
 import type { LucideIcon } from "lucide-react";
 
 /**
@@ -66,7 +67,7 @@ interface Props {
 
 export function CanvasDock({ snap, onSnap, locked, onLock, panMode, onPanMode }: Props) {
   const { zoomIn, zoomOut, fitView, zoomTo } = useReactFlow();
-  const zoom = useStore((s) => s.transform[2]);
+  const zoom = useViewportStore((s) => s.transform[2]);
   const [flash, setFlash] = useState(false);
   const mac = useIsMac();
   const arrangeGraph = useCanvasStore((s) => s.arrangeGraph);
@@ -103,7 +104,7 @@ export function CanvasDock({ snap, onSnap, locked, onLock, panMode, onPanMode }:
         <DockButton
           icon={Maximize2}
           label="Fit graph to view"
-          onClick={() => fitView({ padding: 0.22, duration: 220 })}
+          onClick={() => fitView({ padding: FIT_PADDING.dock, duration: 220 })}
         />
         <DockButton
           icon={Network}

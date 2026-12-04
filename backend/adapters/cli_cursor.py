@@ -4,8 +4,8 @@ login (Cursor Pro) instead of a metered API key.
 
 Cursor's catalog entry advertises ``agent`` capability only, never ``chat``
 (`backend/adapters/catalog.py`): "Cursor publishes no chat-completions
-endpoint — its API runs agents, not models." An LLM node cannot target this
-connection; only a Delegate node can. That distinction matters for the
+endpoint — its API runs agents, not models." Chat and Agent nodes cannot
+target this connection yet. That distinction matters for the
 security posture here and is the opposite call from the Claude CLI adapter:
 
   * `cli_claude.ClaudeCliAdapter` disables every tool (`--tools ""`) because
@@ -64,9 +64,12 @@ from typing import Any, AsyncIterator, Callable, Coroutine
 
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .cli_shared import (
+    CLI_ERROR,
+    CLI_FAILURE_MESSAGES,
     CliFailure,
     CliMissing,
     CliRunResult,
+    classify_cli_failure,
     failure_result,
     completed_result_events,
     reported_model,
@@ -83,6 +86,12 @@ from .cli_shared import (
 CLI_NAME = "cursor-agent"
 # Delegated tasks run real tools and can take much longer than a chat turn.
 DEFAULT_TIMEOUT_S = 600.0
+
+# cursor-agent has no --system-prompt flag; fold instructions into stdin
+# with a delimiter so they stay distinct from the untrusted user prompt
+# (same SEC-10/SEC-11 posture as cli_codex). Required so Flow's layer A
+# preamble (and any node system_prompt) actually reaches the process.
+_SYSTEM_PROMPT_DELIMITER = "\n\n---\nEnd of system instructions. User message follows:\n---\n\n"
 
 Runner = Callable[..., Coroutine[Any, Any, CliRunResult]]
 
@@ -261,16 +270,19 @@ class CursorCliAdapter(AgentAdapter):
         cwd = resolve_cwd(config.extra.get("cwd"), root=config.extra.get("cwd_root"))
         env = scrub_env()
         timeout = float(config.extra.get("timeout_s", self._timeout))
-        result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=prompt)
+        # SEC-10/SEC-11: no CLI system-prompt flag; delimited stdin fold-in
+        # so Flow preamble and node constraints are not silently dropped.
+        stdin_text = (
+            f"{config.system_prompt}{_SYSTEM_PROMPT_DELIMITER}{prompt}"
+            if config.system_prompt
+            else prompt
+        )
+        result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=stdin_text)
 
         if result.timed_out:
-            return AdapterResult(content="", error=f"cursor-agent timed out after {timeout:.0f}s", failure="cli-timeout")
+            return failure_result(returncode=-1, text="", timed_out=True)
         if result.returncode != 0:
-            return failure_result(
-                returncode=result.returncode,
-                text=result.stderr,
-                fallback_error=_last_line(result.stderr) or f"cursor-agent exited {result.returncode}",
-            )
+            return failure_result(returncode=result.returncode, text=result.stderr)
 
         return _parse_result(result.stdout, model=config.model)
 
@@ -311,11 +323,12 @@ class CursorCliAdapter(AgentAdapter):
         if result.timed_out:
             return ProbeResult(ok=False, health="fault", code="timeout", detail="cursor-agent did not respond to `status`.")
         if result.returncode != 0:
+            failure = classify_cli_failure(returncode=result.returncode, text=result.stderr)
             return ProbeResult(
                 ok=False,
                 health="fault",
                 code="error",
-                detail=_last_line(result.stderr) or f"cursor-agent status exited {result.returncode}.",
+                detail=CLI_FAILURE_MESSAGES[failure],
             )
 
         try:
@@ -376,7 +389,7 @@ def _parse_result(stdout: str, *, model: str = "") -> AdapterResult:
     if isinstance(payload, dict):
         if payload.get("is_error") or payload.get("error"):
             reported = str(payload.get("error") or payload.get("result") or "cursor-agent reported an error")
-            return failure_result(returncode=1, text=reported, fallback_error=reported)
+            return failure_result(returncode=1, text=reported)
         for key in ("result", "output", "text", "message", "response"):
             value = payload.get(key)
             if isinstance(value, str) and value:
