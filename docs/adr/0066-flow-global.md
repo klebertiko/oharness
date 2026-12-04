@@ -78,11 +78,11 @@ Testável: com Flow desligado, ligado e ligado com adaptador adversarial, são *
 
 ### 3. Contrato de camada: FlowGovernor e FlowAdapter
 
-Abaixo de harness, provider, modelo, agents e skills, no ponto por onde toda chamada passa. Todo adaptador nasce de `adapters.get_adapter()` (`engine.py`, `providers/resolution.py`, rotas de execução e sondagem) e `AdapterConfig.system_prompt` é honrado por todos (Claude CLI `--system-prompt`, Codex por prefixo, OpenAI-compatível por mensagem `system`, mock).
+Abaixo de harness, provider, modelo, agents e skills, no ponto por onde toda chamada passa. Todo adaptador nasce de `adapters.get_adapter()` (`engine.py`, `providers/resolution.py`, rotas de execução e sondagem) e `AdapterConfig.system_prompt` é honrado por todos (Claude CLI `--system-prompt`, Codex e Cursor por prefixo delimitado no stdin, OpenAI-compatível por mensagem `system`, mock).
 
 - **`backend/flow/governor.py`** (puro): `FlowState{enabled, epoch}`, lido **a cada chamada**, persistido em `flow_config` do #336 (`GET/PUT /flow/config`). Uma só fonte de verdade.
 - **`FlowAdapter`**: decorador de `AgentAdapter` aplicado dentro de `get_adapter`; ligado, acrescenta ao `system_prompt` o preâmbulo (A) e, quando o ponto de chamada informar, o enquadramento (B) em `config.extra["flow"]`. `probe` passa direto. Subagentes e broker herdam; o `replace(system_prompt=…)` do broker acrescenta depois, então o texto entra **uma vez** (teste). Sem `extra["flow"]` o enquadramento B é omitido e A funciona sozinho: **independente de harness**.
-- **Evento `flow_mode`** `{on, epoch, layers}` no início de cada run e a cada mudança, para que transcrição e histórico digam *quais chamadas rodaram sob Flow* (e com quais camadas).
+- **Evento `flow_mode`** `{on, epoch, layers, paraphrase, version}` no início de cada run (também com `on=false` quando desligado — uma vez só) e a cada mudança de estado em vigor, para que transcrição e histórico digam *quais chamadas rodaram sob Flow* (e com quais camadas). Nenhum outro evento do motor é adiado, filtrado ou removido.
 - **Ligar/desligar com runs em andamento**: vale a partir da **próxima chamada de modelo** de cada run, subagentes inclusos. Uma chamada já em curso termina como começou.
 - **Falha do governor ⇒ Flow desligado**, registrada; nunca toca os invariantes.
 - **Camadas internas** (`FLOW_LAYERS`: A, A+B) existem só para o A/B; para você continua um único interruptor.

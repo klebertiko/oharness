@@ -35,6 +35,8 @@ from typing import Any, AsyncIterator, Callable, Coroutine
 
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .cli_shared import (
+    CLI_ERROR,
+    CLI_FAILURE_MESSAGES,
     DEFAULT_TIMEOUT_S,
     CliFailure,
     CliMissing,
@@ -121,13 +123,9 @@ class ClaudeCliAdapter(AgentAdapter):
         result = await self._runner(argv, cwd=cwd, env=env, timeout=timeout, stdin=prompt)
 
         if result.timed_out:
-            return AdapterResult(content="", error=f"claude CLI timed out after {timeout:.0f}s", failure="cli-timeout")
+            return failure_result(returncode=-1, text="", timed_out=True)
         if result.returncode != 0:
-            return failure_result(
-                returncode=result.returncode,
-                text=result.stderr,
-                fallback_error=_last_line(result.stderr) or f"claude CLI exited {result.returncode}",
-            )
+            return failure_result(returncode=result.returncode, text=result.stderr)
 
         try:
             payload = json.loads(result.stdout)
@@ -135,15 +133,15 @@ class ClaudeCliAdapter(AgentAdapter):
             # --output-format json is always requested above; a non-JSON
             # stdout means something upstream changed. Fail loud rather than
             # guess at the shape.
-            return AdapterResult(content="", error="claude CLI returned unreadable output (expected JSON).", failure="cli-error")
+            return AdapterResult(content="", error=CLI_FAILURE_MESSAGES[CLI_ERROR], failure=CLI_ERROR)
 
         if not isinstance(payload, dict):
             # Valid JSON of another shape (list, string, number, null): same closed failure.
-            return AdapterResult(content="", error="claude CLI returned unreadable output (expected JSON).", failure="cli-error")
+            return AdapterResult(content="", error=CLI_FAILURE_MESSAGES[CLI_ERROR], failure=CLI_ERROR)
 
         if payload.get("is_error"):
-            reported = str(payload.get("result") or "claude CLI reported an error")
-            return failure_result(returncode=1, text=reported, fallback_error=reported)
+            reported = str(payload.get("result") or payload.get("error") or "claude CLI reported an error")
+            return failure_result(returncode=1, text=reported)
 
         return AdapterResult(
             content=str(payload.get("result", "")),
@@ -182,11 +180,14 @@ class ClaudeCliAdapter(AgentAdapter):
         if result.timed_out:
             return ProbeResult(ok=False, health="fault", code="timeout", detail="claude CLI did not respond to `claude auth status`.")
         if result.returncode != 0:
+            from adapters.cli_shared import classify_cli_failure
+
+            failure = classify_cli_failure(returncode=result.returncode, text=result.stderr)
             return ProbeResult(
                 ok=False,
                 health="fault",
                 code="error",
-                detail=_last_line(result.stderr) or f"claude auth status exited {result.returncode}.",
+                detail=CLI_FAILURE_MESSAGES[failure],
             )
 
         try:

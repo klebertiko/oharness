@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from oharness.cli import main
-from security import sidecar_token
+from security import owner_acl
 
 
 def _create(tmp_path, monkeypatch, name="agent-a"):
@@ -34,7 +34,7 @@ def test_token_file_is_mode_0600(tmp_path, monkeypatch):
 
 
 def test_a_token_is_never_written_when_the_file_cannot_be_restricted(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(sidecar_token, "restrict_to_current_user", lambda path, *, strict=False: False)
+    monkeypatch.setattr(owner_acl, "restrict_to_current_user", lambda path, *, strict=False: False)
     out, code = _create(tmp_path, monkeypatch)
     assert code != 0 and not out.exists()
     assert "ohf_" not in capsys.readouterr().out
@@ -47,7 +47,7 @@ def test_a_token_is_never_written_when_the_file_cannot_be_restricted(tmp_path, m
 def test_the_restriction_reports_a_failed_dacl(tmp_path, monkeypatch):
     target = tmp_path / "t"
     target.write_text("x")
-    monkeypatch.setattr(sidecar_token.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(owner_acl.platform, "system", lambda: "Windows")
     for result, restricted in ((False, False), (True, True)):
-        monkeypatch.setattr(sidecar_token, "_set_protected_dacl", lambda path, is_dir, _r=result: _r)
-        assert sidecar_token.restrict_to_current_user(target) is restricted
+        monkeypatch.setattr(owner_acl, "_set_protected_dacl", lambda path, is_dir, _r=result: _r)
+        assert owner_acl.restrict_to_current_user(target) is restricted

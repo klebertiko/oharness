@@ -51,9 +51,8 @@ CONTRACT: dict[str, str] = {
     "cursor-agent did not respond to `status`.": "unknown",
     "claude auth status returned unreadable output.": "unknown",
     "cursor-agent status returned unreadable output.": "unknown",
-    "<_last_line(result.stderr) or f'claude auth status exited {result.returncode}.'>": "unknown",
-    "<_last_line(result.stderr) or f'codex login status exited {result.returncode}.'>": "unknown",
-    "<_last_line(result.stderr) or f'cursor-agent status exited {result.returncode}.'>": "unknown",
+    # closed failure phrases from classify_cli_failure (never raw stderr)
+    "<CLI_FAILURE_MESSAGES[failure]>": "unknown",
     # platform gates: health "setup" but neither missing nor signed out
     "<gate>": "unknown",
     # adapter without a probe
