@@ -20,10 +20,12 @@ import {
   SIDEBAR_RAIL,
   dockBox,
   flowWidth,
+  foldsList,
   showsDrawer,
   showsPeek,
   type SidebarMode,
 } from "./frame";
+import { usePeek } from "./usePeek";
 import { DockHost } from "@/components/dock/DockHost";
 import { useModeStore } from "@/store/modeStore";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -123,10 +125,14 @@ export function AppShell({
     dismissOverlays,
   } = shell;
 
-  const flow = ready ? flowWidth(sidebar, viewport, sidebarWidth) : null;
-  const drawer = ready && showsDrawer(viewport);
-  const peekable = ready && showsPeek(sidebar, viewport);
   const wantsDock = !immersive && dockOpen && !dockSuppressed;
+  const openFlow = ready ? flowWidth(sidebar, viewport, sidebarWidth) : null;
+  // The right panel opens on demand; when it would squeeze the center, the list folds into the strip.
+  const folded = openFlow !== null && Boolean(right) && foldsList(viewport, openFlow, wantsDock, dockWidth);
+  const flow = folded ? SIDEBAR_RAIL : openFlow;
+  const drawer = ready && showsDrawer(viewport);
+  const peekable = ready && (showsPeek(sidebar, viewport) || folded);
+  const peek = usePeek(peekable);
   const dock = dockBox(viewport, flow ?? SIDEBAR_OPEN, wantsDock, dockWidth);
   // An empty dock must not cover the stage. A column can sit beside it; a sheet only when it has content.
   const showDock = dock.kind === "column" || (dock.kind === "overlay" && Boolean(right));
@@ -243,7 +249,7 @@ export function AppShell({
         sidebarLabel={sideLabel}
         sidebarTooltip={t("shell.sidebar.tooltip", { action: sideLabel, keys: chordCaps("Mod+B", mac).join("+") })}
         onToggleSidebar={toggleLeft}
-        onNewSession={startSession}
+        onNewSession={drawer || flow === 0 ? startSession : undefined}
         clusterWidth={flow === null ? undefined : flow === 0 ? "auto" : flow}
         breadcrumb={breadcrumb}
       />
@@ -254,7 +260,8 @@ export function AppShell({
         {!drawer && (
           <div
             className="oh-peek-host relative h-full flex-none"
-            style={{ width: flow === null ? "var(--oh-side-w, 280px)" : flow }}
+            style={{ width: flow === null ? "var(--oh-side-w, 336px)" : flow }}
+            {...peek.hostProps}
           >
             <div
               id="oh-sidebar"
@@ -264,7 +271,7 @@ export function AppShell({
               data-mode={sidebar}
               className={`oh-side relative flex h-full min-w-0 flex-col overflow-hidden bg-sub-100 outline-hidden ${flow === 0 ? "" : "border-r border-line"}`}
               style={{
-                width: flow === null ? "var(--oh-side-w, 280px)" : flow,
+                width: flow === null ? "var(--oh-side-w, 336px)" : flow,
                 minWidth: 0,
                 transition: "width var(--duration-base) var(--ease-standard)",
               }}
@@ -284,10 +291,11 @@ export function AppShell({
             </div>
             {peekable && (
               <div
+                ref={peek.peekRef}
                 className="oh-peek absolute top-0 z-40 h-full flex-col overflow-hidden border-r border-line bg-sub-100 shadow-(--shadow-float)"
-                style={{ left: SIDEBAR_RAIL, width: SIDEBAR_OPEN }}
+                style={{ left: SIDEBAR_RAIL, width: SIDEBAR_OPEN - SIDEBAR_RAIL }}
               >
-                <Sidebar variant="open" />
+                <Sidebar variant="list" />
               </div>
             )}
           </div>

@@ -5,10 +5,12 @@
 
 export type SidebarMode = "open" | "rail" | "hidden";
 
-export const SIDEBAR_OPEN = 280;
-export const SIDEBAR_MIN = 220;
-export const SIDEBAR_MAX = 400;
-export const SIDEBAR_RAIL = 56;
+/** The icon strip: every destination with its name under the icon. Always on screen above 768px. */
+export const SIDEBAR_RAIL = 72;
+/** Strip plus the session list. The list alone gets 264px by default, 224 to 400 when dragged. */
+export const SIDEBAR_OPEN = SIDEBAR_RAIL + 264;
+export const SIDEBAR_MIN = SIDEBAR_RAIL + 224;
+export const SIDEBAR_MAX = SIDEBAR_RAIL + 400;
 /** Dragging narrower than this snaps the sidebar to the icon strip. */
 export const SIDEBAR_COLLAPSE_AT = SIDEBAR_MIN / 2;
 
@@ -62,6 +64,17 @@ export function sidebarDrag(px: number): { mode: SidebarMode; width: number } {
 export function dockDrag(px: number): { open: boolean; width: number | null } {
   if (px < DOCK_COLLAPSE_AT) return { open: false, width: null };
   return { open: true, width: clamp(px, DOCK_MIN, DOCK_MAX) };
+}
+
+/**
+ * With the right panel open, the list folds into the icon strip when keeping
+ * it would leave the center under reading width. The strip stays, and hovering
+ * or focusing it shows the list over the center.
+ */
+export function foldsList(viewport: number, side: number, dockOpen: boolean, remembered: number | null): boolean {
+  if (!dockOpen || side <= SIDEBAR_RAIL) return false;
+  const dock = dockBox(viewport, side, true, remembered);
+  return dock.kind === "column" && viewport - side - dock.width < READING_WIDTH;
 }
 
 export interface DockBox {

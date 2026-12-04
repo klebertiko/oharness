@@ -39,7 +39,8 @@ OHarness is an everyday agent workspace with a visual Graph Engineering Studio i
 - **Signal.** `signal` (mineral teal) means action, focus and live state, and occupies under 5% of a viewport. Primary button fill is `signal` with `signal-ink` text. Accent-coloured text is for interactive state only, never for eyebrows or decoration.
 - **State colour.** `warn` is amber for attention and decisions; `fault` is red for errors. Use them as fill, marker or border. When they are text, use `warn-text` and `fault-text`, and always with a word or icon, never colour alone.
 - **Roles.** The seven `role-*` hues mark graph node types on a 8 to 10px square or dot beside the role's name. Never on running text.
-- **Type.** Sora for interface, IBM Plex Mono for machine data. Dense tools use `t-body` (12px) and `t-title` (13px); the conversation column uses `t-reading` (14px / 1.6) in a single column no wider than 68ch. One `t-display` per surface.
+- **Type.** Text runs from 12px (`t-meta`, `t-label`, `t-caption`) to 32px (`t-hero`), nothing outside. The interface face (Segoe UI Variable or the system face) carries every control, label and sentence; Sora carries only `t-hero`, `t-display` and `t-title`, and only on a heading (`h1` to `h6` or a dialog title) or the wordmark; IBM Plex Mono is machine data. Buttons are 13 to 15px in the interface face, never Sora. The conversation column uses `t-reading` in a single column no wider than 68ch. One `t-hero` or `t-display` per surface. `guardrails.test.ts` enforces the range and the heading rule.
+- **Controls.** Four heights: `control-xs` 24, `control-sm` 28, `control-md` 32, `control-lg` 36 (compact density moves sm, md and lg one step down; xs stays 24, the desktop floor).
 - **Space.** Four-pixel grid: `space-1` through `space-12`. Panels pad `space-3`; sibling controls sit `space-2` apart; the conversation keeps `space-6` to `space-12` of air.
 - **Shape.** `radius-control` on buttons, inputs, kbd and badges; `radius-panel` on panels; `radius-float` on sheets and menus; `radius-composer` on the composer only. No full pills by default, no pill farms.
 - **Borders.** A panel edge is `line`. A control edge (input, secondary button, checkbox) is `line-strong`, because a hairline at 1.6:1 does not tell someone where a field ends. Dividers inside a panel are `line-soft`.
@@ -59,7 +60,7 @@ OHarness is an everyday agent workspace with a visual Graph Engineering Studio i
 - Chats is a **Quiet Desk**: one reading column, one composer, navigation that recedes while work is happening.
 - Studio is a **Graph Workshop**: overview of the current draft, then the graph editor with palette, inspector and validation. Back returns to the overview; Continue editing keeps the draft.
 - Providers and Harnesses are a **Curated Library**: stronger hierarchy, fewer controls, source and capability labels on every row.
-- The header is a 48px strip (`h-titlebar`), the sidebar is `w-rail`, the status strip is `h-statusbar`. Below 640px the rail collapses to 52px and the wordmark hides before document names or actions are squeezed.
+- The frame is a 48px header (`h-titlebar`), then four columns: the **icon strip** (72px, every destination with its name under the icon; New session sits at its top when the list is closed), the **list** (New session and the sessions, 264px by default, 224 to 400px when dragged), the **center**, and the **right panel**, which opens only on demand. The right panel never takes the center below 640px (`CENTER_MIN` in `frame.ts`): when it cannot fit as a column it floats over the right edge instead. From 1024px down the list folds into the strip (hover or focus shows it); below 768px the strip and list are a drawer.
 
 ## Contrast audit
 

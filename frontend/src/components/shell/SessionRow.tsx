@@ -104,7 +104,7 @@ export function SessionRow({ thread, active, onSelect, unread = false, pending =
             if (e.key === "Escape") setEditing(false);
           }}
           aria-label={t("chat.threads.nameAria")}
-          className="h-control-lg w-full rounded-control border border-line-strong bg-sub-200 px-2.5 text-title text-ink focus-visible:border-signal"
+          className="h-control-lg w-full rounded-control border border-line-strong bg-sub-200 px-2.5 text-body text-ink focus-visible:border-signal"
         />
       ) : (
         <button
@@ -117,7 +117,7 @@ export function SessionRow({ thread, active, onSelect, unread = false, pending =
             active ? "bg-sub-200 shadow-selected" : "hover:bg-sub-200",
           )}
         >
-          <span id={titleId} className={cn("min-w-0 flex-1 truncate text-title", active ? "text-ink" : "text-ink-dim")}>{thread.title}</span>
+          <span id={titleId} className={cn("min-w-0 flex-1 truncate text-body", active ? "text-ink" : "text-ink-dim")}>{thread.title}</span>
           {unread && (
             <span className="shrink-0 text-meta text-signal-text">
               •<span className="sr-only"> {t("shell.sessions.unread")}</span>
@@ -136,7 +136,7 @@ export function SessionRow({ thread, active, onSelect, unread = false, pending =
         <Button
           ref={moreRef}
           iconOnly
-          size="sm"
+          size="xs"
           variant="ghost"
           aria-label={t("chat.threads.actionsAria")}
           aria-describedby={titleId}

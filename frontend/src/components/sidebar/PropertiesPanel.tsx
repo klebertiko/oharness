@@ -68,7 +68,7 @@ function Field({
   children: React.ReactNode;
 }) {
   const id = useId();
-  const labelEl = <label htmlFor={id} className="t-title block text-ink-dim">{label}</label>;
+  const labelEl = <label htmlFor={id} className="block text-ui font-medium text-ink-dim">{label}</label>;
   return (
     <div className="space-y-1">
       {action ? (
@@ -336,7 +336,7 @@ export function PropertiesPanel() {
           <Icon size={13} strokeWidth={1.8} absoluteStrokeWidth />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="t-title truncate text-ink">{String(d.label ?? node.id)}</div>
+          <div className="t-heading truncate text-ink">{String(d.label ?? node.id)}</div>
           <div className="t-meta truncate text-ink-mute">{node.id}</div>
         </div>
       </div>

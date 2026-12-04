@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 const require = createRequire(import.meta.url);
 import { evidenceDir } from "./e2e-evidence.mjs";
+import { leavePeek } from "./destination.mjs";
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const output = evidenceDir('studio-codex');
 mkdirSync(output, { recursive: true });
@@ -69,6 +70,7 @@ function authored(bundle) {
 try {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 120000 });
   await button('Studio').click();
+  await leavePeek(page);
   step = 'BaseNode sample reproduction';
   await button('Open harness: Agent + review').click();
   await page.locator('.react-flow__node[data-id="impl"]').waitFor();

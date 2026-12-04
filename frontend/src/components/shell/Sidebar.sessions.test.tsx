@@ -36,11 +36,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Sidebar sessions", () => {
-  it("puts the destinations above the sessions and the utilities at the foot", () => {
+  it("puts the destinations and the utilities on the strip, then the sessions in the list", () => {
     seed();
     render(<Sidebar variant="open" />);
     const navs = screen.getAllByRole("navigation").map((n) => n.getAttribute("aria-label"));
-    expect(navs).toEqual(["Destinations", "Chats", "Connections and settings"]);
+    expect(navs).toEqual(["Destinations", "Connections and settings", "Chats"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Sessions" })).toBeTruthy();
+  });
+
+  it("names each destination in visible text under its icon, not only in a tooltip", () => {
+    render(<Sidebar variant="rail" />);
+    for (const name of ["Chats", "Forja", "Studio", "Plugins", "Providers", "Settings"]) {
+      expect(screen.getByRole("button", { name }).textContent).toBe(name);
+    }
+  });
+
+  it("makes New session the primary action on Chats only, so another screen keeps its own", () => {
+    render(<Sidebar variant="open" />);
+    expect(screen.getByRole("button", { name: "New session" }).className).toContain("bg-signal");
+    cleanup();
+    useShellStore.setState({ section: "studio" });
+    render(<Sidebar variant="open" />);
+    expect(screen.getByRole("button", { name: "New session" }).className).not.toContain("bg-signal");
+  });
+
+  it("shows the list alone for the hover peek, without a second strip", () => {
+    render(<Sidebar variant="list" />);
+    expect(screen.queryByRole("navigation", { name: "Destinations" })).toBeNull();
+    expect(screen.getByRole("button", { name: "New session" })).toBeTruthy();
   });
 
   it("says what to do when there are no sessions, without a search field", () => {

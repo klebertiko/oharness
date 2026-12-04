@@ -77,6 +77,9 @@
   --color-diff-modified: var(--diff-modified);
   --color-diff-conflict: var(--diff-conflict);
 
+  --text-hero: 32px;
+  --text-hero--line-height: 40px;
+  --text-hero--letter-spacing: -0.022em;
   --text-display: 24px;
   --text-display--line-height: 32px;
   --text-display--letter-spacing: -0.02em;
@@ -92,9 +95,9 @@
   --text-ui--line-height: 20px;
   --text-meta: 12px;
   --text-meta--line-height: 18px;
-  --text-label: 11px;
+  --text-label: 12px;
   --text-label--line-height: 16px;
-  --text-caption: 11px;
+  --text-caption: 12px;
   --text-caption--line-height: 16px;
   --text-reading: 15px;
   --text-reading--line-height: 24px;
@@ -107,6 +110,7 @@
   --spacing-statusbar: var(--h-statusbar);
   --spacing-panelhead: var(--h-panelhead);
   --spacing-rail: var(--w-rail);
+  --spacing-control-xs: var(--control-xs);
   --spacing-control-sm: var(--control-sm);
   --spacing-control-md: var(--control-md);
   --spacing-control-lg: var(--control-lg);
@@ -293,7 +297,9 @@
   --h-statusbar: 24px;
   --h-panelhead: 32px;
   --w-rail: 220px;
-  /* Comfortable density is the default (no attribute). Compact restates these below. */
+  /* Comfortable density is the default (no attribute). Compact restates these below.
+     The steps are 24, 28, 32 and 36px: xs is the same in both densities. */
+  --control-xs: 24px;
   --control-sm: 28px;
   --control-md: 32px;
   --control-lg: 36px;
@@ -587,7 +593,16 @@
 }
 
 /* ── Type roles. One scale; .t-* and the text-* utilities are aliases.
-   Nothing is smaller than 11px. Sora is display and title only. ──────────── */
+   Text runs from 12px (meta, label, caption) to 32px (hero). Sora is hero,
+   display and title only, and those sit on headings (guardrails.test.ts). ── */
+
+.t-hero {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.022em;
+  line-height: 40px;
+}
 
 .t-display {
   font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
@@ -637,14 +652,14 @@
 
 .t-label {
   font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
 }
 
 .t-caption {
   font-family: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
 }
@@ -710,7 +725,7 @@
   background: var(--sub-200);
   color: var(--ink-mute);
   font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
 }

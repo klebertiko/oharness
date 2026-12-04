@@ -356,7 +356,7 @@ function SegmentView({
         <div className={pending ? "opacity-45" : undefined}>
           <div className="flex h-5.5 min-w-0 items-center gap-2">
             <Icon size={12} strokeWidth={1.75} style={{ color: role }} className="flex-none" />
-            <span className="t-title min-w-0 flex-none truncate text-ink">{segment.label}</span>
+            <span className="t-heading min-w-0 flex-none truncate text-ink">{segment.label}</span>
             <span className="t-meta min-w-0 flex-1 truncate text-ink-mute">
               {segment.intrinsic
                 ? segment.type
@@ -691,7 +691,7 @@ function NodeBreakdown({
           return (
             <tr key={s.nodeId} className="border-t border-line-soft">
               <td className="px-1.5 py-1">
-                <span className="t-title text-ink">{s.label}</span>
+                <span className="t-heading text-ink">{s.label}</span>
                 {mismatch && (
                   <span className="ml-2 inline-block align-middle">
                     <PinnedBadge label={connectionLabel(connections, s.connectionId!)} />

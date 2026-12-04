@@ -618,6 +618,7 @@ export const en = {
   "shell.sidebar.hide": "Hide sidebar",
   "shell.sidebar.show": "Show sidebar",
   "shell.sidebar.tooltip": "{action} · {keys}",
+  "shell.sessions.title": "Sessions",
   "shell.sessions.new": "New session",
   "shell.sessions.hint": "Your sessions show up here, by project.",
   "shell.sessions.missing": "This session isn't on this device.",

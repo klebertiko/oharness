@@ -198,7 +198,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
           >
             <Icon size={10} strokeWidth={1.9} absoluteStrokeWidth />
           </span>
-          <span className="t-title min-w-0 flex-1 truncate text-ink">{data.label as string}</span>
+          <span className="t-heading min-w-0 flex-1 truncate text-ink">{data.label as string}</span>
           <StateSlot data={data} type={type} mark={mark} />
         </div>
 
