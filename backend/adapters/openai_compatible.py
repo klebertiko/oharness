@@ -3,8 +3,37 @@ import time
 import json
 from typing import AsyncIterator
 import httpx
+from sandbox.secrets import StreamRedactor
 from .base import AgentAdapter, AdapterConfig, AdapterResult, ProbeResult
 from .catalog import MAX_CUSTOM_MODEL_LEN
+
+# Documented streaming reasoning fields only — never invent a trace.
+# DeepSeek: choices[].delta.reasoning_content
+#   https://api-docs.deepseek.com/api/create-chat-completion/
+# OpenRouter: choices[].delta.reasoning
+#   https://openrouter.ai/docs/guides/best-practices/reasoning-tokens
+# Ollama OpenAI-compat: choices[].delta.reasoning (Delta.Reasoning in openai.go)
+#   https://github.com/ollama/ollama/blob/main/openai/openai.go
+# `thinking`: Ollama's native /api/chat field (message.thinking), kept for
+#   proxies that relay it as a delta field; the compat endpoint itself uses `reasoning`.
+#   https://docs.ollama.com/capabilities/thinking
+_REASON_DELTA_KEYS = ("reasoning_content", "reasoning", "thinking")
+
+
+def _raw_text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def delta_reason_text(delta: dict) -> str | None:
+    """First non-empty documented reasoning field on a chat-completions delta.
+
+    Raw on purpose: redaction needs the whole block, so ``stream_turn`` passes
+    it through a per-block ``StreamRedactor`` instead of redacting each delta."""
+    for key in _REASON_DELTA_KEYS:
+        text = _raw_text(delta.get(key))
+        if text is not None:
+            return text
+    return None
 
 DEFAULT_ENDPOINTS = {
     "ollama": "http://host.docker.internal:11434/v1",
@@ -58,12 +87,12 @@ class OpenAICompatibleAdapter(AgentAdapter):
         self._transport = transport
 
     async def stream_events(self, prompt: str, config: AdapterConfig) -> AsyncIterator[dict]:
-        """Harness nodes, subagents and simple turns: the text, then the provider's usage report when it sends one."""
+        """Harness nodes, subagents and simple turns: reason/text, then usage when reported."""
         messages = [{'role': 'system', 'content': config.system_prompt}] if config.system_prompt else []
         messages.append({'role': 'user', 'content': prompt})
         yield {'kind': 'phase', 'phase': 'writing', 'detail': config.model or config.adapter}
         async for event in self.stream_turn(messages, config):
-            if event['kind'] in ('text', 'usage'):
+            if event['kind'] in ('reason', 'text', 'usage'):
                 yield event
 
     async def stream_turn(self, messages: list[dict], config: AdapterConfig, tools: list[dict] | None = None) -> AsyncIterator[dict]:
@@ -75,6 +104,7 @@ class OpenAICompatibleAdapter(AgentAdapter):
             payload.update(tools=tools, tool_choice='auto')
         headers = {'Authorization': f'Bearer {config.api_key}'} if config.api_key else {}
         calls = {}
+        reason_mask, text_mask = StreamRedactor(), StreamRedactor()
         async with httpx.AsyncClient(timeout=120, transport=self._transport) as client:
             async with client.stream('POST', f'{endpoint}/chat/completions', json=payload, headers=headers) as response:
                 if response.status_code >= 400:
@@ -96,8 +126,20 @@ class OpenAICompatibleAdapter(AgentAdapter):
                     if not choices:
                         continue
                     delta = choices[0].get('delta') or {}
-                    if delta.get('content'):
-                        yield {'kind': 'text', 'text': delta['content']}
+                    reason = delta_reason_text(delta)
+                    if reason is not None:
+                        shown = reason_mask.feed(reason)
+                        if shown:
+                            yield {'kind': 'reason', 'text': shown}
+                    content = _raw_text(delta.get('content'))
+                    if content is not None:
+                        if reason is None:  # the reasoning block ended; resolve what it still holds
+                            shown = reason_mask.flush()
+                            if shown:
+                                yield {'kind': 'reason', 'text': shown}
+                        shown = text_mask.feed(content)
+                        if shown:
+                            yield {'kind': 'text', 'text': shown}
                     for fragment in delta.get('tool_calls') or []:
                         index = fragment.get('index', 0)
                         if not isinstance(index, int) or index < 0 or index >= 64:
@@ -110,6 +152,10 @@ class OpenAICompatibleAdapter(AgentAdapter):
                             call['function'][key] += function.get(key) or ''
                         if sum(len(str(value)) for value in call.values()) > 262144:
                             raise ValueError('Provider tool arguments too large')
+        for kind, mask in (('reason', reason_mask), ('text', text_mask)):
+            shown = mask.flush()  # end of the block: whatever was held is now resolved
+            if shown:
+                yield {'kind': kind, 'text': shown}
         if calls:
             yield {'kind': 'tool_calls', 'calls': [calls[index] for index in sorted(calls)]}
 

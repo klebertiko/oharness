@@ -1,0 +1,6 @@
+{"type":"turn.started"}
+not-json-at-all
+{"type":"item.completed","item":{"id":"item-weird","type":"web_search","query":"ignored"}}
+{"type":"item.completed","item":{"id":"item-cmd-fail","type":"command_execution","command":"false","aggregated_output":"boom\n","exit_code":1,"status":"failed"}}
+{"type":"item.completed","item":{"id":"item-msg","type":"agent_message","text":"Command failed."}}
+{"type":"turn.completed","usage":{"input_tokens":5,"output_tokens":2,"cached_input_tokens":0,"reasoning_output_tokens":0}}
