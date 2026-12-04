@@ -35,14 +35,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AgentStage (Quiet Desk)", () => {
-  it("welcome has one h1, three starting prompts and a named send control that explains why it is off", () => {
+  it("welcome has one h1, three starting prompts and a single primary connection action when nothing can answer", () => {
     render(<AgentStage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("list", { name: "Starting prompts" }).querySelectorAll("button")).toHaveLength(3);
-    const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-    // Disabled is explained, not silent.
-    expect(send.title).not.toBe("");
+    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+    const action = screen.getByRole("button", { name: /turn on|sign in|open connections|ligar|entrar|abrir conex/i }) as HTMLButtonElement;
+    expect(action.disabled).toBe(false);
+    expect(action.className.split(/\s+/)).toContain("bg-signal-fill");
   });
 
   it("a starting prompt fills the composer and moves focus to it", () => {
