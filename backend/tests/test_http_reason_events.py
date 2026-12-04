@@ -69,10 +69,11 @@ def test_reason_and_text_events_redact_secrets() -> None:
     events = _openai_events("reasoning_with_secret.sse")
     reasons = [e["text"] for e in events if e["kind"] == "reason"]
     texts = [e["text"] for e in events if e["kind"] == "text"]
-    assert reasons and "[redacted:" in reasons[0]
-    assert "sk-" not in reasons[0]
-    assert texts and "[redacted:" in texts[0]
-    assert "sk-" not in texts[0]
+    # The secret ends the delta, so it is resolved when the block ends; what
+    # the UI receives joined is what matters, not how it was chunked.
+    reason, text = "".join(reasons), "".join(texts)
+    assert "[redacted:" in reason and "sk-" not in reason
+    assert "[redacted:" in text and "sk-" not in text
 
 
 def test_without_reasoning_fields_no_reason_is_invented() -> None:
@@ -89,7 +90,8 @@ def test_without_reasoning_fields_no_reason_is_invented() -> None:
 
     events = asyncio.run(go())
     assert not [e for e in events if e["kind"] == "reason"]
-    assert [e["text"] for e in events if e["kind"] == "text"] == ["only text"]
+    # a trailing "t" could start `token=`, so it may arrive with the block flush
+    assert "".join(e["text"] for e in events if e["kind"] == "text") == "only text"
 
 
 def test_anthropic_gateway_emits_thinking_delta_as_reason() -> None:

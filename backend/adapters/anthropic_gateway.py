@@ -14,7 +14,7 @@ from typing import AsyncIterator
 
 import httpx
 
-from sandbox.secrets import redact
+from sandbox.secrets import StreamRedactor
 from .base import AdapterConfig, AdapterResult, AgentAdapter, ProbeResult
 from .openai_compatible import MAX_MODEL_ID_LEN, MAX_PROBE_BODY_BYTES, MAX_PROBE_MODELS
 
@@ -27,11 +27,8 @@ PROBE_TIMEOUT = httpx.Timeout(10.0, connect=5.0)
 #   https://platform.claude.com/docs/en/build-with-claude/extended-thinking
 
 
-def _redacted_text(value: object) -> str | None:
-    if not isinstance(value, str) or not value:
-        return None
-    cleaned, _ = redact(value)
-    return cleaned
+_DELTA_FIELD = {"thinking_delta": "thinking", "text_delta": "text"}
+_EVENT_KIND = {"thinking_delta": "reason", "text_delta": "text"}
 
 
 def _base(config: AdapterConfig) -> str:
@@ -135,6 +132,9 @@ class AnthropicGatewayAdapter(AgentAdapter):
             payload["system"] = config.system_prompt
         input_tokens = 0
         output_tokens = 0
+        # One redactor per content block and kind: a secret sliced across deltas
+        # only matches once the block's text is seen as a whole.
+        masks: dict[tuple[object, str], StreamRedactor] = {}
         async with self._client(TIMEOUT) as client:
             async with client.stream(
                 "POST", f"{_base(config)}/v1/messages", json=payload, headers=_headers(config)
@@ -168,18 +168,27 @@ class AnthropicGatewayAdapter(AgentAdapter):
                         if isinstance(part, int) and not isinstance(part, bool):
                             output_tokens = part
                         continue
+                    if kind == "content_block_stop":
+                        for key in [key for key in masks if key[0] == data.get("index")]:
+                            shown = masks.pop(key).flush()
+                            if shown:
+                                yield {"kind": _EVENT_KIND[key[1]], "text": shown}
+                        continue
                     if kind != "content_block_delta":
                         continue
                     delta = data.get("delta") if isinstance(data.get("delta"), dict) else {}
                     delta_type = delta.get("type")
-                    if delta_type == "thinking_delta":
-                        reason = _redacted_text(delta.get("thinking"))
-                        if reason is not None:
-                            yield {"kind": "reason", "text": reason}
-                    elif delta_type == "text_delta":
-                        text = _redacted_text(delta.get("text"))
-                        if text is not None:
-                            yield {"kind": "text", "text": text}
+                    field = _DELTA_FIELD.get(delta_type)
+                    value = delta.get(field) if field else None
+                    if isinstance(value, str) and value:
+                        mask = masks.setdefault((data.get("index"), delta_type), StreamRedactor())
+                        shown = mask.feed(value)
+                        if shown:
+                            yield {"kind": _EVENT_KIND[delta_type], "text": shown}
+        for (_index, delta_type), mask in masks.items():  # stream ended mid-block
+            shown = mask.flush()
+            if shown:
+                yield {"kind": _EVENT_KIND[delta_type], "text": shown}
         usage = _usage_parts({"input_tokens": input_tokens, "output_tokens": output_tokens})
         if usage is not None:
             yield {"kind": "usage", **usage}
