@@ -25,7 +25,6 @@ import { missingProviderAction, performInPlace } from "@/components/providers/co
 import { ProviderErrorLines } from "@/components/providers/ProviderError";
 import { ComposerUsageLimit } from "@/components/providers/UsageLimitBanner";
 import { ChatFallbackNotice } from "@/components/providers/FallbackNotice";
-import { EMPTY_TABLE } from "@/components/providers/stateTable";
 import { useChatProviderStore } from "@/store/chatProviderStore";
 import { useComposerDraftStore } from "@/store/composerDraftStore";
 import { modelOverride, NEW_CHAT_KEY, useChatModelStore } from "@/store/chatModelStore";
