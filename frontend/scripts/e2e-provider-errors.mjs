@@ -73,7 +73,7 @@ try {
   step = 'account on the Providers screen';
   await button('Providers').click();
   await leavePeek(page);
-  await page.getByRole('complementary', { name: 'Connections' }).getByRole('button', { name: /QA local/ }).click();
+  await page.locator('#oh-sidebar').or(page.getByRole('complementary')).getByRole('button', { name: /QA local/ }).click();
   const account = page.getByRole('alert').filter({ hasText: 'The service is overloaded' });
   await account.waitFor();
   assert.match(await account.textContent(), /Try again in a few minutes/);

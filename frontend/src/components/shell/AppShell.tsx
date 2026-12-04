@@ -26,6 +26,7 @@ import {
   type SidebarMode,
 } from "./frame";
 import { usePeek } from "./usePeek";
+import { ListColumnProvider } from "./listColumn";
 import { DockHost } from "@/components/dock/DockHost";
 import { useModeStore } from "@/store/modeStore";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -222,8 +223,11 @@ export function AppShell({
   }, [onKeyDown]);
 
   const sidebarNode = <Sidebar variant={drawer ? "drawer" : flow === SIDEBAR_RAIL || peekable ? "rail" : "open"} />;
+  // True only while the persistent list (open column or the modal drawer) is on screen, so destination screens can hide their in-stage copy. The hover peek does not set this.
+  const listPersistent = drawer ? drawerOpen : flow !== null && flow > SIDEBAR_RAIL;
 
   return (
+    <ListColumnProvider value={listPersistent}>
     <div className="oh-shell flex h-screen flex-col overflow-hidden" data-shell-mode={shellMode} data-sidebar={drawer ? "drawer" : sidebar} data-dock={dock.kind} data-vw={viewport} data-side={flow ?? -1}>
       {/* biome-ignore lint/a11y/useValidAnchor: a real in-page link; the handler only moves focus into the main region as well as scrolling to it */}
       <a
@@ -253,8 +257,6 @@ export function AppShell({
         clusterWidth={flow === null ? undefined : flow === 0 ? "auto" : flow}
         breadcrumb={breadcrumb}
       />
-
-      {toolbar}
 
       <div className="relative flex min-h-0 flex-1">
         {!drawer && (
@@ -301,8 +303,9 @@ export function AppShell({
           </div>
         )}
 
-        <main id="oh-main" tabIndex={-1} className="relative min-w-0 flex-1 bg-sub-000 outline-hidden">
-          {stage}
+        <main id="oh-main" tabIndex={-1} className="relative flex min-h-0 min-w-0 flex-1 flex-col bg-sub-000 outline-hidden">
+          {toolbar}
+          <div className="relative min-h-0 min-w-0 flex-1">{stage}</div>
         </main>
 
         {showDock && dock.kind === "overlay" && (
@@ -360,5 +363,6 @@ export function AppShell({
       <ShortcutsModal open={keymapOpen} commands={allCommands} onClose={() => setKeymapOpen(false)} />
       <HarnessLibrarySheet />
     </div>
+    </ListColumnProvider>
   );
 }

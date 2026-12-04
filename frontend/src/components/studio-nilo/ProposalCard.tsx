@@ -62,9 +62,9 @@ export function ProposalCard({ turnId, proposal }: { turnId: string; proposal: P
         }
       }}
     >
-      <h3 className="t-title border-b border-line-soft px-3 py-2 text-ink">
+      <h2 className="t-title border-b border-line-soft px-3 py-2 text-ink">
         {applied ? `Applied ${plural(total)}` : `Proposed changes · ${chosen}`}
-      </h3>
+      </h2>
       {proposal.state === "pending" && (
         <p role="status" className="sr-only">
           Nilo proposes {plural(total)}. Apply them or press Escape to discard.

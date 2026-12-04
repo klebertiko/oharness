@@ -42,7 +42,7 @@ export function Toolbar({ onRun, onStop }: Props) {
         ) : (
           <Button variant="primary" onClick={onRun} disabled={nodes.length === 0} title={nodes.length === 0 ? t("studio.toolbar.addNode") : undefined} icon={<Play size={11} strokeWidth={0} fill="currentColor" aria-hidden />}>
             {t("studio.toolbar.run")}
-            <KbdChord caps={runCaps} className="max-sm:hidden [&_kbd]:border-[color-mix(in_oklab,var(--signal-ink)_45%,transparent)] [&_kbd]:bg-transparent [&_kbd]:text-signal-ink" />
+            <KbdChord caps={runCaps} className="max-sm:hidden [&_kbd]:border-[color-mix(in_oklab,var(--signal-fill-ink)_45%,transparent)] [&_kbd]:bg-transparent [&_kbd]:text-signal-fill-ink" />
           </Button>
         )}
 

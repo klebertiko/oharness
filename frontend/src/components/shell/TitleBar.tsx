@@ -4,7 +4,7 @@ import { PanelLeft, Plus, Search } from "lucide-react";
 import { useT } from "@/i18n/store";
 import { Button, KbdChord } from "@/components/ui";
 import { Mark } from "./Mark";
-import { RAIL_COLLAPSED, useShellStore } from "./shellStore";
+import { useShellStore } from "./shellStore";
 import { chordCaps, useIsMac } from "./keys";
 
 /**
@@ -29,7 +29,7 @@ interface Props {
   nodeCount: number;
   editingHarness?: boolean;
   onOpenPalette: () => void;
-  /** The rail under the bar is icon-only: the brand column takes its width, so the two line up (same state, not a second media query). */
+  /** Kept for callers; the brand column no longer shrinks with the rail, so the wordmark never disappears. */
   railCollapsed?: boolean;
   /** Sidebar control, fixed at the left of the bar in every state. */
   sidebarLabel?: string;
@@ -91,7 +91,7 @@ export function TitleBar({
   sidebarTooltip,
   onToggleSidebar,
   onNewSession,
-  clusterWidth,
+  clusterWidth: _clusterWidth,
   breadcrumb,
 }: Props) {
   const t = useT();
@@ -111,10 +111,7 @@ export function TitleBar({
 
       <div
         data-tauri-drag-region
-        style={{
-          width: clusterWidth === "auto" ? "auto" : typeof clusterWidth === "number" ? clusterWidth : "var(--oh-side-w, 336px)",
-        }}
-        className="oh-header-brand flex min-w-0 flex-none items-center gap-1 px-2"
+        className="oh-header-brand flex w-[10.5rem] min-w-0 flex-none items-center gap-1 px-2"
       >
         {onToggleSidebar && sidebarLabel && (
           <Button
@@ -128,7 +125,7 @@ export function TitleBar({
           />
         )}
         <Mark />
-        <span className={`oh-wordmark t-title select-none text-ink ${clusterWidth === RAIL_COLLAPSED ? "sr-only" : ""}`}>
+        <span className="oh-wordmark t-title select-none text-ink">
           OHarness
         </span>
       </div>

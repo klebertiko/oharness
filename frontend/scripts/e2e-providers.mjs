@@ -152,9 +152,9 @@ async function finish({ context, errors, unexpected }) {
   await context.close();
 }
 
-const list = (page) => page.getByRole("complementary");
+const list = (page) => page.locator("#oh-sidebar").or(page.getByRole("complementary"));
 const openRow = (page, name) => list(page).getByRole("button", { name }).click();
-const primaries = (page) => page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => /(^|\s)bg-signal(\s|$)/.test(b.className) && b.getBoundingClientRect().width > 0 && !b.disabled).map((b) => b.textContent.trim()));
+const primaries = (page) => page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => /(^|\s)bg-signal-fill(\s|$)/.test(b.className) && b.getBoundingClientRect().width > 0 && !b.disabled).map((b) => b.textContent.trim()));
 const shot = async (page, name) => {
   if (shots) await page.screenshot({ path: join(shots, `${name}.png`) });
 };

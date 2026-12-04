@@ -19,6 +19,8 @@
   --color-signal: var(--signal);
   --color-signal-deep: var(--signal-deep);
   --color-signal-ink: var(--signal-ink);
+  --color-signal-fill: var(--signal-fill);
+  --color-signal-fill-ink: var(--signal-fill-ink);
   --color-signal-text: var(--signal-text);
 
   /* warn and fault are fills, markers and borders; their -text forms are the only way either colour reaches text. */
@@ -236,6 +238,8 @@
   --signal: oklch(0.700 0.105 190);
   --signal-deep: oklch(0.570 0.095 190);
   --signal-ink: oklch(0.160 0.008 72);
+  --signal-fill: oklch(0.470 0.125 190);
+  --signal-fill-ink: oklch(0.985 0.005 82);
   /* Signal when it is text (links, selected labels): 4.5:1 on every substrate. */
   --signal-text: var(--signal);
   /* Warn shares hue 80 with --nilo-beak below on purpose — the app has two
@@ -399,6 +403,8 @@
   --signal: oklch(0.520 0.105 190);
   --signal-deep: oklch(0.440 0.095 190);
   --signal-ink: oklch(0.985 0.005 82);
+  --signal-fill: oklch(0.400 0.125 190);
+  --signal-fill-ink: oklch(0.985 0.005 82);
   --signal-text: oklch(0.480 0.100 190);
   --warn-text: oklch(0.500 0.110 80);
   --fault-text: oklch(0.515 0.160 28);
@@ -449,6 +455,8 @@
     --signal: oklch(0.520 0.105 190);
     --signal-deep: oklch(0.440 0.095 190);
     --signal-ink: oklch(0.985 0.005 82);
+    --signal-fill: oklch(0.400 0.125 190);
+    --signal-fill-ink: oklch(0.985 0.005 82);
     --signal-text: oklch(0.480 0.100 190);
     --warn-text: oklch(0.500 0.110 80);
     --fault-text: oklch(0.515 0.160 28);

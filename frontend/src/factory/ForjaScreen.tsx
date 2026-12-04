@@ -11,8 +11,9 @@ import { ForjaRuns } from "./ForjaRuns";
 import { ForjaSetup } from "./ForjaSetup";
 import { forjaApi, type RunBoard } from "./forjaApi";
 import { ItemSheet } from "./ItemSheet";
+import { useForjaNav, type ForjaTab } from "./forjaNav";
 
-type Tab = "board" | "inbox" | "runs" | "blueprint" | "metrics" | "improvements" | "setup";
+type Tab = ForjaTab;
 
 /**
  * The Forja destination (ADR 0058): the work items as a board, what waits for a person, how the Forja is set up and how it is doing.
@@ -20,7 +21,8 @@ type Tab = "board" | "inbox" | "runs" | "blueprint" | "metrics" | "improvements"
  */
 export function ForjaScreen() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>("board");
+  const tab = useForjaNav((s) => s.tab);
+  const setTab = useForjaNav((s) => s.setTab);
   const [openId, setOpenId] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [runs, setRuns] = useState<RunBoard | null>(null);

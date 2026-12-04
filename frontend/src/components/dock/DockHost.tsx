@@ -45,13 +45,15 @@ export function DockHost({ children, onClose }: { children?: React.ReactNode; on
     <section aria-label={t("shell.dock.label")} className="flex h-full min-h-0 flex-col bg-sub-100">
       <div className="flex h-control-lg flex-none items-center gap-1 border-b border-line-soft px-1">
         <div role="tablist" aria-label={t("shell.dock.tabs")} className="flex min-w-0 flex-1 items-center gap-1">
-          <Button role="tab" aria-selected={active === "primary"} size="sm" variant="ghost" className="max-w-full" onClick={() => setActive("primary")}>
-            <span className="truncate">{title}</span>
-          </Button>
           {split && (
-            <Button role="tab" aria-selected={active === "second"} size="sm" variant="ghost" onClick={() => setActive("second")}>
-              {t("shell.dock.label")}
-            </Button>
+            <>
+              <Button role="tab" aria-selected={active === "primary"} size="sm" variant="ghost" className="max-w-full" onClick={() => setActive("primary")}>
+                <span className="truncate">{title}</span>
+              </Button>
+              <Button role="tab" aria-selected={active === "second"} size="sm" variant="ghost" onClick={() => setActive("second")}>
+                {t("shell.dock.label")}
+              </Button>
+            </>
           )}
         </div>
         <Button iconOnly size="sm" variant="ghost" aria-label={t("shell.dock.splitAcross")} icon={<Columns2 size={14} aria-hidden />} onClick={() => setSplit("across")} />

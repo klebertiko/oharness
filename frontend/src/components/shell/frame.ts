@@ -16,7 +16,9 @@ export const SIDEBAR_COLLAPSE_AT = SIDEBAR_MIN / 2;
 
 export const DOCK_MIN = 240;
 export const DOCK_MAX = 960;
-export const DOCK_RATIO = 0.45;
+/** First-open width of the right panel. Narrow enough that a 1440px window keeps the list. */
+export const DOCK_DEFAULT = 320;
+export const DOCK_RATIO = 0.28;
 export const DOCK_COLLAPSE_AT = DOCK_MIN / 2;
 /** The center keeps this much before the dock takes more. Wide enough for the studio bar. */
 export const CENTER_MIN = 640;
@@ -89,7 +91,7 @@ export interface DockBox {
 export function dockBox(viewport: number, side: number, open: boolean, remembered: number | null): DockBox {
   if (!open) return { kind: "hidden", width: 0 };
   const available = Math.max(0, viewport - side);
-  const wanted = remembered ?? Math.round(viewport * DOCK_RATIO);
+  const wanted = remembered ?? DOCK_DEFAULT;
   const maxColumn = available - CENTER_MIN;
   if (maxColumn < DOCK_MIN) {
     const overlay = Math.min(Math.round(viewport * DOCK_RATIO), Math.max(DOCK_MIN, viewport - 48));
