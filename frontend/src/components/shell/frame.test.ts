@@ -50,11 +50,11 @@ describe("dock box", () => {
   it("uses the remembered width and yields before the center goes under its minimum", () => {
     const column = dockBox(1440, SIDEBAR_OPEN, true, null);
     expect(column.kind).toBe("column");
-    expect(1440 - SIDEBAR_OPEN - column.width).toBeGreaterThanOrEqual(CENTER_MIN);
+    expect(1440 - SIDEBAR_OPEN - column.width).toBeGreaterThanOrEqual(640);
     // A remembered wide panel still yields: the center never drops under its minimum.
     const wide = dockBox(1440, SIDEBAR_MAX, true, 900);
     expect(wide.kind).toBe("column");
-    expect(1440 - SIDEBAR_MAX - wide.width).toBeGreaterThanOrEqual(CENTER_MIN);
+    expect(1440 - SIDEBAR_MAX - wide.width).toBe(640);
     // When even the smallest panel would squeeze it, the panel floats over the edge instead.
     expect(dockBox(1100, SIDEBAR_OPEN, true, null).kind).toBe("overlay");
     const tight = dockBox(700, 0, true, null);
@@ -69,7 +69,8 @@ describe("dock box", () => {
     // Folded, the center gets the list's width back and keeps its minimum.
     const dock = dockBox(1440, SIDEBAR_RAIL, true, null);
     expect(1440 - SIDEBAR_RAIL - dock.width).toBeGreaterThan(1440 - SIDEBAR_OPEN - dockBox(1440, SIDEBAR_OPEN, true, null).width);
-    expect(1440 - SIDEBAR_RAIL - dock.width).toBeGreaterThanOrEqual(CENTER_MIN);
+    expect(1440 - SIDEBAR_RAIL - dock.width).toBe(720);
+    expect(CENTER_MIN).toBe(640);
   });
 
   it("hides when closed and collapses when dragged under the snap point", () => {
