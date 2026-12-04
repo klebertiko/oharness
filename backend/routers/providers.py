@@ -377,11 +377,13 @@ async def save_preference(
     if any(cid not in connections for cid in body.order):
         raise HTTPException(404, "Connection not found")
     place = {cid: index for index, cid in enumerate(body.order)}
-    # Commit copies first; swap them into memory only once the DB accepted them.
-    updated = {cid: {**row, "rank": place.get(cid)} for cid, row in connections.items()}
-    await connection_store.upsert_many(db, list(updated.values()))
-    connections.update(updated)
-    return {"order": list(body.order)}
+    # Ranks go to the rows that still exist (a connection deleted meanwhile is not
+    # brought back); memory follows only once the DB accepted them.
+    saved = await connection_store.update_ranks(db, {cid: place.get(cid) for cid in list(connections)})
+    for cid in saved:
+        if cid in connections:
+            connections[cid] = {**connections[cid], "rank": place.get(cid)}
+    return {"order": [cid for cid in body.order if cid in saved]}
 
 
 @router.delete("/connections/{connection_id}", status_code=204)

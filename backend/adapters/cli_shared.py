@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import AsyncIterator
+from typing import AsyncIterator, Callable
 
 from .base import AdapterResult
 
@@ -75,6 +75,8 @@ _ENV_ALLOWLIST_UPPER = {k.upper() for k in _ENV_ALLOWLIST}
 DEFAULT_TIMEOUT_S = 120.0
 # Cap on how much of each of stdout/stderr `run_cli` keeps in memory (#455).
 MAX_STREAM_BYTES = 1 * 1024 * 1024
+# Cap on one JSONL / text line while streaming CLI stdout (#302 / #561).
+MAX_LINE_BYTES = 64 * 1024
 
 
 def is_windows() -> bool:
@@ -280,6 +282,8 @@ async def run_cli(
     timeout: float = DEFAULT_TIMEOUT_S,
     stdin: str | None = None,
     max_stream_bytes: int = MAX_STREAM_BYTES,
+    on_stdout_line: Callable[[str], None] | None = None,
+    max_line_bytes: int = MAX_LINE_BYTES,
 ) -> CliRunResult:
     """
     Spawn ``argv`` as a subprocess — never through a shell — capture
@@ -291,6 +295,11 @@ async def run_cli(
     Each of stdout/stderr is capped at ``max_stream_bytes`` (default
     ``MAX_STREAM_BYTES``): bytes past the cap are discarded while the pipe is
     still drained, and ``truncated`` is set when either stream hit the cap.
+
+    ``on_stdout_line``, when given, receives each stdout line as it arrives
+    (``max_line_bytes`` per line, oversize lines skipped and counted as
+    truncation); ``stream_cli_stdout_lines`` builds on it so the one spawn
+    below stays the only place a CLI child is started.
 
     ``stdin``, when given, is written to the child's stdin instead of the
     prompt ever appearing as an argv element (see SEC-1, harness Security
@@ -311,7 +320,11 @@ async def run_cli(
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    out_task = asyncio.create_task(_read_capped(proc.stdout, max_stream_bytes))
+    out_task = asyncio.create_task(
+        _read_capped(proc.stdout, max_stream_bytes)
+        if on_stdout_line is None
+        else _read_lines(proc.stdout, max_stream_bytes, max_line_bytes, on_stdout_line)
+    )
     err_task = asyncio.create_task(_read_capped(proc.stderr, max_stream_bytes))
     input_bytes = stdin.encode("utf-8") if stdin is not None else None
     try:
@@ -395,6 +408,97 @@ INVALID_CLI_MODEL = (
     "The model name is not valid: use letters, digits, '.', '-', '_', ':' or '/', "
     f"start with a letter or digit, and keep it under {CLI_MODEL_MAX_LEN + 1} characters."
 )
+
+
+async def _read_lines(
+    stream: asyncio.StreamReader | None,
+    limit: int,
+    max_line_bytes: int,
+    on_line: Callable[[str], None],
+) -> tuple[bytes, bool]:
+    """Like ``_read_capped`` but hands each complete line to ``on_line`` as it arrives.
+
+    A line over ``max_line_bytes`` is skipped, and lines past ``limit`` total
+    bytes are dropped while the pipe keeps draining (#455, #302). Returns the
+    kept bytes and whether anything was dropped.
+    """
+    if stream is None:
+        return b"", False
+    pending = bytearray()
+    kept = bytearray()
+    truncated = False
+    oversize = False
+
+    def _emit(raw: bytes) -> None:
+        nonlocal truncated
+        if raw.endswith(b"\r"):
+            raw = raw[:-1]
+        if len(raw) > max_line_bytes or len(kept) + len(raw) + 1 > limit:
+            truncated = True
+            return
+        kept.extend(raw)
+        kept.extend(b"\n")
+        on_line(raw.decode("utf-8", "replace"))
+
+    while chunk := await stream.read(8192):
+        pending.extend(chunk)
+        while (nl := pending.find(b"\n")) >= 0:
+            raw = bytes(pending[:nl])
+            del pending[: nl + 1]
+            if oversize:
+                oversize = False  # tail of a line already dropped
+                continue
+            _emit(raw)
+        if len(pending) > max_line_bytes:
+            # Oversize unterminated span: drop it so it cannot grow forever.
+            pending.clear()
+            oversize = True
+            truncated = True
+    if pending and not oversize:
+        _emit(bytes(pending))
+    return bytes(kept), truncated
+
+
+_STREAM_DONE = object()
+
+
+async def stream_cli_stdout_lines(
+    argv: list[str],
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    timeout: float = DEFAULT_TIMEOUT_S,
+    stdin: str | None = None,
+    max_stream_bytes: int = MAX_STREAM_BYTES,
+    max_line_bytes: int = MAX_LINE_BYTES,
+) -> AsyncIterator[str | CliRunResult]:
+    """Yield stdout lines as they arrive, then a final ``CliRunResult``.
+
+    Runs through ``run_cli`` (same spawn, timeout, byte ceilings and kill on
+    cancel); closing the iterator early cancels the run and kills the child.
+    """
+    queue: asyncio.Queue = asyncio.Queue()
+    task = asyncio.create_task(
+        run_cli(
+            argv,
+            cwd=cwd,
+            env=env,
+            timeout=timeout,
+            stdin=stdin,
+            max_stream_bytes=max_stream_bytes,
+            on_stdout_line=queue.put_nowait,
+            max_line_bytes=max_line_bytes,
+        )
+    )
+    task.add_done_callback(lambda _t: queue.put_nowait(_STREAM_DONE))
+    try:
+        while (item := await queue.get()) is not _STREAM_DONE:
+            yield item
+        yield task.result()
+    finally:
+        if not task.done():
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
 
 def valid_cli_model(model: str) -> bool:
