@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from studio_copilot import field_assist as fa
+from studio_nilo import field_assist as fa
 
 
 def _req(**over):

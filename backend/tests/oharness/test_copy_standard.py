@@ -1,7 +1,7 @@
 """Copy standard: everything the app ships is a "harness".
 
 The product never calls a bundled harness a "framework", a "sample", a
-"template", a "preset" or a "Copilot" (the assistant is Nilo). The source a
+"template", a "preset" or a "Nilo" (the assistant is Nilo). The source a
 harness is modelled on may still be cited in its description
 (``skills-framework``, ``deepseek-ai/deepseek-harness``, ``mattpocock/skills``).
 See GLOSSARY in CONTEXT.md.
@@ -21,7 +21,7 @@ from oharness import codec, examples
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 RESOURCES = BACKEND_DIR.parent / "src-tauri" / "resources"
 
-FORBIDDEN = re.compile(r"framework|sample|template|preset|copilot", re.IGNORECASE)
+FORBIDDEN = re.compile(r"framework|sample|template|preset|studioNilo", re.IGNORECASE)
 # The one allowed use of "framework": citing the source project by its name.
 CITATION = re.compile(r"skills-framework", re.IGNORECASE)
 

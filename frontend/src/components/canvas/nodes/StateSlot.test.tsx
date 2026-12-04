@@ -4,8 +4,8 @@ import { StateSlot } from "./BaseNode";
 
 afterEach(cleanup);
 
-describe("StateSlot copilot marks", () => {
-  it("shows + new and ~ edited for an idle node with a pending Copilot mark", () => {
+describe("StateSlot studioNilo marks", () => {
+  it("shows + new and ~ edited for an idle node with a pending Nilo mark", () => {
     const { rerender } = render(<StateSlot data={{ label: "A" }} type="agent" mark="added" />);
     expect(screen.getByText("+ new")).toBeTruthy();
     rerender(<StateSlot data={{ label: "A" }} type="agent" mark="changed" />);

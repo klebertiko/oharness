@@ -5,7 +5,7 @@ Short reader's version of [`CONTEXT.md`](../CONTEXT.md), which is the source of 
 Two rules shape every word below:
 
 - **Everything is a harness.** What the product ships, shows or opens is a harness, never a framework, template, preset, sample or example. The bundled ones are **Bundled harnesses**.
-- **The assistant is Nilo.** Nilo greets, drafts harnesses in Studio and answers in chat. Nilo is not a role in the crew and is never called Copilot, AI assistant or bot.
+- **The assistant is Nilo.** Nilo greets, drafts harnesses in Studio and answers in chat. Nilo is not a role in the crew and is never called Nilo, AI assistant or bot.
 
 | Term | Meaning |
 | --- | --- |
@@ -42,4 +42,4 @@ Two rules shape every word below:
 | **Forja agent** | A long-lived actor of the Forja described in `.oharness/forja` (not the Agent node of a harness). |
 | **Flow** | The run-bar switch that records advisory evidence on a harness run. It is off by default and never a gate. The app also keeps a global Flow state (`enabled` + `epoch` via `GET/PUT /flow/config`, ADR 0066). When on, model calls also receive a short English state preamble on `system_prompt` (layer A). Each run journals a `flow_mode` event so the transcript shows which calls ran under Flow. The shared co-flow UX is not in the app yet. |
 
-Code may keep older words (`example` in the `/bundles/examples` route, `copilot` in some module names); only text a person reads follows this glossary. Retired UI wording is mapped in the Copy standard of `CONTEXT.md`.
+Code may keep older words (`example` in the `/bundles/examples` route, `studioNilo` in some module names); only text a person reads follows this glossary. Retired UI wording is mapped in the Copy standard of `CONTEXT.md`.

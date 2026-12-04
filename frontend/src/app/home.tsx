@@ -32,8 +32,8 @@ import { currentPath, parsePath } from "@/components/shell/routes";
 import { apiUrl } from "@/lib/apiBase";
 
 import { Toolbar } from "@/components/toolbar/Toolbar";
-import { StudioSidePanel } from "@/components/copilot/StudioSidePanel";
-import { useCopilotStore } from "@/store/copilotStore";
+import { StudioSidePanel } from "@/components/studio-nilo/StudioSidePanel";
+import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { HarnessCanvas } from "@/components/canvas/HarnessCanvas";
 import { ARRANGE_CHORD } from "@/components/canvas/CanvasDock";
 import { ValidateDock } from "@/components/studio/ValidateDock";
@@ -82,8 +82,8 @@ export function Home({ initialPath }: { initialPath?: string }) {
   const [mounted, setMounted] = useState(false);
   const [backendOk, setBackendOk] = useState(false);
   const isStudio = section === "studio";
-  const copilotOpen = useCopilotStore((s) => s.open);
-  const openCopilot = useCopilotStore((s) => s.openCopilot);
+  const studioNiloOpen = useStudioNiloStore((s) => s.open);
+  const openStudioNilo = useStudioNiloStore((s) => s.openStudioNilo);
 
   const loc = parsePath(path);
 
@@ -121,9 +121,9 @@ export function Home({ initialPath }: { initialPath?: string }) {
 
   // A selected block opens the dock unless the person closed it. Navigation does not.
   useEffect(() => {
-    const inspector = isStudio && studioView === "editor" && Boolean(selectedNodeId || copilotOpen);
+    const inspector = isStudio && studioView === "editor" && Boolean(selectedNodeId || studioNiloOpen);
     if (inspector && !useShellStore.getState().dockSuppressed) useShellStore.getState().setRightOpen(true);
-  }, [isStudio, studioView, selectedNodeId, copilotOpen]);
+  }, [isStudio, studioView, selectedNodeId, studioNiloOpen]);
 
   // `section` is the single source of truth for what's on screen; keep the
   // legacy modeStore in step so TitleBar and canvas hooks stay coherent.
@@ -263,14 +263,14 @@ export function Home({ initialPath }: { initialPath?: string }) {
             run: actions.importJson,
           },
           {
-            id: "copilot",
+            id: "studioNilo",
             label: tr("shell.cmd.askNilo"),
             group: tr("shell.cmd.group.studio"),
             icon: Sparkles,
             chord: "Mod+I",
             keywords: "assistant ai build graph",
             disabled: studioView !== "editor",
-            run: openCopilot,
+            run: openStudioNilo,
           },
           {
             id: "arrange",
@@ -306,7 +306,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
     }));
 
     return [...studioOnly, ...languages];
-  }, [locale, nodes.length, executionMode, isRunning, selectedNodeId, actions, isStudio, studioView, openCopilot]);
+  }, [locale, nodes.length, executionMode, isRunning, selectedNodeId, actions, isStudio, studioView, openStudioNilo]);
 
   const missingSession = mounted && threadsReady && Boolean(loc.sessionId) && !threads.some((thread) => thread.id === loc.sessionId);
   const sessionTitle = mounted ? threads.find((thread) => thread.id === loc.sessionId)?.title : undefined;
@@ -398,10 +398,10 @@ export function Home({ initialPath }: { initialPath?: string }) {
         left={null}
         breadcrumb={breadcrumb}
         stage={stage}
-        right={isStudio && studioView === "editor" && (selectedNodeId || copilotOpen) ? <StudioSidePanel /> : null}
+        right={isStudio && studioView === "editor" && (selectedNodeId || studioNiloOpen) ? <StudioSidePanel /> : null}
         onDismissRight={() => {
           setSelectedNode(null);
-          useCopilotStore.getState().close();
+          useStudioNiloStore.getState().close();
         }}
       />
     </ReactFlowProvider>

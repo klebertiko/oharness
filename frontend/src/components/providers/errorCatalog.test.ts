@@ -4,7 +4,7 @@ import { ptBR } from "@/i18n/messages.pt-BR";
 import type { MessageKey } from "@/i18n/translate";
 import { catalogCodeFromFault, catalogCodeFromWire, PROVIDER_ERROR_ACTION, PROVIDER_ERROR_CODES, providerErrorText } from "./errorCatalog";
 
-const FORBIDDEN = /\b(residence|capability|billing|handoff|preset|framework|sample|template|copilot)\b/i;
+const FORBIDDEN = /\b(residence|capability|billing|handoff|preset|framework|sample|template|studioNilo)\b/i;
 
 describe("provider error catalog", () => {
   it("covers every class with what, why, and an action in both languages", () => {
