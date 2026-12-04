@@ -140,8 +140,8 @@ async function session(sc, { theme = "dark", locale = "en", viewport = { width: 
     if (m.type() === "error" && !/status of 404/.test(m.text()) && !(sc.down && /status of 503/.test(m.text()))) errors.push(m.text().slice(0, 160));
   });
   await page.goto(base, { waitUntil: "networkidle" });
-  await clickDestination(page, "Providers");
-  await page.getByRole("heading", { level: 1, name: /^(Providers)$/ }).waitFor({ state: "attached" });
+  await clickDestination(page, locale === "pt-BR" ? "Conexões" : "Providers");
+  await page.getByRole("heading", { level: 1, name: /^(Providers|Conexões)$/ }).waitFor({ state: "attached" });
   return { context, page, errors, unexpected, sc };
 }
 

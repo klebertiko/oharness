@@ -21,6 +21,7 @@ import { LOCALES, LOCALE_NAME } from "@/i18n/locale";
 import { tr, useLocaleStore, useT } from "@/i18n/store";
 import { StudioOverview } from "@/components/studio/StudioOverview";
 import { StudioActionsBar } from "@/components/studio/StudioActionsBar";
+import { EmptyCanvasCard } from "@/components/studio/EmptyCanvasCard";
 import { newStudioHarness, openStudioPreset } from "@/lib/studio";
 import { hasStudioDraft, startAutosave } from "@/lib/studioDocuments";
 import { Button, EmptyState } from "@/components/ui";
@@ -33,7 +34,6 @@ import { settingsSectionLabel } from "@/components/shell/DestinationList";
 import { useListColumn } from "@/components/shell/listColumn";
 import { apiUrl } from "@/lib/apiBase";
 
-import { Toolbar } from "@/components/toolbar/Toolbar";
 import { StudioSidePanel } from "@/components/studio-nilo/StudioSidePanel";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { HarnessCanvas } from "@/components/canvas/HarnessCanvas";
@@ -99,7 +99,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
   const t = useT();
   const setMode = useModeStore((s) => s.setMode);
   const actions = useHarnessActions();
-  const { studioView, setPaletteOpen, setSection, setStudioView } = useShellStore();
+  const { studioView, setPaletteOpen, setLibraryOpen, setSection, setStudioView } = useShellStore();
   const section = useShellStore((s) => s.section);
   const [path, setPath] = useState(initialPath ?? "/");
   const threads = useThreadStore((s) => s.threads);
@@ -109,6 +109,10 @@ export function Home({ initialPath }: { initialPath?: string }) {
   const isStudio = section === "studio";
   const studioNiloOpen = useStudioNiloStore((s) => s.open);
   const openStudioNilo = useStudioNiloStore((s) => s.openStudioNilo);
+  const niloTab = useStudioNiloStore((s) => s.tab);
+  const dockShown = useShellStore((s) => s.dockOpen && !s.dockSuppressed);
+  // With the Nilo panel already open its composer is the one primary, so the card only points at it.
+  const niloPanelOpen = studioNiloOpen && niloTab === "studioNilo" && dockShown;
 
   const loc = parsePath(path);
 
@@ -339,23 +343,12 @@ export function Home({ initialPath }: { initialPath?: string }) {
 
   const studioStage = studioView === "overview" ? <StudioOverview /> : (
     <div className="flex h-full min-h-0 flex-col">
-      <StudioActionsBar />
+      <StudioActionsBar onRun={actions.run} onStop={actions.stop} />
       <div className="relative min-h-0 flex-1">
         <HarnessCanvas onNodeClick={(id) => setSelectedNode(id)} />
         {nodes.length === 0 && (
           <div className="pointer-events-none absolute inset-4 flex items-center justify-center">
-            <EmptyState
-              className="pointer-events-auto max-w-[320px] bg-sub-100"
-              title="This canvas is empty"
-              action={
-                // The Blocks list is a side panel; on a phone it is hidden, and the palette lists every block.
-                <Button className="md:hidden" onClick={() => setPaletteOpen(true)}>
-                  Add a block
-                </Button>
-              }
-            >
-              Add a block from the Blocks list, or use Import .ohm in the bundle bar below.
-            </EmptyState>
+            <EmptyCanvasCard niloPanelOpen={niloPanelOpen} onAskNilo={openStudioNilo} onAddBlock={() => setPaletteOpen(true)} onOpenFile={() => setLibraryOpen(true)} />
           </div>
         )}
       </div>
@@ -406,14 +399,7 @@ export function Home({ initialPath }: { initialPath?: string }) {
         selectedId={selectedNodeId}
         backendOk={backendOk}
         immersive={isStudio && studioView === "overview"}
-        toolbar={
-          isStudio && studioView === "editor" ? (
-            <Toolbar
-              onRun={actions.run}
-              onStop={actions.stop}
-            />
-          ) : null
-        }
+        toolbar={null}
         left={null}
         breadcrumb={breadcrumb}
         stage={stage}

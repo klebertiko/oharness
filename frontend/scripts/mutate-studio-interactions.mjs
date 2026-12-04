@@ -51,7 +51,7 @@ const cases = [
   [
     "stale-validation-visible",
     "src/components/studio/ValidateDock.tsx",
-    "const fresh = resultFor === key;",
+    "const fresh = imported || resultFor === key;",
     "const fresh = true;"
   ],
   [
@@ -81,7 +81,7 @@ const cases = [
 ];
 const results = [];
 for (const [id, file, before, after] of cases) {
-  const target = join(sandbox, file), original = readFileSync(target, "utf8");
+  const target = join(sandbox, file), original = readFileSync(target, "utf8").replace(/\r\n/g, "\n");
   if (!original.includes(before)) throw new Error("Missing mutation target: " + id);
   writeFileSync(target, original.replace(before, after));
   let outcome;

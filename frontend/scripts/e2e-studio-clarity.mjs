@@ -190,7 +190,7 @@ try {
   step = "importing an edited default-ID bundle";
   await clickDestination(page, "Studio");
   await page.getByRole("button", { name: "Back to Studio", exact: true }).click();
-  await page.getByRole("button", { name: "Open .ohm", exact: true }).click();
+  await page.getByRole("button", { name: "Open file", exact: true }).click();
   const imported = { ...bundled, manifest: { ...bundled.manifest, name: "Edited framework copy" }, graph: { nodes: [{ id: "edited-copy", type: "agent", role: "agent", label: "Edited copy", position: { x: 120, y: 100 }, data: { label: "Edited copy", providerIds: ["openai"] } }], edges: [] } };
   await page.getByRole("dialog", { name: "Harness library" }).locator('input[type="file"]').setInputFiles({ name: "edited.ohm", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(imported)) });
   await page.locator('.react-flow__node[data-id="edited-copy"]').waitFor();

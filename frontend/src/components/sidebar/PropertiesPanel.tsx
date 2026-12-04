@@ -12,6 +12,7 @@ import type { AssistField } from "@/lib/studioNilo/contract";
 import { AssistRow, AssistToggle, useFieldAssist } from "./FieldAssist";
 import type { NodeData, AdapterType, NodeType } from "@/lib/types";
 import { fmtNumber, tr, useT } from "@/i18n/store";
+import { portName } from "@/lib/vocab";
 import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { providerReadiness } from "@/components/agent/chatProvider";
 import { ModelPicker } from "@/components/providers/ModelPicker";
@@ -141,7 +142,7 @@ function PortTable({ nodeId, type }: { nodeId: string; type: NodeType }) {
             />
             <span className="t-meta w-12 flex-none truncate text-ink-mute">{r.dir === "in" ? t("sidebar.props.in") : t("sidebar.props.out")}</span>
             <span className="t-meta w-14 flex-none truncate" style={{ color: tone }}>
-              {r.port.label}
+              {portName(t, r.port.label)}
             </span>
             <span className="t-body min-w-0 flex-1 truncate text-right text-ink-mute">
               {wired ? r.wires.map((w) => nameOf(r.dir === "in" ? w.source : w.target)).join(", ") : "—"}

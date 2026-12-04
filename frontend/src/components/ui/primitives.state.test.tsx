@@ -6,6 +6,7 @@ import { axeViolations } from "@/test/axe";
 import { useRetained, useSpinner } from "./async";
 import { Checkbox } from "./Checkbox";
 import { ErrorState } from "./ErrorState";
+import { Button } from "./Button";
 import { IconButton } from "./IconButton";
 import { Menu } from "./Menu";
 import { Switch } from "./Switch";
@@ -175,5 +176,23 @@ describe("useSpinner", () => {
     });
     expect(screen.getByText("hidden")).toBeTruthy();
     vi.useRealTimers();
+  });
+});
+
+describe("Button disabled state", () => {
+  it("is a plain grey control, never a faded one, so its text keeps its contrast in both themes", () => {
+    render(
+      <>
+        <Button variant="primary" disabled>Primary</Button>
+        <Button variant="secondary" disabled>Secondary</Button>
+        <Button variant="ghost" disabled>Ghost</Button>
+      </>,
+    );
+    for (const name of ["Primary", "Secondary", "Ghost"]) {
+      const cls = screen.getByRole("button", { name }).className;
+      expect(cls, name).not.toMatch(/opacity/);
+      expect(cls, name).toMatch(/disabled:text-ink-mute/);
+    }
+    expect(screen.getByRole("button", { name: "Primary" }).className).toMatch(/disabled:bg-sub-300/);
   });
 });

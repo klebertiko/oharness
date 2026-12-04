@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui";
 import type { NodeTemplate, NodeType } from "@/lib/types";
 import { useT } from "@/i18n/store";
 import type { MessageKey } from "@/i18n/translate";
+import { typeName } from "@/lib/vocab";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    The palette.
@@ -52,7 +53,7 @@ function TemplateRow({ template }: { template: NodeTemplate }) {
       position: anchor
         ? { x: anchor.position.x + 260, y: anchor.position.y }
         : { x: 0, y: 0 },
-      data: { label: template.label, ...structuredClone(template.defaultData) },
+      data: { ...structuredClone(template.defaultData), label: typeName(t, template.type, template.label) },
     });
     store.setSelectedNode(id);
   };
@@ -66,7 +67,7 @@ function TemplateRow({ template }: { template: NodeTemplate }) {
     <button
       type="button"
       draggable
-      aria-label={t("sidebar.palette.add", { label: template.label })}
+      aria-label={t("sidebar.palette.add", { label: typeName(t, template.type, template.label) })}
       onClick={add}
       onDragStart={onDragStart}
       title={t("sidebar.palette.tooltip", { description: DESCRIPTION[type] ? t(DESCRIPTION[type]) : template.description })}
@@ -81,7 +82,7 @@ function TemplateRow({ template }: { template: NodeTemplate }) {
       </span>
 
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="t-body truncate text-ink-dim group-hover:text-ink">{template.label}</span>
+        <span className="t-body truncate text-ink-dim group-hover:text-ink">{typeName(t, template.type, template.label)}</span>
         <span className="t-meta truncate text-ink-mute">{portShape(type, t)}</span>
       </span>
 

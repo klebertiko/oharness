@@ -56,18 +56,47 @@ it("names the harness and says where it came from and whether it is saved", () =
   expect(screen.getByText("Unsaved changes")).toBeTruthy();
 });
 
-it("shows every file action as a labelled button", () => {
+const fileMenu = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "File" }));
+  return screen.getByRole("menu");
+};
+const choose = async (name: string | RegExp) => userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name }));
+
+it("groups every file action in one File menu and keeps Save beside it", async () => {
   setDraft(null);
   render(<StudioActionsBar />);
-  for (const name of ["New", "Open bundled harness", "Save", "Save as…", "Discard", "Delete draft"]) {
-    expect(screen.getByRole("button", { name })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Save" })).toBeTruthy();
+  for (const name of ["Open bundled harness", "Save as…", "Discard", "Delete draft"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
   }
+  const menu = await fileMenu();
+  for (const name of ["Open bundled harness", "Save as…", "Discard", "Delete draft"]) {
+    expect(within(menu).getByRole("menuitem", { name })).toBeTruthy();
+  }
+  // Creating a harness has one home, the destination list; the bar does not repeat it.
+  expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Start blank" })).toBeNull();
+});
+
+it("has no primary action: Save is plain, and an empty canvas does not repeat Ask Nilo", () => {
+  setDraft(null);
+  useCanvasStore.setState({ nodes: [] });
+  render(<StudioActionsBar />);
+  expect(screen.getByRole("button", { name: "Save" }).className).not.toContain("bg-signal");
+  expect(screen.queryByRole("button", { name: "Ask Nilo" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Use in chat" })).toBeNull();
+  cleanup();
+  setDraft(null);
+  render(<StudioActionsBar />);
+  expect(screen.getByRole("button", { name: "Ask Nilo" }).className).not.toContain("bg-signal");
+  expect(screen.getByRole("button", { name: "Use in chat" })).toBeTruthy();
 });
 
 it("Save as asks for a name, then saves a copy under it", async () => {
   setDraft(null);
   render(<StudioActionsBar />);
-  await userEvent.click(screen.getByRole("button", { name: "Save as…" }));
+  await fileMenu();
+  await choose("Save as…");
   const input = screen.getByRole("textbox", { name: "Name of the copy" });
   await userEvent.clear(input);
   await userEvent.type(input, "Copy of it");
@@ -79,16 +108,19 @@ it("Discard and Delete ask for confirmation first, and Cancel does nothing", asy
   setDraft("h1");
   docs.useStudioDocsStore.setState({ dirty: true });
   render(<StudioActionsBar />);
-  await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+  await fileMenu();
+  await choose("Discard");
   expect(docs.discardStudioChanges).not.toHaveBeenCalled();
   await userEvent.click(within(screen.getByRole("group", { name: "Confirm discard" })).getByRole("button", { name: "Cancel" }));
   expect(docs.discardStudioChanges).not.toHaveBeenCalled();
 
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await fileMenu();
+  await choose("Delete");
   await userEvent.click(within(screen.getByRole("group", { name: "Confirm delete" })).getByRole("button", { name: "Cancel" }));
   expect(docs.removeSavedHarness).not.toHaveBeenCalled();
 
-  await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+  await fileMenu();
+  await choose("Delete");
   await userEvent.click(within(screen.getByRole("group", { name: "Confirm delete" })).getByRole("button", { name: "Delete harness" }));
   await waitFor(() => expect(docs.removeSavedHarness).toHaveBeenCalledWith("h1"));
 });
@@ -96,29 +128,42 @@ it("Discard and Delete ask for confirmation first, and Cancel does nothing", asy
 it("deleting a draft discards it, and a bundled harness offers no Delete", async () => {
   setDraft(null);
   render(<StudioActionsBar />);
-  await userEvent.click(screen.getByRole("button", { name: "Delete draft" }));
+  await fileMenu();
+  await choose("Delete draft");
   await userEvent.click(within(screen.getByRole("group", { name: "Confirm delete" })).getByRole("button", { name: "Delete harness" }));
   await waitFor(() => expect(docs.discardStudioChanges).toHaveBeenCalled());
   cleanup();
   setDraft(null, "oharness.example.deepseek-harness");
   render(<StudioActionsBar />);
-  expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
+  const menu = await fileMenu();
+  expect(within(menu).queryByRole("menuitem", { name: /^Delete/ })).toBeNull();
 });
 
 it("lists every example the catalog returns and opens the chosen one as a copy", async () => {
   setDraft("h1");
   render(<StudioActionsBar />);
-  await userEvent.click(screen.getByRole("button", { name: "Open bundled harness" }));
+  await fileMenu();
+  await choose("Open bundled harness");
+  const submenus = screen.getAllByRole("menu");
+  const list = submenus[submenus.length - 1];
   for (const n of ["Agile Harness", "Agent + review", "DeepSeek Harness"]) {
-    expect(await screen.findByRole("option", { name: new RegExp("^" + n.replace("+", "\\+")) })).toBeTruthy();
+    expect(await within(list).findByRole("menuitem", { name: n })).toBeTruthy();
   }
-  await userEvent.click(screen.getByRole("option", { name: /DeepSeek Harness/ }));
+  await userEvent.click(within(list).getByRole("menuitem", { name: "DeepSeek Harness" }));
   expect(studio.openStudioExample).toHaveBeenCalledWith(expect.objectContaining({ id: "oharness.example.deepseek-harness" }));
 });
-
 it("Save runs the explicit save", async () => {
   setDraft(null);
   render(<StudioActionsBar />);
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(docs.saveHarnessNow).toHaveBeenCalled();
+});
+
+it("carries the run controls in the same bar, so the editor has one row of chrome", () => {
+  setDraft("h1");
+  render(<StudioActionsBar />);
+  const controls = screen.getByRole("toolbar", { name: "Run and history" });
+  expect(controls.closest("section")).toBeNull();
+  expect(controls.parentElement?.contains(screen.getByRole("button", { name: "Save" }))).toBe(true);
+  expect(screen.getByRole("button", { name: /^Run/ })).toBeTruthy();
 });

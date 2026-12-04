@@ -53,7 +53,7 @@ try {
         await page.waitForTimeout(250);
         if (dest === "Studio" && !(await page.locator(".oh-header-name").count())) {
           // The editor shows the harness name field in the bar: the widest thing that can crowd the search button.
-          await page.getByRole("button", { name: /new harness/i }).first().click();
+          await page.getByRole("button", { name: /start blank/i }).first().click();
           await page.locator(".oh-header-name").waitFor();
         }
         const m = await page.evaluate(() => {

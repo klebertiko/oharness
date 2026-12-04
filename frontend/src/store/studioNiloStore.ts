@@ -1,5 +1,6 @@
 "use client";
 import { create } from "zustand";
+import { tr } from "@/i18n/store";
 import { useShellStore } from "@/components/shell/shellStore";
 import { planGraphEdit } from "@/lib/studioNilo/api";
 import { describeFailure } from "@/lib/studioNilo/errors";
@@ -76,7 +77,7 @@ interface StudioNiloState {
 const HISTORY_TURNS = 6;
 /** The backend refuses a history turn longer than this. */
 const HISTORY_TEXT_MAX = 2000;
-const CONFLICT = "The graph changed since Nilo proposed this, so it no longer fits.";
+const conflict = () => tr("nilo.err.conflict");
 const newId = () => crypto.randomUUID();
 
 const isAbort = (err: unknown) => err instanceof DOMException && err.name === "AbortError";
@@ -170,7 +171,7 @@ export const useStudioNiloStore = create<StudioNiloState>((set, get) => ({
       const liveGraph = toStudioNiloGraph(live.nodes, live.edges);
       const ops = Array.isArray(res.ops) ? res.ops : null;
       const checked = ops && validateOps(liveGraph, ops);
-      if (!ops || !checked || !checked.ok) return fail({ text: "The graph changed while Nilo was working", retry: text });
+      if (!ops || !checked || !checked.ok) return fail({ text: tr("nilo.err.changedWhileWorking"), retry: text });
 
       const proposal: Proposal | undefined =
         ops.length > 0 ? { state: "pending", ops, lines: describeOps(ops, liveGraph), excluded: [], seq: null } : undefined;
@@ -211,7 +212,7 @@ export const useStudioNiloStore = create<StudioNiloState>((set, get) => ({
     const live = useCanvasStore.getState();
     // The whole proposal, not the person's selection: only a change in the graph makes it stale.
     if (validateOps(toStudioNiloGraph(live.nodes, live.edges), p.ops).ok) return;
-    set({ turns: patchProposal(get().turns, turnId, { state: nextState("pending", "conflict")!, notice: CONFLICT }), marks: {} });
+    set({ turns: patchProposal(get().turns, turnId, { state: nextState("pending", "conflict")!, notice: conflict() }), marks: {} });
   },
 
   apply: (turnId) => {
@@ -225,7 +226,7 @@ export const useStudioNiloStore = create<StudioNiloState>((set, get) => ({
     if (!checked.ok) {
       const stale = !validateOps(graph, p.ops).ok;
       set({
-        turns: patchProposal(get().turns, turnId, stale ? { state: nextState(p.state, "conflict")!, notice: CONFLICT } : { notice: checked.errors[0].message }),
+        turns: patchProposal(get().turns, turnId, stale ? { state: nextState(p.state, "conflict")!, notice: conflict() } : { notice: checked.errors[0].message }),
         marks: stale ? {} : get().marks,
       });
       return;

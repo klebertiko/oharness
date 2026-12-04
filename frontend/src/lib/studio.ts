@@ -1,3 +1,4 @@
+import { tr } from "@/i18n/store";
 import { useShellStore } from "@/components/shell/shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useStudioNiloStore } from "@/store/studioNiloStore";
@@ -47,7 +48,7 @@ export function openStudioPreset(preset: (typeof HARNESS_PRESETS)[number]): void
 
 export function newStudioHarness(): void {
   const bundle = composeBundleFromCanvas(null, {
-    nodes: [], edges: [], harnessMeta: { name: "Untitled harness", description: "" },
+    nodes: [], edges: [], harnessMeta: { name: tr("studio.untitled"), description: "" },
   });
   openStudioBundle(bundle as unknown as HarnessBundle);
   useCanvasStore.getState().setExecutionMode("mock");

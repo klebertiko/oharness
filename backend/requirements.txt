@@ -1,4 +1,8 @@
 fastapi==0.165.0
+# Transitive, pinned so CI stops floating: fastapi 0.165 telemetry calls
+# opentelemetry get_logger with extra args that 1.46.0 (released 2026-12-04)
+# rejected, breaking pytest on every PR.
+opentelemetry-api==1.45.3
 uvicorn[standard]==0.54.0
 sqlalchemy[asyncio]==2.1.9
 aiosqlite==0.22.1

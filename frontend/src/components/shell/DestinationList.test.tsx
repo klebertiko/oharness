@@ -2,14 +2,16 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DestinationList, settingsSectionLabel } from "./DestinationList";
 import { useShellStore } from "./shellStore";
+import { useCanvasStore } from "@/store/canvasStore";
 
 vi.mock("@/components/providers/providerStore", () => ({
   useProviderStore: (sel: (s: { connections: unknown[]; selectedId: string; select: () => void; loadState: string }) => unknown) =>
     sel({ connections: [], selectedId: "", select: () => {}, loadState: "ready" }),
 }));
 
+const docs = { items: [] as { id: string; name: string }[] };
 vi.mock("@/lib/studioDocuments", () => ({
-  useStudioDocsStore: (sel: (s: { items: unknown[]; refresh: () => Promise<void> }) => unknown) => sel({ items: [], refresh: async () => {} }),
+  useStudioDocsStore: (sel: (s: { items: unknown[]; refresh: () => Promise<void> }) => unknown) => sel({ items: docs.items, refresh: async () => {} }),
   openSavedHarness: async () => {},
 }));
 
@@ -24,8 +26,33 @@ it("on Studio the list is harnesses, not sessions", () => {
   useShellStore.setState({ section: "studio" });
   render(<DestinationList />);
   expect(screen.getByRole("heading", { name: "Harnesses" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "New harness" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Start blank" })).toBeTruthy();
   expect(screen.queryByText(/sess/i)).toBeNull();
+});
+
+it("keeps Start blank plain: Studio's one primary lives in the stage", () => {
+  useShellStore.setState({ section: "studio" });
+  render(<DestinationList />);
+  expect(screen.getByRole("button", { name: "Start blank" }).className).not.toContain("bg-signal");
+  expect(screen.getByText("Opens an empty canvas, without Nilo.")).toBeTruthy();
+});
+
+it("lists the harness open in the editor, selected, even before it is saved", () => {
+  useShellStore.setState({ section: "studio", studioView: "editor" });
+  useCanvasStore.setState({ harnessMeta: { id: null, name: "Untitled harness", description: "" } });
+  docs.items = [{ id: "h1", name: "Saved one" }];
+  render(<DestinationList />);
+  const open = screen.getByRole("button", { name: /Untitled harness/ });
+  expect(open.getAttribute("aria-current")).toBe("true");
+  expect(open.textContent).toContain("Draft");
+  expect(screen.getByRole("button", { name: "Saved one" }).getAttribute("aria-current")).toBeNull();
+  expect(screen.queryByText(/appear here/)).toBeNull();
+  cleanup();
+  useCanvasStore.setState({ harnessMeta: { id: "h1", name: "Saved one", description: "" } });
+  render(<DestinationList />);
+  expect(screen.getAllByRole("button", { name: /Saved one/ })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: /Saved one/ }).getAttribute("aria-current")).toBe("true");
+  docs.items = [];
 });
 
 it("on Settings the list is the settings sections", () => {
