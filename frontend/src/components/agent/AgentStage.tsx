@@ -40,6 +40,7 @@ import { RunDetailRegion, RunDetailToggle } from "@/components/agent-run/RunDeta
 import { SubagentToggle } from "@/components/agent/SubagentToggle";
 import { useSubagentStore } from "@/store/subagentStore";
 import { ToolHooksButton } from "@/components/agent/ToolHooksSheet";
+import { MemoryButton } from "@/nilo/memory/MemoryButton";
 import { FlowToggle } from "@/components/agent-run/FlowToggle";
 import { RunBudgetField } from "@/components/agent-run/RunBudgetField";
 import { useT } from "@/i18n/store";
@@ -648,6 +649,7 @@ ${text}` : text);
             {enabled && <FlowToggle />}
             <RunBudgetField />
             <ToolHooksButton />
+            <MemoryButton />
             </fieldset>
             <span className="flex-1" />
             {missing ? (
