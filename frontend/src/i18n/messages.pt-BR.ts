@@ -637,6 +637,7 @@ export const ptBR: Record<MessageKey, string> = {
   "shell.cmd.group.session": "Sessão",
   "shell.nav.plugins": "Plugins",
   "shell.nav.settings": "Configurações",
+  "shell.nav.utilities": "Conexões e configurações",
   "shell.forja.inbox": "Caixa de entrada",
   "shell.forja.items": "Itens",
   "shell.dock.label": "Dock",

@@ -1,123 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 
-import { Panel } from "@/components/ui";
-import { Button, EmptyState, Input } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { useI18n } from "@/i18n/store";
 import type { MessageKey } from "@/i18n/translate";
 import { cn } from "@/lib/utils";
 import { useThreadStore, type Thread } from "@/store/threadStore";
 
 /**
- * The chat list beside the conversation. New chat on top, chats grouped by
- * recency, and a per-row menu for rename / archive / delete. Archived chats
- * live in a collapsed section at the bottom until restored or removed.
- *
- * It is a navigation list, not a listbox: each row is a button, the open chat
- * carries `aria-current`, and the arrow keys move between rows (and open the
- * chat they land on).
+ * One session in the sidebar: the title opens it, the trailing button opens
+ * rename / archive / delete. Delete asks first and focuses Cancel. Unread and
+ * "needs you" markers carry a word for screen readers, never colour alone.
  */
-export function ThreadsSidebar() {
-  const { t } = useI18n();
-  const threads = useThreadStore((s) => s.threads);
-  const activeThreadId = useThreadStore((s) => s.activeThreadId);
-  const startNewChat = useThreadStore((s) => s.startNewChat);
-  const selectThread = useThreadStore((s) => s.selectThread);
-
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLocaleLowerCase();
-  const matches = useCallback((thread: Thread) => thread.title.toLocaleLowerCase().includes(needle), [needle]);
-  const open = useMemo(() => threads.filter((t) => !t.archived && matches(t)), [threads, matches]);
-  const archived = useMemo(() => threads.filter((t) => t.archived && matches(t)), [threads, matches]);
-  const groups = useMemo(() => groupByRecency(open), [open]);
-  const listRef = useRef<HTMLElement>(null);
-
-  const onNew = useCallback(() => startNewChat(), [startNewChat]);
-
-  /* Arrow keys on a row open and focus the neighbouring chat. Rows are found in
-     the DOM so grouping and the archived section need no index bookkeeping. */
-  const onKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-      const target = e.target as HTMLElement;
-      if (!target.matches("[data-thread-row]")) return;
-      const rows = [...(listRef.current?.querySelectorAll<HTMLElement>("[data-thread-row]") ?? [])];
-      const next = rows[rows.indexOf(target) + (e.key === "ArrowDown" ? 1 : -1)];
-      if (!next) return;
-      e.preventDefault();
-      next.focus();
-      selectThread(next.dataset.threadRow!);
-    },
-    [selectThread],
-  );
-
-  return (
-    <Panel variant="dock" title="Chats" className="h-full">
-      <div className="px-2 pb-1 pt-2">
-        <Button
-          icon={<Plus size={14} strokeWidth={2} aria-hidden />}
-          onClick={onNew}
-          aria-current={activeThreadId === null ? "true" : undefined}
-          className={cn("w-full justify-start", activeThreadId === null && "bg-sub-300")}
-        >
-          {t("chat.threads.new")}
-        </Button>
-      </div>
-
-      <div className="px-2 py-1">
-        <Input
-          type="search"
-          aria-label={t("chat.threads.searchAria")}
-          placeholder={t("chat.threads.searchPlaceholder")}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          compact
-        />
-      </div>
-
-      {open.length === 0 && archived.length === 0 ? (
-        <div className="px-2 py-2">
-          {needle ? (
-            <p role="status" className="text-body text-ink-mute">{t("chat.threads.noMatch")}</p>
-          ) : (
-            <EmptyState title={t("chat.threads.emptyTitle")}>{t("chat.threads.emptyBody")}</EmptyState>
-          )}
-        </div>
-      ) : (
-        <nav ref={listRef} aria-label={t("chat.threads.navAria")} onKeyDown={onKeyDown} className="flex flex-col pb-2">
-          {groups.map(({ label, items }) => (
-            <section key={label} aria-label={t(label)} className="px-1.5 pt-2">
-              <h3 className="px-2 pb-1 text-meta font-medium text-ink-mute">{t(label)}</h3>
-              <ul className="flex flex-col gap-px">
-                {items.map((thread) => (
-                  <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} onSelect={() => selectThread(thread.id)} />
-                ))}
-              </ul>
-            </section>
-          ))}
-
-          {archived.length > 0 && (
-            <details key={needle ? "search" : "all"} open={needle ? true : undefined} className="mt-2 px-1.5">
-              <summary className="oh-focus-inner min-h-control-md cursor-pointer list-none rounded-control px-2 py-1.5 text-meta font-medium text-ink-mute marker:content-none hover:text-ink">
-                {t("chat.threads.archived", { n: archived.length })}
-              </summary>
-              <ul className="flex flex-col gap-px pt-1">
-                {archived.map((thread) => (
-                  <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} onSelect={() => selectThread(thread.id)} />
-                ))}
-              </ul>
-            </details>
-          )}
-        </nav>
-      )}
-    </Panel>
-  );
-}
-
-function ThreadRow({ thread, active, onSelect }: { thread: Thread; active: boolean; onSelect: () => void }) {
+export function SessionRow({ thread, active, onSelect, unread = false, pending = false }: { thread: Thread; active: boolean; onSelect: () => void; unread?: boolean; pending?: boolean }) {
   const { t, date } = useI18n();
   const renameThread = useThreadStore((s) => s.renameThread);
   const archiveThread = useThreadStore((s) => s.archiveThread);
@@ -220,6 +118,16 @@ function ThreadRow({ thread, active, onSelect }: { thread: Thread; active: boole
           )}
         >
           <span id={titleId} className={cn("min-w-0 flex-1 truncate text-title", active ? "text-ink" : "text-ink-dim")}>{thread.title}</span>
+          {unread && (
+            <span className="shrink-0 text-meta text-signal-text">
+              •<span className="sr-only"> {t("shell.sessions.unread")}</span>
+            </span>
+          )}
+          {pending && (
+            <span className="shrink-0 text-meta text-warn-text">
+              ●<span className="sr-only"> {t("shell.sessions.pending")}</span>
+            </span>
+          )}
           <span className="t-meta shrink-0 text-ink-mute group-focus-within/row:hidden group-hover/row:hidden">{relativeTime(thread.updatedAt, t, date)}</span>
         </button>
       )}
@@ -305,7 +213,7 @@ function MenuItem({ icon: Icon, children, onClick, danger = false }: { icon: typ
 
 const DAY = 86_400_000;
 
-function groupByRecency(threads: Thread[]): { label: MessageKey; items: Thread[] }[] {
+export function groupByRecency(threads: Thread[]): { label: MessageKey; items: Thread[] }[] {
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const buckets: { label: MessageKey; items: Thread[] }[] = [

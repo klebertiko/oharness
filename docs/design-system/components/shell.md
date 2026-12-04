@@ -1,6 +1,6 @@
 # Shell
 
-The frame around every destination. Code: `components/shell/*` and `agent/ThreadsSidebar.tsx`. Layout rules (48px title bar, `w-rail` rail, 24px status bar, 52px rail below 640px) are in `../README.md` § Layout; this file says how each piece behaves.
+The frame around every destination. Code: `components/shell/*` (the session list and its row menu live in `Sidebar.tsx` and `SessionRow.tsx`). Layout rules (48px title bar, `w-rail` rail, 24px status bar, 52px rail below 640px) are in `../README.md` § Layout; this file says how each piece behaves.
 
 ## Title bar
 
