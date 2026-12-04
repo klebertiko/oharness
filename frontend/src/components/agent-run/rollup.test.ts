@@ -46,6 +46,8 @@ describe("rollupTotals", () => {
       elapsedState: "running",
       tokens: 900,
       tokenSource: "live",
+      firstTokenMs: null,
+      tokensPerSec: 900 / 1.5,
     });
   });
 
@@ -60,6 +62,8 @@ describe("rollupTotals", () => {
       elapsedState: "recorded",
       tokens: 5600,
       tokenSource: "measured",
+      firstTokenMs: null,
+      tokensPerSec: 5600 / 9.4,
     });
   });
 
@@ -83,6 +87,8 @@ describe("rollupTotals", () => {
       elapsedState: "unrecorded",
       tokens: 19,
       tokenSource: "measured",
+      firstTokenMs: null,
+      tokensPerSec: null,
     });
   });
 
@@ -95,6 +101,7 @@ describe("rollupTotals", () => {
     const totals = rollupTotals(run, 1234);
     expect(totals.elapsedMs).toBe(1234);
     expect(totals.elapsedState).toBe("recorded");
+    expect(totals.tokensPerSec).toBeCloseTo(19 / 1.234);
   });
 
   it("finished by a log that predates token provenance: unconfirmed, not claimed either way", () => {
@@ -108,5 +115,48 @@ describe("rollupTotals", () => {
 
   it("keeps the no-data contract: null elapsed, never a fabricated zero", () => {
     expect(rollupTotals(emptyRun, undefined).elapsedMs).toBeNull();
+    expect(rollupTotals(emptyRun, undefined).firstTokenMs).toBeNull();
+    expect(rollupTotals(emptyRun, undefined).tokensPerSec).toBeNull();
+  });
+
+  it("turn TTFT is the first measured firstTokenMs on the plan; tok/s needs both figures", () => {
+    const run: RunState = {
+      ...emptyRun,
+      status: "complete",
+      plan: [
+        {
+          nodeId: "a",
+          type: "agent",
+          label: "A",
+          adapter: "claude",
+          model: "m",
+          intrinsic: false,
+          state: "done",
+          phase: "",
+          phaseDetail: "",
+          blocks: [],
+          firstTokenMs: 240,
+          tokens: 100,
+        },
+        {
+          nodeId: "b",
+          type: "agent",
+          label: "B",
+          adapter: "claude",
+          model: "m",
+          intrinsic: false,
+          state: "done",
+          phase: "",
+          phaseDetail: "",
+          blocks: [],
+          firstTokenMs: 80,
+          tokens: 50,
+        },
+      ],
+      totals: { tokens: 150, nodesRun: 2, elapsedMs: 2000, tokensEstimated: false },
+    };
+    const totals = rollupTotals(run, undefined);
+    expect(totals.firstTokenMs).toBe(240);
+    expect(totals.tokensPerSec).toBe(75);
   });
 });

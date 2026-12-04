@@ -47,12 +47,31 @@ def _headers(config: AdapterConfig) -> dict[str, str]:
     return headers
 
 
-def _usage_tokens(usage: object) -> int | None:
+def _usage_int(value: object) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def _usage_parts(usage: object) -> dict | None:
+    """`{"tokens", "input_tokens"?, "output_tokens"?}` or None when unreported."""
     if not isinstance(usage, dict):
         return None
-    parts = [usage.get("input_tokens"), usage.get("output_tokens")]
-    ints = [p for p in parts if isinstance(p, int) and not isinstance(p, bool)]
-    return sum(ints) if ints else None
+    input_tokens = _usage_int(usage.get("input_tokens"))
+    output_tokens = _usage_int(usage.get("output_tokens"))
+    if input_tokens is None and output_tokens is None:
+        return None
+    out: dict = {"tokens": (input_tokens or 0) + (output_tokens or 0)}
+    if input_tokens is not None:
+        out["input_tokens"] = input_tokens
+    if output_tokens is not None:
+        out["output_tokens"] = output_tokens
+    return out
+
+
+def _usage_tokens(usage: object) -> int | None:
+    parts = _usage_parts(usage)
+    return int(parts["tokens"]) if parts else None
 
 
 class AnthropicGatewayAdapter(AgentAdapter):
@@ -87,14 +106,20 @@ class AnthropicGatewayAdapter(AgentAdapter):
             b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"
         )
         model = body.get("model") if isinstance(body.get("model"), str) else config.model
-        return text, _usage_tokens(body.get("usage")), model
+        return text, _usage_parts(body.get("usage")), model
 
     async def invoke(self, prompt: str, config: AdapterConfig) -> AdapterResult:
-        text, tokens, model = await self._call(prompt, config)
-        return AdapterResult(content=text, tokens_used=tokens or 0, model=model)
+        text, usage, model = await self._call(prompt, config)
+        result = AdapterResult(content=text, tokens_used=(usage or {}).get("tokens", 0), model=model)
+        if usage:
+            if "input_tokens" in usage:
+                result.input_tokens = usage["input_tokens"]
+            if "output_tokens" in usage:
+                result.output_tokens = usage["output_tokens"]
+        return result
 
     async def stream(self, prompt: str, config: AdapterConfig) -> AsyncIterator[str]:
-        text, _tokens, _model = await self._call(prompt, config)
+        text, _usage, _model = await self._call(prompt, config)
         yield text
 
     async def stream_events(self, prompt: str, config: AdapterConfig) -> AsyncIterator[dict]:
@@ -155,9 +180,9 @@ class AnthropicGatewayAdapter(AgentAdapter):
                         text = _redacted_text(delta.get("text"))
                         if text is not None:
                             yield {"kind": "text", "text": text}
-        tokens = _usage_tokens({"input_tokens": input_tokens, "output_tokens": output_tokens})
-        if tokens is not None:
-            yield {"kind": "usage", "tokens": tokens}
+        usage = _usage_parts({"input_tokens": input_tokens, "output_tokens": output_tokens})
+        if usage is not None:
+            yield {"kind": "usage", **usage}
 
     async def probe(self, config: AdapterConfig) -> ProbeResult:
         # The failing `detail` strings reuse the OpenAI-compatible templates, so

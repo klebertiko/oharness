@@ -96,6 +96,7 @@ from .cli_shared import (
     classify_cli_failure,
     failure_result,
     reported_tokens,
+    apply_reported_usage,
     cli_model_args,
     find_cli,
     is_windows,
@@ -447,7 +448,7 @@ def _parse_jsonl(stdout: str, *, model: str) -> AdapterResult:
     fails loud rather than returning empty content as if that were a real
     (if unhelpful) answer."""
     texts: list[str] = []
-    tokens = 0
+    usage_payload: object = None
     saw_turn_completed = False
 
     for line in stdout.splitlines():
@@ -468,14 +469,16 @@ def _parse_jsonl(stdout: str, *, model: str) -> AdapterResult:
                     texts.append(text)
         elif kind == "turn.completed":
             saw_turn_completed = True
-            tokens = reported_tokens(event.get("usage"))
+            usage_payload = event.get("usage")
         elif kind in ("turn.failed", "error"):
             detail = event.get("error") or event.get("message") or "codex CLI reported an error"
             reported = str(detail)
             return failure_result(returncode=1, text=reported)
 
     if texts:
-        return AdapterResult(content="\n".join(texts), tokens_used=tokens, model=model or "")
+        result = AdapterResult(content="\n".join(texts), model=model or "")
+        apply_reported_usage(result, usage_payload)
+        return result
     if saw_turn_completed:
         # The turn finished with no error event and no agent_message — an
         # empty real answer is possible but indistinguishable here from a

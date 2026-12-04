@@ -100,6 +100,98 @@ def compute_cost(tokens_total: int, model: str) -> tuple[float | None, float | N
     return tokens_total * price / 1_000_000, price
 
 
+def compute_cost_parts(
+    *,
+    tokens_total: int,
+    model: str,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+) -> tuple[float | None, float | None]:
+    """`(cost_usd, blended_price_per_mtok)`. Prefer exact catalog in/out rates
+    when both parts were reported; otherwise the same blend as `compute_cost`."""
+    price = get_model_price(model)
+    if price is None:
+        return (0.0, None) if tokens_total <= 0 else (None, None)
+    in_p, out_p = price
+    blended = (in_p + out_p) / 2
+    if (
+        isinstance(input_tokens, int)
+        and not isinstance(input_tokens, bool)
+        and isinstance(output_tokens, int)
+        and not isinstance(output_tokens, bool)
+        and input_tokens >= 0
+        and output_tokens >= 0
+    ):
+        return (input_tokens * in_p + output_tokens * out_p) / 1_000_000, blended
+    if tokens_total <= 0:
+        return 0.0, blended
+    return tokens_total * blended / 1_000_000, blended
+
+
+def _nonneg_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    n = int(value)
+    return n if n >= 0 else None
+
+
+def node_done_metrics(
+    *,
+    tokens: int,
+    tokens_estimated: bool,
+    model: str = "",
+    billing: str | None = None,
+    residence: str | None = None,
+    input_tokens: int | None = None,
+    output_tokens: int | None = None,
+    first_token_ms: int | None = None,
+) -> dict:
+    """Optional `node_done` keys for cost, in/out tokens and TTFT (#300).
+
+    Omits anything that was not measured. A subscription seat never invents
+    USD (`billing="subscription"`, no `cost_usd`). An estimated total never
+    invents an in/out split. A `first_token_ms` of 0 is unmeasured, not a
+    real zero-millisecond first token.
+    """
+    extras: dict = {}
+    in_tok = None if tokens_estimated else _nonneg_int(input_tokens)
+    out_tok = None if tokens_estimated else _nonneg_int(output_tokens)
+    if in_tok is not None:
+        extras["input_tokens"] = in_tok
+    if out_tok is not None:
+        extras["output_tokens"] = out_tok
+    ttft = _nonneg_int(first_token_ms)
+    if ttft is not None and ttft > 0:
+        extras["first_token_ms"] = ttft
+
+    if billing == "subscription":
+        extras["billing"] = "subscription"
+        return extras
+
+    if residence == "local" and billing == "none":
+        extras["cost_usd"] = 0.0
+        if billing is not None:
+            extras["billing"] = billing
+        return extras
+
+    cost, blended = compute_cost_parts(
+        tokens_total=tokens,
+        model=model,
+        input_tokens=in_tok,
+        output_tokens=out_tok,
+    )
+    # Unknown catalog + zero tokens yields (0.0, None) from compute_cost_parts
+    # for the ledger; on the wire that would look like a measured free call.
+    # Only emit cost_usd when the catalog could price the model (#300).
+    if cost is not None and blended is not None:
+        extras["cost_usd"] = cost
+    if billing is not None:
+        extras["billing"] = billing
+    return extras
+
+
 async def record_usage(
     db: AsyncSession,
     *,

@@ -56,6 +56,10 @@ export interface RollupTotals {
   elapsedState: ElapsedState;
   tokens: number;
   tokenSource: TokenSource;
+  /** First measured TTFT on the plan in order, or null when none was captured (#300). */
+  firstTokenMs: number | null;
+  /** tokens / (elapsed seconds) when both are measured; null otherwise — never 0 for "unknown". */
+  tokensPerSec: number | null;
 }
 
 /**
@@ -88,5 +92,25 @@ export function rollupTotals(run: RunState, liveElapsed?: number): RollupTotals 
   else if (isFinished(run) && run.totals.tokensEstimated === false) tokenSource = "measured";
   else tokenSource = "unconfirmed";
 
-  return { elapsedMs, elapsedState, tokens: run.totals.tokens, tokenSource };
+  let firstTokenMs: number | null = null;
+  for (const s of run.plan) {
+    if (s.firstTokenMs != null && s.firstTokenMs > 0) {
+      firstTokenMs = s.firstTokenMs;
+      break;
+    }
+  }
+
+  let tokensPerSec: number | null = null;
+  if (elapsedMs != null && elapsedMs > 0 && run.totals.tokens > 0) {
+    tokensPerSec = run.totals.tokens / (elapsedMs / 1000);
+  }
+
+  return {
+    elapsedMs,
+    elapsedState,
+    tokens: run.totals.tokens,
+    tokenSource,
+    firstTokenMs,
+    tokensPerSec,
+  };
 }
