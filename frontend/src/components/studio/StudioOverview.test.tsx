@@ -7,12 +7,12 @@ import { openBundledHarness, newStudioHarness, openStudioPreset, openStudioExamp
 import { fetchStudioExamples } from "@/lib/studioExamples";
 import { api } from "@/lib/api";
 import { useStudioDocsStore } from "@/lib/studioDocuments";
-import { startCopilotFromOverview } from "@/lib/copilotEntry";
+import { startStudioNiloFromOverview } from "@/lib/studioNiloEntry";
 import { StudioOverview } from "./StudioOverview";
 
-const flags = vi.hoisted(() => ({ copilot: false }));
-vi.mock("@/lib/features", () => ({ get COPILOT_ENABLED() { return flags.copilot; } }));
-vi.mock("@/lib/copilotEntry", () => ({ startCopilotFromOverview: vi.fn() }));
+const flags = vi.hoisted(() => ({ studioNilo: false }));
+vi.mock("@/lib/features", () => ({ get STUDIO_NILO_ENABLED() { return flags.studioNilo; } }));
+vi.mock("@/lib/studioNiloEntry", () => ({ startStudioNiloFromOverview: vi.fn() }));
 
 vi.mock("@/lib/studio", () => ({ openBundledHarness: vi.fn(), newStudioHarness: vi.fn(), openStudioPreset: vi.fn(), openStudioExample: vi.fn() }));
 vi.mock("@/lib/studioExamples", async (original) => ({ ...(await original<typeof import("@/lib/studioExamples")>()), fetchStudioExamples: vi.fn() }));
@@ -25,7 +25,7 @@ const rec = (id: string, name: string) => ({ id, name, description: "", created_
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  flags.copilot = false;
+  flags.studioNilo = false;
   h.list.mockResolvedValue([]);
   vi.mocked(fetchStudioExamples).mockResolvedValue([]);
   h.delete.mockResolvedValue(new Response(null, { status: 204 }));
@@ -156,7 +156,7 @@ it("Escape cancels a delete confirmation and returns focus to the row", async ()
   await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Delete Triage loop"));
 });
 
-it("with Copilot off, the hero offers New harness as the primary start and renders no composer", async () => {
+it("with Nilo off, the hero offers New harness as the primary start and renders no composer", async () => {
   render(<StudioOverview />);
   expect(screen.queryByRole("textbox", { name: /Describe the harness/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Draft with Nilo/ })).toBeNull();
@@ -164,9 +164,9 @@ it("with Copilot off, the hero offers New harness as the primary start and rende
   expect(screen.getByRole("button", { name: "Open .ohm" })).toBeTruthy();
 });
 
-it("with Copilot on, the composer hands the description to the Copilot entry point", async () => {
-  flags.copilot = true;
-  vi.mocked(startCopilotFromOverview).mockResolvedValue(undefined);
+it("with Nilo on, the composer hands the description to the Nilo entry point", async () => {
+  flags.studioNilo = true;
+  vi.mocked(startStudioNiloFromOverview).mockResolvedValue(undefined);
   render(<StudioOverview />);
   const user = userEvent.setup();
   const box = screen.getByRole("textbox", { name: /Describe the harness/ });
@@ -175,14 +175,14 @@ it("with Copilot on, the composer hands the description to the Copilot entry poi
   await user.type(box, "  Research, write, then review  ");
   expect(send.disabled).toBe(false);
   await user.click(send);
-  await waitFor(() => expect(startCopilotFromOverview).toHaveBeenCalledWith("Research, write, then review"));
+  await waitFor(() => expect(startStudioNiloFromOverview).toHaveBeenCalledWith("Research, write, then review"));
   // New harness stays available, demoted to a secondary control.
   expect(screen.getByRole("button", { name: "New harness" }).className).not.toMatch(/bg-signal/);
 });
 
-it("with Copilot on, Ctrl+Enter submits and an unavailable Copilot is reported, keeping the text", async () => {
-  flags.copilot = true;
-  vi.mocked(startCopilotFromOverview).mockRejectedValue(new Error("Nilo isn't available yet."));
+it("with Nilo on, Ctrl+Enter submits and an unavailable Nilo is reported, keeping the text", async () => {
+  flags.studioNilo = true;
+  vi.mocked(startStudioNiloFromOverview).mockRejectedValue(new Error("Nilo isn't available yet."));
   render(<StudioOverview />);
   const user = userEvent.setup();
   const box = screen.getByRole("textbox", { name: /Describe the harness/ }) as HTMLTextAreaElement;
@@ -192,8 +192,8 @@ it("with Copilot on, Ctrl+Enter submits and an unavailable Copilot is reported, 
   expect(box.value).toBe("A QA gate after build");
 });
 
-it("with Copilot on, drafting is blocked while a run is in progress", async () => {
-  flags.copilot = true;
+it("with Nilo on, drafting is blocked while a run is in progress", async () => {
+  flags.studioNilo = true;
   useCanvasStore.setState({ isRunning: true });
   render(<StudioOverview />);
   await userEvent.setup().type(screen.getByRole("textbox", { name: /Describe the harness/ }), "anything");
@@ -253,7 +253,7 @@ it("lists every extra example the catalog returns and opens it as a copy", async
   expect(screen.getAllByRole("button", { name: "Open harness: Agile Harness" })).toHaveLength(1);
 });
 
-it("the starting points never call a harness a framework, sample, template, preset or Copilot", async () => {
+it("the starting points never call a harness a framework, sample, template, preset or Nilo", async () => {
   vi.mocked(fetchStudioExamples).mockResolvedValue([
     { id: "oharness.example.deepseek-harness", name: "DeepSeek Harness (dsh)", description: "Bundled harness modelled on DeepSeek Harness.", bundle: { manifest: { id: "oharness.example.deepseek-harness" } } },
   ] as never);
@@ -262,7 +262,7 @@ it("the starting points never call a harness a framework, sample, template, pres
   await screen.findByRole("button", { name: "Open harness: DeepSeek Harness (dsh)" });
   // The source project may be cited by name; nothing else may use the retired words.
   const text = (section.textContent ?? "").replace(/skills-framework/g, "");
-  expect(text).not.toMatch(/framework|sample|template|preset|copilot/i);
+  expect(text).not.toMatch(/framework|sample|template|preset|studioNilo/i);
   // The section intro and the card labels say "bundled harness", never "example harness" (#113).
   expect(section.textContent).toContain("Open a bundled harness");
   expect(Array.from(section.querySelectorAll("article")).map((a) => a.firstElementChild?.textContent)).toEqual(["Bundled harness", "Bundled harness", "Bundled harness"]);

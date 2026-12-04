@@ -13,10 +13,10 @@ from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
-from studio_copilot import catalog, prompts
-from studio_copilot.http import error, read_json_object
-from studio_copilot.field_assist import AssistRequest, assist_offline
-from studio_copilot.llm import StudioLlmError, complete_json
+from studio_nilo import catalog, prompts
+from studio_nilo.http import error, read_json_object
+from studio_nilo.field_assist import AssistRequest, assist_offline
+from studio_nilo.llm import StudioLlmError, complete_json
 
 router = APIRouter(prefix="/studio/assist", tags=["studio-assist"])
 

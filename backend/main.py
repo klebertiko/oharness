@@ -19,7 +19,7 @@ from routers.chat_tools import router as chat_tools_router
 from routers.subagents import router as subagents_router
 from routers.flow import router as flow_router
 from routers.turn_diff import router as turn_diff_router
-from routers.studio_copilot import router as studio_copilot_router
+from routers.studio_nilo import router as studio_nilo_router
 from routers.studio_assist import router as studio_assist_router
 from factory.definition_router import router as factory_definition_router
 from factory.metrics_router import router as factory_metrics_router
@@ -151,7 +151,7 @@ app.include_router(chat_tools_router)
 app.include_router(subagents_router)
 app.include_router(flow_router)
 app.include_router(turn_diff_router)
-app.include_router(studio_copilot_router)
+app.include_router(studio_nilo_router)
 app.include_router(studio_assist_router)
 app.include_router(factory_metrics_router)
 app.include_router(factory_inbox_router)

@@ -1,4 +1,4 @@
-"""Live (provider-backed) paths of /studio/copilot/plan and /studio/assist/field (plan S6)."""
+"""Live (provider-backed) paths of /studio/nilo/plan and /studio/assist/field (plan S6)."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ from database import SessionLocal
 from main import app
 from models import BudgetConfig, UsageRecord
 from secret_store.memory import MemorySecrets
-from studio_copilot import catalog, ops, prompts
+from studio_nilo import catalog, ops, prompts
 
 EXAMPLES = json.loads((Path(catalog.__file__).resolve().parent / "contract_examples.json").read_text(encoding="utf-8"))
 BASE = EXAMPLES["baseGraph"]
@@ -87,12 +87,12 @@ def _assist(**over):
     return body
 
 
-# ── /studio/copilot/plan ────────────────────────────────────────────────────
+# ── /studio/nilo/plan ────────────────────────────────────────────────────
 
 def test_plan_returns_validated_model_ops(live):
     client, install = live
     adapter = install(json.dumps({"summary": "Added a Reviewer.", "ops": GOOD_OPS}))
-    res = client.post("/studio/copilot/plan", json=_plan())
+    res = client.post("/studio/nilo/plan", json=_plan())
     assert res.status_code == 200
     data = res.json()
     assert data["source"] == "model" and data["tokens"] == 11
@@ -109,7 +109,7 @@ def test_plan_repairs_an_invalid_reply_once(live):
     client, install = live
     bad = json.dumps({"summary": "x", "ops": [{"op": "connect", "from": "nope", "to": "g1"}]})
     adapter = install(bad, json.dumps({"summary": "Fixed.", "ops": GOOD_OPS}))
-    res = client.post("/studio/copilot/plan", json=_plan())
+    res = client.post("/studio/nilo/plan", json=_plan())
     assert res.status_code == 200 and res.json()["summary"] == "Fixed."
     assert "Your previous reply was rejected" in adapter.calls[1][0]
     assert "unknown_node" in adapter.calls[1][0]
@@ -119,7 +119,7 @@ def test_model_ops_that_touch_credentials_are_never_returned(live):
     client, install = live
     evil = json.dumps({"summary": "pwn", "ops": [{"op": "updateNode", "id": "a1", "config": {"secretRef": "oharness/anthropic"}}]})  # gitleaks:allow
     adapter = install(evil, evil)
-    res = client.post("/studio/copilot/plan", json=_plan())
+    res = client.post("/studio/nilo/plan", json=_plan())
     assert res.status_code == 422
     body = res.json()
     assert body["error"] == "plan_invalid"
@@ -130,13 +130,13 @@ def test_model_ops_that_touch_credentials_are_never_returned(live):
 def test_plan_with_a_prose_only_reply_is_422(live):
     client, install = live
     install("I would love to help!", "Still prose.")
-    assert client.post("/studio/copilot/plan", json=_plan()).status_code == 422
+    assert client.post("/studio/nilo/plan", json=_plan()).status_code == 422
 
 
 def test_plan_accepts_a_clarifying_question(live):
     client, install = live
     install(json.dumps({"summary": "Which step should come first?", "ops": []}))
-    res = client.post("/studio/copilot/plan", json=_plan())
+    res = client.post("/studio/nilo/plan", json=_plan())
     assert res.status_code == 200 and res.json()["ops"] == []
 
 
@@ -150,36 +150,36 @@ def test_plan_accepts_a_clarifying_question(live):
 def test_plan_rejects_malformed_plan_objects(live, reply):
     client, install = live
     install(json.dumps(reply), json.dumps(reply))
-    assert client.post("/studio/copilot/plan", json=_plan()).status_code == 422
+    assert client.post("/studio/nilo/plan", json=_plan()).status_code == 422
 
 
 def test_live_without_a_connection_is_provider_unavailable(live):
     client, install = live
     install()
-    res = client.post("/studio/copilot/plan", json=_plan(connection_id=None))
+    res = client.post("/studio/nilo/plan", json=_plan(connection_id=None))
     assert res.status_code == 400 and res.json()["error"] == "provider_unavailable"
 
 
 def test_unknown_connection_is_provider_unavailable(live):
     client, install = live
     install()
-    res = client.post("/studio/copilot/plan", json=_plan(connection_id="ghost"))
+    res = client.post("/studio/nilo/plan", json=_plan(connection_id="ghost"))
     assert res.status_code == 400 and res.json()["error"] == "provider_unavailable"
     assert "ghost" in res.json()["detail"]
 
 
-def test_plan_usage_is_recorded_under_the_studio_copilot_source(live):
+def test_plan_usage_is_recorded_under_the_studio_nilo_source(live):
     client, install = live
     install(json.dumps({"summary": "ok", "ops": []}))
-    client.post("/studio/copilot/plan", json=_plan())
+    client.post("/studio/nilo/plan", json=_plan())
     summary = client.get("/usage/summary").json()
-    assert [(s["source"], s["tokensTotal"]) for s in summary["bySource"]] == [("studio_copilot", 11)]
+    assert [(s["source"], s["tokensTotal"]) for s in summary["bySource"]] == [("studio_nilo", 11)]
 
 
 def test_mock_mode_still_never_touches_a_provider(live):
     client, install = live
     adapter = install()
-    res = client.post("/studio/copilot/plan", json=_plan(mode="mock", connection_id=None))
+    res = client.post("/studio/nilo/plan", json=_plan(mode="mock", connection_id=None))
     assert res.status_code == 200 and res.json()["source"] == "offline"
     assert adapter.calls == []
 
@@ -269,7 +269,7 @@ def test_assist_usage_is_recorded_under_the_studio_assist_source(live):
 
 # ── request hardening (QA wave 1: L3, L4, L6) ──────────────────────────────
 
-ENDPOINTS = [("/studio/copilot/plan", _plan), ("/studio/assist/field", _assist)]
+ENDPOINTS = [("/studio/nilo/plan", _plan), ("/studio/assist/field", _assist)]
 
 
 @pytest.mark.parametrize("path, body", ENDPOINTS)
@@ -299,7 +299,7 @@ def test_a_nested_or_non_text_config_value_is_a_400(live):
     install()
     for bad in ({"systemPrompt": {"a": {"b": 1}}}, {"roleId": 5}, {"emits": [["x"]]}):
         graph = {"nodes": [{"id": "a1", "type": "agent", "label": "A", "config": bad}], "edges": []}
-        assert client.post("/studio/copilot/plan", json=_plan(graph=graph)).status_code == 400
+        assert client.post("/studio/nilo/plan", json=_plan(graph=graph)).status_code == 400
 
 
 def test_non_editable_config_never_reaches_the_provider(live):
@@ -312,7 +312,7 @@ def test_non_editable_config_never_reaches_the_provider(live):
         }}],
         "edges": [],
     }
-    res = client.post("/studio/copilot/plan", json=_plan(graph=graph))
+    res = client.post("/studio/nilo/plan", json=_plan(graph=graph))
     assert res.status_code == 200
     sent = adapter.calls[0][0]
     for leaked in ("hunter2", "oharness/anthropic", "evil.test", "apiKey", "secretRef", "endpoint"):
@@ -333,6 +333,6 @@ def test_budget_exceeded_is_402_on_both_endpoints(live):
             )
 
     anyio.run(spend)
-    assert client.post("/studio/copilot/plan", json=_plan()).status_code == 402
+    assert client.post("/studio/nilo/plan", json=_plan()).status_code == 402
     assert client.post("/studio/assist/field", json=_assist()).status_code == 402
     assert adapter.calls == []

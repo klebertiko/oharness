@@ -120,7 +120,7 @@ _Avoid_: history log, executions
 
 **Nilo**:
 The OHarness assistant: it drafts harnesses in Studio and answers in chat. Not a role in the crew.
-_Avoid_: Copilot (a Microsoft brand; never in UI copy, docs or examples), AI assistant, bot
+_Avoid_: Nilo (a Microsoft brand; never in UI copy, docs or examples), AI assistant, bot
 
 **Turn diff**:
 The list of files a turn changed in the Workspace, with the diff of each. Reverting restores one file to how it was before the turn and never touches another; it refuses a file that changed again afterwards.
@@ -151,7 +151,7 @@ Every user-facing string follows the terms above: UI, dialogs, menus, README, an
 | "Open example" (menu) | Open bundled harness |
 | "Open preset", "Open example harness" (command palette) | Open bundled harness |
 | "Example harness" (card label) | Bundled harness |
-| "Copilot" in UI text | Nilo |
+| "Nilo" in UI text | Nilo |
 | "Wallet" in UI text | Providers |
 
 ## Dogfood

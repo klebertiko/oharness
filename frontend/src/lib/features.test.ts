@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { COPILOT_ENABLED } from "./features";
+import { STUDIO_NILO_ENABLED } from "./features";
 
-it("ships with the Studio Copilot entry enabled now that the runtime exists", () => {
-  expect(COPILOT_ENABLED).toBe(true);
+it("ships with the Studio Nilo entry enabled now that the runtime exists", () => {
+  expect(STUDIO_NILO_ENABLED).toBe(true);
 });

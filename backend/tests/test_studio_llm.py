@@ -1,4 +1,4 @@
-"""complete_json — the one live-call helper behind Copilot and field assist (plan S6, spec §5.2)."""
+"""complete_json — the one live-call helper behind Nilo and field assist (plan S6, spec §5.2)."""
 from __future__ import annotations
 
 import asyncio
@@ -13,7 +13,7 @@ from adapters.base import AdapterConfig, AdapterResult, AgentAdapter
 from database import SessionLocal, init_db
 from models import BudgetConfig, UsageRecord
 from secret_store.memory import MemorySecrets
-from studio_copilot import extract, llm
+from studio_nilo import extract, llm
 
 
 class Scripted(AgentAdapter):
@@ -97,7 +97,7 @@ def _run(**over):
         async with SessionLocal() as db:
             kwargs = dict(
                 connection_id="conn", system="SYS", user="USER", validate=_accept,
-                source="studio_copilot", timeout_s=5, invalid_code="plan_invalid",
+                source="studio_nilo", timeout_s=5, invalid_code="plan_invalid",
             )
             kwargs.update(over)
             req = kwargs.pop("request", None) or _request()
@@ -240,12 +240,12 @@ def test_budget_exceeded_is_a_402_and_never_calls_the_model(adapter):
 
 def test_usage_is_recorded_with_the_studio_source_and_summed_tokens(adapter):
     adapter(Scripted(['{"nope": 1}', '{"ok": 1}'], tokens=7))
-    _run(source="studio_copilot")
+    _run(source="studio_nilo")
     rows = anyio.run(_usage_rows)
     assert len(rows) == 1
     row = rows[0]
     assert (row.source, row.tokens_total, row.connection_id, row.provider, row.adapter, row.model) == (
-        "studio_copilot", 14, "conn", "anthropic", "claude", "claude-sonnet-5",
+        "studio_nilo", 14, "conn", "anthropic", "claude", "claude-sonnet-5",
     )
 
 

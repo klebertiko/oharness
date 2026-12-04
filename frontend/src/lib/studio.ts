@@ -1,6 +1,6 @@
 import { useShellStore } from "@/components/shell/shellStore";
 import { useCanvasStore } from "@/store/canvasStore";
-import { useCopilotStore } from "@/store/copilotStore";
+import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { useHarnessSessionStore, type HarnessBundle } from "@/store/harnessSessionStore";
 import { bundleGraphToCanvas } from "./bundleGraph";
 import { composeBundleFromCanvas, fetchDefault, isOHarnessBundle, validateBundle } from "./bundlesApi";
@@ -22,7 +22,7 @@ export function openStudioBundle(bundle: HarnessBundle): void {
     const canvas = useCanvasStore.getState();
     canvas.loadGraph(nodes, edges);
     // A transcript and its badges belong to the harness they were asked about.
-    useCopilotStore.getState().reset();
+    useStudioNiloStore.getState().reset();
     // A bundle identifier is not a saved harness record in the local database.
     canvas.setHarnessMeta({ id: null, name: copy.manifest.name || copy.manifest.id, description: copy.manifest.description || "" });
   });

@@ -10,7 +10,7 @@ from sqlalchemy import select, func, update
 
 from database import SessionLocal
 from models import ExecutionLog, RunRecord, RunEvent, RunArtifact, RunLink, RunInput
-from studio_copilot.redaction import redact
+from studio_nilo.redaction import redact
 
 
 def redact_value(value):

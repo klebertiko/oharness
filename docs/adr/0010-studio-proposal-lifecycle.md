@@ -1,6 +1,6 @@
 # ADR 0010 — Ciclo de vida da proposta de Nilo: pré-visualizar, aplicar parcialmente, manter ou desfazer
 
-Status: **Proposta, reversível** · 2026-10-28 · Issue #72 (wayfinder #70) · Depende do ADR 0009 · Código: `lib/copilot/rules.ts`, `lib/copilot/preview.ts`, `store/copilotStore.ts`, `components/copilot/ProposalCard.tsx`, `components/canvas/useProposalGhosts.ts`
+Status: **Proposta, reversível** · 2026-10-28 · Issue #72 (wayfinder #70) · Depende do ADR 0009 · Código: `lib/studioNilo/rules.ts`, `lib/studioNilo/preview.ts`, `store/studioNiloStore.ts`, `components/studio-nilo/ProposalCard.tsx`, `components/canvas/useProposalGhosts.ts`
 
 ## Contexto
 Hoje a proposta de Nilo é **aplicada ao canvas antes da revisão** (`applyGraphPatch` no recebimento) e só então oferece Keep/Undo; os nós novos podem cair fora da tela (achado A1 do audit #92). "Você revisa cada mudança" era falso.

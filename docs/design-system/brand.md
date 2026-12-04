@@ -25,7 +25,7 @@ Nilo, the scholar owl, is the OHarness identity: the title-bar mark, the app ico
 
 ## Where she may appear
 
-A surface earns Nilo only when her state is true of it: waiting on Studio's empty canvas, idle on a quiet Chats home, thinking and working during a live run. Dense spec-sheet screens (Providers, Harnesses lists) carry none. The assistant is named **Nilo**; the word "Copilot" never appears.
+A surface earns Nilo only when her state is true of it: waiting on Studio's empty canvas, idle on a quiet Chats home, thinking and working during a live run. Dense spec-sheet screens (Providers, Harnesses lists) carry none. The assistant is named **Nilo**; the word "Nilo" never appears.
 
 ## Nilo in the run and chat states
 
