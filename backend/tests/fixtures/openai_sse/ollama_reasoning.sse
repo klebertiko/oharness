@@ -1,0 +1,5 @@
+data: {"id":"chatcmpl-ollama","choices":[{"index":0,"delta":{"role":"assistant","reasoning":"Step one."}}]}
+
+data: {"id":"chatcmpl-ollama","choices":[{"index":0,"delta":{"content":"42"}}]}
+
+data: [DONE]
