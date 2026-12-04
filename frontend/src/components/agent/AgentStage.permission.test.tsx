@@ -9,6 +9,13 @@ import { startDirectRun } from "@/components/agent-run/runClient";
 import { chatToolsApi } from "@/lib/chatToolsApi";
 import { AgentStage } from "./AgentStage";
 
+/** The first session keeps run settings (mode, provider, extras) behind one control. */
+const openRunSettings = () => {
+  const toggle = screen.queryByRole("button", { name: "Run settings" });
+  if (toggle?.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+};
+
+
 vi.mock("@/components/agent-run/runClient", () => ({
   startDirectRun: vi.fn(() => vi.fn()),
   startRun: vi.fn(() => vi.fn()),
@@ -55,11 +62,13 @@ describe("AgentStage permission mode", () => {
 
   it("a new conversation starts on ask", () => {
     render(<AgentStage />);
+    openRunSettings();
     expect(checked()).toBe("Ask");
   });
 
   it("the mode chosen before the first message is stored for the new thread before /exec runs, and the run names both", async () => {
     render(<AgentStage />);
+    openRunSettings();
     fireEvent.keyDown(input(), { key: "Tab", shiftKey: true });
     expect(checked()).toBe("Auto");
     fireEvent.change(input(), { target: { value: "/exec git status" } });
@@ -76,6 +85,7 @@ describe("AgentStage permission mode", () => {
   it("when the sidecar refuses the new thread's mode the run goes out as ask, never as auto", async () => {
     api.setPermission.mockRejectedValue(new Error("boom"));
     render(<AgentStage />);
+    openRunSettings();
     fireEvent.keyDown(input(), { key: "Tab", shiftKey: true });
     fireEvent.change(input(), { target: { value: "/exec git status" } });
     fireEvent.keyDown(input(), { key: "Enter", ctrlKey: true });
@@ -88,6 +98,7 @@ describe("AgentStage permission mode", () => {
     usePermissionStore.getState().setMode(id, "plan");
     api.getPermission.mockResolvedValue({ thread_id: id, mode: "plan" });
     render(<AgentStage />);
+    openRunSettings();
     expect(checked()).toBe("Plan");
     fireEvent.change(input(), { target: { value: "/exec git status" } });
     fireEvent.keyDown(input(), { key: "Enter", ctrlKey: true });
@@ -101,15 +112,18 @@ describe("AgentStage permission mode", () => {
     usePermissionStore.getState().setMode(a, "plan");
     useThreadStore.getState().selectThread(a);
     render(<AgentStage />);
+    openRunSettings();
     expect(checked()).toBe("Plan");
     cleanup();
     useThreadStore.getState().selectThread(b);
     render(<AgentStage />);
+    openRunSettings();
     expect(checked()).toBe("Ask");
   });
 
   it("trust controls appear only under Auto, and trusting the workspace goes through the sidecar after a warning", async () => {
     render(<AgentStage />);
+    openRunSettings();
     expect(screen.queryByRole("button", { name: "Trust this workspace…" })).toBeNull();
     expect(api.getTrust).not.toHaveBeenCalled();
     fireEvent.keyDown(input(), { key: "Tab", shiftKey: true });

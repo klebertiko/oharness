@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -87,6 +88,7 @@ for (const theme of ["dark", "light"]) {
   };
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await openRunSettings(page);
     await trigger().waitFor();
 
     // 1. No harness: a direct turn, and the chat remembers it.
@@ -114,6 +116,7 @@ for (const theme of ["dark", "light"]) {
     // 3. The harness is deleted: sending is blocked, nothing is swapped silently.
     await page.evaluate(() => localStorage.setItem("oh.harnessLibrary", JSON.stringify({ imports: [] })));
     await page.reload({ waitUntil: "networkidle" });
+    await openRunSettings(page);
     await page.getByRole("alert").filter({ hasText: /isn.t available/ }).waitFor();
     await composer().fill("Will this send?");
     assert.ok(await page.getByRole("button", { name: "Send message" }).isDisabled(), "send blocked");

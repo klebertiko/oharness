@@ -9,6 +9,13 @@ import { startDirectRun, startRun } from "@/components/agent-run/runClient";
 import { chatToolsApi } from "@/lib/chatToolsApi";
 import { AgentStage } from "./AgentStage";
 
+/** The first session keeps run settings (mode, provider, extras) behind one control. */
+const openRunSettings = () => {
+  const toggle = screen.queryByRole("button", { name: "Run settings" });
+  if (toggle?.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+};
+
+
 vi.mock("@/components/agent-run/runClient", () => ({
   startDirectRun: vi.fn(() => vi.fn()),
   startRun: vi.fn(() => vi.fn()),
@@ -68,6 +75,7 @@ describe("AgentStage plan mode", () => {
 
   it("a plain message in Plan mode goes out as a direct run that names the thread and the mode", async () => {
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     expect(vi.mocked(startDirectRun).mock.calls[0][0].tools).toMatchObject({ thread_id: threadId, permission_mode: "plan", enabled: false });
   });
@@ -75,12 +83,14 @@ describe("AgentStage plan mode", () => {
   it("with a harness enabled, Plan mode still answers directly: the harness graph does not run before approval", async () => {
     useHarnessSessionStore.setState({ hydrated: true, enabled: true, activeBundle: { manifest: { name: "H" }, graph: { nodes: [{ id: "a", type: "agent", data: {} }], edges: [] } } as never });
     render(<AgentStage />);
+    openRunSettings();
     await sendInPlanMode();
     expect(startRun).not.toHaveBeenCalled();
   });
 
   it("a plan the run ends in appears as a card; nothing runs until it is approved", async () => {
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     planEvents(threadId);
     expect(await screen.findByRole("region", { name: "Plan awaiting your approval" })).toBeTruthy();
@@ -90,6 +100,7 @@ describe("AgentStage plan mode", () => {
 
   it("approving moves the chat to Ask and sends the approved plan as the next turn", async () => {
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     planEvents(threadId);
     fireEvent.click(await screen.findByRole("button", { name: "Approve plan" }));
@@ -104,6 +115,7 @@ describe("AgentStage plan mode", () => {
 
   it("discarding keeps Plan mode and runs nothing", async () => {
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     planEvents(threadId);
     fireEvent.click(await screen.findByRole("button", { name: "Discard plan" }));
@@ -116,6 +128,7 @@ describe("AgentStage plan mode", () => {
   it("when the sidecar refuses the approval the plan stays, Plan mode stays, and nothing runs", async () => {
     api.approvePlan.mockRejectedValue(new Error("boom"));
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     planEvents(threadId);
     fireEvent.click(await screen.findByRole("button", { name: "Approve plan" }));
@@ -130,12 +143,14 @@ describe("AgentStage plan mode", () => {
     usePermissionStore.getState().setMode(id, "plan");
     api.getPlan.mockResolvedValue({ thread_id: id, plan: { plan_id: "p9", thread_id: id, text: "1. Restored", status: "proposed" } });
     render(<AgentStage />);
+    openRunSettings();
     const region = await screen.findByRole("region", { name: "Plan awaiting your approval" });
     expect(region.textContent).toContain("1. Restored");
   });
 
   it("when the sidecar could not save the plan the chat says so and offers nothing to approve", async () => {
     render(<AgentStage />);
+    openRunSettings();
     const threadId = await sendInPlanMode();
     emit("run_start", { run_id: "r1", mode: "live", step: false, order: [{ node_id: "direct", type: "agent", label: "Chat", adapter: "http", model: "" }], unreachable: [] });
     emit("node_done", { node_id: "direct", output: "1. Add the page", tokens: 3 });

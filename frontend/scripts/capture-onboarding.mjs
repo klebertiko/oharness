@@ -5,7 +5,8 @@
  *   node scripts/capture-onboarding.mjs <out-dir> [label]
  *
  * Writes <out-dir>/<label>-<screen>-<theme>-1440x900.png for the empty Chats
- * home (one stubbed connection) and the same home with no connections.
+ * home (one connection still off), the same home with no connections, a ready
+ * connection, the wait while the connections load, and the sidecar offline.
  */
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -71,6 +72,10 @@ const screens = [
   { id: "chats", connections: [ollama] },
   { id: "setup", connections: [] },
   { id: "ready", connections: [ready] },
+  // The connections request never answers: the screen shows the wait.
+  { id: "loading", hang: true },
+  // The connections request fails: the screen says the app is offline.
+  { id: "offline", fail: true },
 ];
 
 const launch = process.env.OHM_BROWSER_EXECUTABLE
@@ -80,7 +85,7 @@ const browser = await chromium.launch(launch);
 
 for (const theme of ["dark", "light"]) {
   for (const s of screens) {
-    const stubs = { ...common, "GET /providers/connections": { connections: s.connections } };
+    const stubs = { ...common, "GET /providers/connections": { connections: s.connections ?? [] } };
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: "block", locale: "pt-BR" });
     await context.addInitScript(([t, api]) => {
       try {
@@ -94,12 +99,14 @@ for (const theme of ["dark", "light"]) {
       if (url.origin === base) return route.continue();
       if (url.origin !== API) return route.abort();
       const key = `${route.request().method()} ${url.pathname}`;
+      if (key === "GET /providers/connections" && s.hang) return new Promise(() => undefined);
+      if (key === "GET /providers/connections" && s.fail) return route.abort("connectionrefused");
       if (key in stubs) return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(stubs[key]) });
       return route.fulfill({ status: 404, contentType: "application/json", body: '{"detail":"not stubbed"}' });
     });
     const page = await context.newPage();
-    await page.goto(base + "/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(800);
+    await page.goto(base + "/", { waitUntil: s.hang ? "domcontentloaded" : "networkidle" });
+    await page.waitForTimeout(s.hang ? 1500 : 800);
     await page.locator("h1").first().waitFor({ timeout: 8000 }).catch(() => undefined);
     const file = join(target, `${label}-${s.id}-${theme}-1440x900.png`);
     await page.screenshot({ path: file });

@@ -6,6 +6,7 @@ import { MAX_QUEUED, MAX_QUEUED_CHARS, useMessageQueueStore } from "@/store/mess
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { startDirectRun } from "@/components/agent-run/runClient";
+import { useProviderStore } from "@/components/providers/providerStore";
 import { AgentStage } from "./AgentStage";
 
 vi.mock("@/components/agent-run/runClient", () => ({
@@ -45,6 +46,7 @@ describe("AgentStage message queue", () => {
     useMessageQueueStore.setState({ byThread: {}, pausedThreads: {} });
     useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
     useCanvasStore.setState({ executionMode: "mock", isRunning: false });
+    useProviderStore.setState({ loadState: "ready", hydrated: true });
     HTMLElement.prototype.scrollIntoView = vi.fn();
   });
   afterEach(cleanup);

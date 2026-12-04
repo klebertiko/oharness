@@ -22,6 +22,10 @@ const IDEAS = [
 
 type Path = "subscription" | "api-key";
 
+/* Secondary actions: a visible border and ink on the page background in both themes,
+   not the grey-on-grey fill of the stock secondary button. */
+const SECONDARY = "border-ink-mute bg-transparent text-ink hover:bg-sub-200 active:bg-sub-300";
+
 type Offer = {
   provider: ProviderId;
   residence?: "local" | "cloud";
@@ -126,12 +130,17 @@ export function FirstSession({
   }
 
   if (readyLabel) {
+    const status = !direct && harnessName ? `${t("onboard.readyLine", { name: readyLabel })} \u00b7 ${harnessName}` : t("onboard.readyLine", { name: readyLabel });
     return (
       <div className="oh-agent-welcome mx-auto flex w-full max-w-[680px] flex-col pt-[clamp(2rem,10vh,7rem)]">
         <div className="mb-6 flex items-end justify-between gap-8">
           <div className="min-w-0 max-w-[560px]">
             <h1 className="t-display text-display text-ink">{t("onboard.title")}</h1>
             <p className="mt-2 text-reading text-ink-mute">{t("onboard.lead")}</p>
+            <p role="status" className="mt-3 inline-flex items-center gap-2 rounded-control border border-line-strong px-3 py-1 text-body text-ink">
+              <span aria-hidden className="size-2 rounded-full bg-signal" />
+              {status}
+            </p>
           </div>
           <Nilo className="hidden flex-none sm:block" />
         </div>
@@ -151,11 +160,6 @@ export function FirstSession({
             </li>
           ))}
         </ul>
-        <p className="mt-4 flex min-h-control-md items-center text-body text-ink-mute">
-          {direct ? t("onboard.direct") : harnessName}
-          {readyLabel && (direct || harnessName) ? <span className="mx-1">{" \u00b7 "}</span> : null}
-          {readyLabel ? <span className="text-ink-dim">{readyLabel}</span> : null}
-        </p>
       </div>
     );
   }
@@ -168,30 +172,18 @@ export function FirstSession({
     goProviders();
   };
 
+  const nearReady = Boolean(localOllama && nextStep(localOllama));
+  const lead = path
+    ? t("onboard.setupLead")
+    : nearReady
+      ? t("onboard.setupLeadLocal")
+      : known.length === 0
+        ? t("onboard.setupEmpty")
+        : t("onboard.hasConnections");
+
   return (
-    <StageFrame
-      title={t("onboard.setupTitle")}
-      lead={path ? t("onboard.setupLead") : known.length === 0 ? t("onboard.setupEmpty") : t("onboard.hasConnections")}
-    >
-      {!path && (
-        <div className="mb-6">
-          <p className="text-reading text-ink">{t("onboard.askPath")}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Button className="min-h-control-lg justify-center" onClick={() => setPath("subscription")}>
-              {t("onboard.pathSubscription")}
-            </Button>
-            <Button className="min-h-control-lg justify-center" onClick={() => setPath("api-key")}>
-              {t("onboard.pathApiKey")}
-            </Button>
-          </div>
-        </div>
-      )}
-      {path && (
-        <div className="mb-4">
-          <Button variant="ghost" onClick={() => setPath(null)}>{t("onboard.pathBack")}</Button>
-        </div>
-      )}
-      {!path && localOllama && (
+    <StageFrame title={t("onboard.setupTitle")} lead={lead}>
+      {!path && nearReady && localOllama && (
         <div className="mb-6">
           <SetupCard
             title={t("onboard.localOllamaTitle")}
@@ -202,6 +194,35 @@ export function FirstSession({
             onOpenProviders={goProviders}
             onRequestSetup={requestSetup}
           />
+        </div>
+      )}
+      {!path && (
+        <div className="mb-4">
+          <p className={nearReady ? "text-body text-ink-mute" : "text-reading text-ink"}>
+            {t(nearReady ? "onboard.askPathOther" : "onboard.askPath")}
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <Button
+              variant={nearReady ? "secondary" : "primary"}
+              size={nearReady ? "md" : "lg"}
+              className={nearReady ? `${SECONDARY} justify-center` : "justify-center"}
+              onClick={() => setPath("subscription")}
+            >
+              {t("onboard.pathSubscription")}
+            </Button>
+            <Button
+              size={nearReady ? "md" : "lg"}
+              className={`${SECONDARY} justify-center`}
+              onClick={() => setPath("api-key")}
+            >
+              {t("onboard.pathApiKey")}
+            </Button>
+          </div>
+        </div>
+      )}
+      {path && (
+        <div className="mb-4">
+          <Button variant="ghost" onClick={() => setPath(null)}>{t("onboard.pathBack")}</Button>
         </div>
       )}
       {path && (
@@ -243,6 +264,8 @@ function PathList({
   const offers = path === "subscription" ? SUBSCRIPTION_OFFERS : API_KEY_OFFERS;
   const unmatched = offers.filter((offer) => !connections.some((c) => matchesOffer(c, offer)));
   const focus = closestToReady(connections.filter((c) => nextStep(c))) ?? connections[0] ?? null;
+  const ollamaCard = path === "api-key" && localOllama && !focus;
+  const hasPrimary = Boolean(focus) || Boolean(ollamaCard);
   const others = connections.filter((c) => c.id !== focus?.id);
   return (
     <div className="flex flex-col gap-3">
@@ -294,12 +317,18 @@ function PathList({
           })}
         </ul>
       )}
-      {unmatched.map((offer) => (
+      {unmatched.map((offer, index) => (
         <div key={`${offer.provider}:${offer.residence ?? "any"}`} className="rounded-panel border border-line-soft px-4 py-3">
           <p className="t-heading text-ink">{t(offer.name)}</p>
           <p className="mt-1 text-body text-ink-mute">{t(offer.hint)}</p>
           <div className="mt-3">
-            <Button variant={focus ? "secondary" : "primary"} onClick={() => onOpenList(null)}>{t("onboard.configure")}</Button>
+            <Button
+              variant={!hasPrimary && index === 0 ? "primary" : "secondary"}
+              className={!hasPrimary && index === 0 ? undefined : SECONDARY}
+              onClick={() => onOpenList(null)}
+            >
+              {t("onboard.configure")}
+            </Button>
           </div>
         </div>
       ))}
@@ -344,6 +373,7 @@ function SetupAction({
     <Button
       variant={primary ? "primary" : "secondary"}
       size={primary ? "lg" : "md"}
+      className={primary ? undefined : SECONDARY}
       disabled={signingIn}
       onClick={() => runStep(connection, step, onOpenProviders, onRequestSetup)}
     >

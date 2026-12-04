@@ -7,6 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 import { settleForAxe } from "./axe-settle.mjs";
 import { evidenceDir } from "./e2e-evidence.mjs";
 import { leavePeek } from "./destination.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const output = evidenceDir('chat-providers');
 mkdirSync(output, { recursive: true });
@@ -62,6 +63,7 @@ const button = name => page.getByRole('button', { name, exact: true });
 const composer = () => page.getByRole('textbox', { name: 'Message OHarness' });
 try {
   await page.goto(base, { waitUntil: 'networkidle' });
+  await openRunSettings(page);
   step = 'explicit model and completion';
   await page.getByRole('button', { name: /^Chat provider: Auto → QA local/ }).click();
   // The open combo is axe-clean in both themes, with a group of models and the scope toggle showing.

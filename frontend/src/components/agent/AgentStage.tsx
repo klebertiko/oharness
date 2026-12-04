@@ -406,6 +406,10 @@ ${text}` : text);
 
   const firstSession = messages.length === 0 && !live;
   const setupSession = firstSession && (loadState !== "ready" || !provider);
+  const readyName = loadState === "ready" && provider
+    ? (connection?.provider === "ollama" && connection.residence === "local" ? t("onboard.localOllamaTitle") : provider.label)
+    : undefined;
+  const sendKeys = mac ? "Cmd+Enter" : "Ctrl+Enter";
   useEffect(() => {
     if (firstSession && loadState === "ready" && provider) composerRef.current?.focus();
   }, [firstSession, loadState, provider]);
@@ -431,7 +435,7 @@ ${text}` : text);
       >
         {messages.length === 0 && !live ? (
           <FirstSession
-            readyLabel={loadState === "ready" ? provider?.label : undefined}
+            readyLabel={readyName}
             harnessName={activeBundle?.manifest?.name}
             direct={!enabled}
             onSuggest={applySuggestion}
@@ -552,9 +556,10 @@ ${text}` : text);
         )}
       </div>
 
+      {!setupSession && (
       <div className="flex-none px-3 pb-4 pt-2 sm:px-6">
         {!following && <div className="mb-2 text-center"><Button size="sm" onClick={() => setFollowing(true)}>Jump to latest</Button></div>}
-        <div className={"oh-agent-composer mx-auto max-w-[820px]" + (setupSession ? " oh-agent-composer--setup" : "")}>
+        <div className="oh-agent-composer mx-auto max-w-[820px]">
           {chatHarness.status.state === "missing" && (
             <div className="px-3 pb-2">
               <Notice tone="fault" action={<Button size="sm" onClick={() => chatHarness.choose(NO_HARNESS)}>Continue without a harness</Button>}>
@@ -586,62 +591,54 @@ ${text}` : text);
             live={live}
             tools={chatTools}
             onPreset={onPreset}
-            compact={setupSession}
-            permissionMode={setupSession ? undefined : permission.mode}
-            onPermissionModeChange={setupSession ? undefined : (mode) => void permission.setMode(mode)}
-            permissionNotice={setupSession ? undefined : permission.error}
-            workspaceTrust={setupSession || !chatTools.workspace ? undefined : { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error }}
+            compact={firstSession && !runSettingsOpen}
+            placeholder={firstSession ? t("onboard.composerPlaceholder") : undefined}
+            permissionMode={permission.mode}
+            onPermissionModeChange={(mode) => void permission.setMode(mode)}
+            permissionNotice={permission.error}
+            workspaceTrust={!chatTools.workspace ? undefined : { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error }}
           />
           {!firstSession && chatTools.loading && <p role="status" className="px-4 py-1 text-meta text-ink-mute">Checking workspace tools…</p>}
           {!firstSession && chatTools.error && <p role="status" className="px-4 py-1 text-meta text-warn-text">Workspace tools unavailable. Text chat is still available. {chatTools.error}</p>}
           {!firstSession && chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
           {firstSession ? (
+          <>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
-            <HarnessBar />
-            {setupSession ? (
-              <>
-                <span className="flex-1" />
-                <Button variant="primary" size="lg" disabled title={t("onboard.connectToSend")}>{t("onboard.connectToSend")}</Button>
-              </>
-            ) : (
-              <>
-                <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-expanded={runSettingsOpen}
-                  aria-controls={runSettingsId}
-                  onClick={() => setRunSettingsOpen((open) => !open)}
-                >
-                  {t("onboard.runSettings")}
-                </Button>
-                {runSettingsOpen ? (
-                  <span id={runSettingsId} className="contents">
-                    <SubagentToggle unavailable={enabled ? "harness" : permission.mode === "plan" ? "plan" : undefined} />
-                    <WorkspacePicker />
-                    {enabled && workspace?.rootPath && <WorktreeToggle disabled={live} />}
-                    {enabled && <FlowToggle />}
-                    <RunBudgetField />
-                    <ToolHooksButton />
-                  </span>
-                ) : null}
-                <span className="flex-1" />
-                <span className="flex items-center gap-1.5 text-meta text-ink-mute max-sm:hidden">
-                  <KbdChord caps={chordCaps("Mod+Enter", mac)} /> to send
-                </span>
-                <Button
-                  iconOnly
-                  size="lg"
-                  variant="primary"
-                  disabled={!canStart}
-                  onClick={onStart}
-                  title={!canStart ? "Type a message to send" : "Send message"}
-                  aria-label="Send message"
-                  icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
-                />
-              </>
-            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={runSettingsOpen}
+              aria-controls={runSettingsId}
+              onClick={() => setRunSettingsOpen((open) => !open)}
+            >
+              {t("onboard.runSettings")}
+            </Button>
+            <span className="flex-1" />
+            <span className="text-meta text-ink-mute max-sm:hidden">{t("onboard.sendHint", { keys: sendKeys })}</span>
+            <Button
+              iconOnly
+              size="lg"
+              variant="primary"
+              disabled={!canStart}
+              onClick={onStart}
+              title={!canStart ? "Type a message to send" : "Send message"}
+              aria-label="Send message"
+              icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
+            />
           </div>
+          {runSettingsOpen && (
+            <div id={runSettingsId} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line-soft px-2.5 py-2">
+              <HarnessBar />
+              <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
+              <SubagentToggle unavailable={enabled ? "harness" : permission.mode === "plan" ? "plan" : undefined} />
+              <WorkspacePicker />
+              {enabled && workspace?.rootPath && <WorktreeToggle disabled={live} />}
+              {enabled && <FlowToggle />}
+              <RunBudgetField />
+              <ToolHooksButton />
+            </div>
+          )}
+          </>
           ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
             <fieldset disabled={live} aria-label="Run settings" className="contents disabled:opacity-60">
@@ -689,6 +686,7 @@ ${text}` : text);
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

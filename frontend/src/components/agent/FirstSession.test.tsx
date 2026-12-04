@@ -47,47 +47,74 @@ afterEach(() => {
   cleanup();
 });
 
+/** The filled buttons on screen: a state has one main action, and these are the filled ones. */
+const filled = () => screen.getAllByRole("button").filter((b) => b.className.includes("bg-signal-fill"));
+const label = (el: HTMLElement) => (el.textContent ?? "").trim();
+/** Secondary actions keep a visible border and ink in both themes, not a grey fill. */
+const readable = (el: HTMLElement) => el.className.includes("border-ink-mute") && el.className.includes("text-ink") && !/(^|\s)bg-sub-200/.test(el.className);
+
 describe("FirstSession", () => {
-  it("shows starting ideas when a connection is ready", () => {
+  it("says explicitly that it is ready, then shows the starting ideas", () => {
     const onSuggest = vi.fn();
     render(<FirstSession readyLabel="Local test" direct onSuggest={onSuggest} />);
     expect(screen.getByRole("heading", { name: "What are we working on?" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Ready · Local test");
     fireEvent.click(screen.getByRole("button", { name: "Work through a task" }));
     expect(onSuggest).toHaveBeenCalledWith("Break this work into clear steps and take the first one.");
-    expect(screen.getByText(/Direct/)).toBeTruthy();
+    expect(screen.queryByText(/Direct/)).toBeNull();
     expect(screen.queryByText("This harness")).toBeNull();
   });
 
-  it("does not invent a harness name when the package has none", () => {
+  it("names the harness after the ready word only when one is active", () => {
+    render(<FirstSession readyLabel="Local test" harnessName="Agile" direct={false} onSuggest={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toBe("Ready · Local test · Agile");
+    cleanup();
     render(<FirstSession readyLabel="Local test" direct={false} onSuggest={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toBe("Ready · Local test");
     expect(screen.queryByText("This harness")).toBeNull();
-    expect(screen.getByText("Local test")).toBeTruthy();
   });
 
-  it("asks for a subscription or an API key when nothing can answer", () => {
+  it("does not show the ideas before it is ready", () => {
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready" });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.queryByRole("list", { name: "Starting prompts" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("when Ollama is the nearest step, only its button is filled and the question is demoted", () => {
     useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready" });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Let's get Nilo ready" })).toBeTruthy();
-    expect(screen.getByText(/You already have connections/)).toBeTruthy();
-    expect(screen.getByText(/Claude Code, Codex, or Cursor/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "I already have a subscription" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "I'll paste an API key" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open connections" })).toBeTruthy();
+    expect(screen.getByText(/Turn on Ollama on this machine to start/)).toBeTruthy();
     expect(screen.getByText("Ollama on this machine")).toBeTruthy();
     expect(screen.getByText("Off")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Turn on/i })).toBeTruthy();
+    expect(filled().map(label)).toEqual(["Turn on"]);
+    // The path question is a quiet follow-up, not the same weight as the card.
+    expect(screen.getByText("Prefer another way in?")).toBeTruthy();
+    expect(screen.queryByText("Do you want to sign in with a subscription or paste a key?")).toBeNull();
+    const sub = screen.getByRole("button", { name: "Sign in with a subscription" });
+    const key = screen.getByRole("button", { name: "Paste a key" });
+    expect(readable(sub) && readable(key)).toBe(true);
+    expect(readable(screen.getByRole("button", { name: "Open connections" }))).toBe(false);
+    expect(screen.getByRole("button", { name: "Open connections" }).className).not.toContain("bg-signal-fill");
   });
 
-  it("keeps the empty catalogue distinct from a disabled connection", () => {
+  it("with an empty catalogue, asks one short question and fills exactly one button", () => {
     useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: [] });
     render(<FirstSession direct onSuggest={vi.fn()} />);
-    expect(screen.getByText(/There is no connection yet/)).toBeTruthy();
+    const lead = screen.getByText(/There is no connection yet/);
+    expect(lead.textContent).toContain("Connections list");
+    expect(lead.textContent).not.toMatch(/Open the list/);
     expect(screen.queryByText(/You already have connections/)).toBeNull();
+    const question = screen.getByText("Do you want to sign in with a subscription or paste a key?");
+    expect(question.textContent).not.toMatch(/Claude|Codex|Cursor|API/);
     expect(screen.queryByText("Ollama on this machine")).toBeNull();
     expect(screen.queryByRole("button", { name: /Turn on/i })).toBeNull();
+    expect(filled().map(label)).toEqual(["Sign in with a subscription"]);
+    expect(readable(screen.getByRole("button", { name: "Paste a key" }))).toBe(true);
   });
 
-  it("puts the closer connection on the primary card and calls toggleEnabled", async () => {
+  it("keeps a closer connection on the single filled card and calls toggleEnabled", () => {
     const toggleEnabled = vi.fn(async () => undefined);
     const startLogin = vi.fn(async () => undefined);
     const openaiOff: Connection = {
@@ -98,58 +125,86 @@ describe("FirstSession", () => {
       connections: [claudeLogin, openaiOff],
       hydrated: true,
       loadState: "ready",
+      listedIds: null,
       toggleEnabled,
       startLogin,
     });
     render(<FirstSession direct onSuggest={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "I already have a subscription" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with a subscription" }));
     expect(screen.getByText("OpenAI")).toBeTruthy();
-    expect(screen.getByText("Off")).toBeTruthy();
     expect(screen.getByText("Anthropic")).toBeTruthy();
     expect(screen.getByText("Sign-in needed")).toBeTruthy();
-    const action = screen.getAllByRole("button", { name: /Turn on/i })[0];
-    fireEvent.click(action);
+    expect(filled().map(label)).toEqual(["Turn on"]);
+    // The farther connection's action is secondary and readable.
+    expect(readable(screen.getByRole("button", { name: /Sign in/i }))).toBe(true);
+    fireEvent.click(filled()[0]);
     expect(toggleEnabled).toHaveBeenCalledWith("openai");
     expect(startLogin).not.toHaveBeenCalled();
   });
 
-  it("calls startLogin from the primary action when sign-in is the next step", () => {
+  it("calls startLogin from the filled action when sign-in is the nearest step", () => {
     const toggleEnabled = vi.fn(async () => undefined);
     const startLogin = vi.fn(async () => undefined);
     useProviderStore.setState({
       connections: [openrouterNeedsKey, claudeLogin],
       hydrated: true,
       loadState: "ready",
+      listedIds: null,
       toggleEnabled,
       startLogin,
     });
     render(<FirstSession direct onSuggest={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "I already have a subscription" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with a subscription" }));
     expect(screen.getByText("Sign-in needed")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Sign in/i }));
+    expect(filled()).toHaveLength(1);
+    fireEvent.click(filled()[0]);
     expect(startLogin).toHaveBeenCalledWith("anthropic-login");
     expect(toggleEnabled).not.toHaveBeenCalled();
   });
 
-  it("copies the in-place command from the primary action", async () => {
+  it("offers each missing connection with only the first one filled", () => {
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sign in with a subscription" }));
+    const setUps = screen.getAllByRole("button", { name: "Set up" });
+    expect(setUps).toHaveLength(3);
+    expect(filled()).toEqual([setUps[0]]);
+    expect(setUps.slice(1).every(readable)).toBe(true);
+  });
+
+  it("copies the in-place command from the filled action", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    useProviderStore.setState({ connections: [ollamaServe], hydrated: true, loadState: "ready" });
+    useProviderStore.setState({ connections: [ollamaServe], hydrated: true, loadState: "ready", listedIds: null });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Copy/i }));
     expect(writeText).toHaveBeenCalledWith("ollama serve");
   });
 
-  it("renders the setup path in pt-BR", () => {
+  it("renders the setup path in pt-BR, short and without brand names in the question", () => {
     useLocaleStore.getState().setLocale("pt-BR");
-    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready" });
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: [] });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Vamos deixar o Nilo pronto" })).toBeTruthy();
-    expect(screen.getByText(/Você já usa Claude Code/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Já uso uma assinatura" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Vou colar uma chave de API" })).toBeTruthy();
-    expect(screen.getByText("Desligada")).toBeTruthy();
+    expect(screen.getByText("Quer entrar com uma assinatura ou colar uma chave?")).toBeTruthy();
+    expect(screen.getByText(/Na lista de Conexões/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entrar com uma assinatura" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Colar uma chave" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Abrir conexões" })).toBeTruthy();
+    expect(filled().map(label)).toEqual(["Entrar com uma assinatura"]);
+  });
+
+  it("renders the Ollama step and the ready line in pt-BR", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    useProviderStore.setState({ connections: [off], hydrated: true, loadState: "ready", listedIds: null });
+    render(<FirstSession direct onSuggest={vi.fn()} />);
+    expect(screen.getByText("Desligada")).toBeTruthy();
+    expect(screen.getByText("Prefere outra forma de entrar?")).toBeTruthy();
+    expect(screen.getByText(/Ligue o Ollama nesta máquina/)).toBeTruthy();
+    expect(filled()).toHaveLength(1);
+    cleanup();
+    render(<FirstSession readyLabel="Ollama nesta máquina" direct onSuggest={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toBe("Pronto · Ollama nesta máquina");
   });
 
   it("shows a loading word and not the setup alarm while connections are loading", () => {
@@ -159,14 +214,16 @@ describe("FirstSession", () => {
     expect(screen.queryByRole("heading", { name: "Let's get Nilo ready" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "What are we working on?" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Turn on/i })).toBeNull();
+    expect(screen.queryAllByRole("button").filter((b) => b.className.includes("bg-signal-fill"))).toHaveLength(0);
   });
 
-  it("shows the offline state without a Turn on action that would roll back", () => {
+  it("shows the offline state with one filled action and no Turn on that would roll back", () => {
     const hydrate = vi.fn(async () => undefined);
     useProviderStore.setState({ connections: [off], hydrated: false, loadState: "offline", hydrate });
     render(<FirstSession direct onSuggest={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "The local service is offline" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Turn on/i })).toBeNull();
+    expect(filled().map(label)).toEqual(["Try again"]);
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(hydrate).toHaveBeenCalled();
   });
@@ -177,12 +234,13 @@ describe("FirstSession", () => {
     expect(useShellStore.getState().section).toBe("providers");
   });
 
-  it("shows only API key offers after that path is chosen", () => {
-    useProviderStore.setState({ connections: [claudeOff, openrouterNeedsKey], hydrated: true, loadState: "ready" });
+  it("shows only key offers after that path is chosen", () => {
+    useProviderStore.setState({ connections: [claudeOff, openrouterNeedsKey], hydrated: true, loadState: "ready", listedIds: null });
     render(<FirstSession direct onSuggest={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "I'll paste an API key" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paste a key" }));
     expect(screen.getByText("OpenRouter")).toBeTruthy();
     expect(screen.getByText("Key needed")).toBeTruthy();
     expect(screen.queryByText("Anthropic")).toBeNull();
+    expect(filled()).toHaveLength(1);
   });
 });

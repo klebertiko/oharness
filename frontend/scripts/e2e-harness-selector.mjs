@@ -11,6 +11,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
 import { leavePeek } from "./destination.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -78,6 +79,7 @@ for (const theme of ["dark", "light"]) {
   const trigger = () => page.getByRole("button", { name: /^Harness:/ });
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await openRunSettings(page);
     await trigger().waitFor();
 
     // Keyboard only: focus the trigger, open, filter (9 harnesses -> filter shown), choose.
@@ -122,6 +124,7 @@ for (const theme of ["dark", "light"]) {
   const bad = await session(theme, { failDefault: true, imports: [] });
   try {
     await bad.page.goto(base, { waitUntil: "networkidle" });
+    await openRunSettings(bad.page);
     await bad.page.getByRole("button", { name: /^Harness:/ }).click();
     await bad.page.getByRole("alert").filter({ hasText: /Couldn.t load harnesses/ }).waitFor();
     await bad.page.getByRole("button", { name: "Try again" }).waitFor();

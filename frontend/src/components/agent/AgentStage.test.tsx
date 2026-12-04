@@ -73,6 +73,11 @@ describe("AgentStage chat-only surface", () => {
   });
 
   it("New chat clears the previous run, empties the composer, and focuses it", () => {
+    useProviderStore.setState({
+      connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
+      selectedId: "anthropic",
+      loadState: "ready",
+    });
     const id = useThreadStore.getState().createThread("Existing chat");
     useThreadStore.getState().appendMessage(id, { role: "user", content: "Keep this history" });
     render(<AgentStage />);
@@ -141,7 +146,11 @@ describe("AgentStage provider gating", () => {
     // design.md § Provider stance: state exactly what's missing, as an
     // action — never "No provider connected." dead text.
     expect(screen.queryByText(/no provider connected/i)).toBeNull();
-    expect(screen.getAllByRole("button", { name: /connect a provider to send/i }).length).toBeGreaterThan(0);
+    // No connection is ready: the stage is the setup, with no composer and no second call to action.
+    expect(screen.getByRole("heading", { name: "Let's get Nilo ready" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Message OHarness" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /connect a provider to send/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open connections" })).toBeTruthy();
   });
 
   it("empty state names the specific fix for an explicit, not-ready choice", () => {
@@ -154,11 +163,10 @@ describe("AgentStage provider gating", () => {
 
     render(<AgentStage />);
 
-    // The first-session composer no longer competes with a second Turn on
-    // next to send. The specific fix lives on the setup card after the path
-    // question; the blocked send says what is missing.
-    expect(screen.getByRole("button", { name: /connect a provider to send/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /i already have a subscription/i }));
+    // No composer competes with the setup card: the specific fix lives on the
+    // card after the path question.
+    expect(screen.queryByRole("textbox", { name: "Message OHarness" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /sign in with a subscription/i }));
     expect(screen.getByRole("button", { name: /turn on/i })).toBeTruthy();
     expect(screen.getByText("Off")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /turn on · anthropic/i })).toBeNull();
@@ -174,7 +182,7 @@ describe("AgentStage provider gating", () => {
     render(<AgentStage />);
 
     expect(screen.queryByText(/no provider connected/i)).toBeNull();
-    expect(screen.getByText("Anthropic")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Ready · Anthropic");
   });
 
   it("send stays disabled with no instruction even when a provider is connected", () => {
