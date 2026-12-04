@@ -319,7 +319,7 @@ export const en = {
   "studio.ov.newHarness": "New harness",
   "studio.ov.openOhm": "Open .ohm",
   "studio.ov.title": "Harness Studio",
-  "studio.ov.heroCopilot": "Say what the harness should do. Nilo drafts the graph; you review every change.",
+  "studio.ov.heroStudioNilo": "Say what the harness should do. Nilo drafts the graph; you review every change.",
   "studio.ov.describeLabel": "Describe the harness you want",
   "studio.ov.describePlaceholder": "Describe the harness you want… e.g. research a topic, draft a brief, then a review gate before a person approves.",
   "studio.ov.toDraft": "to draft",

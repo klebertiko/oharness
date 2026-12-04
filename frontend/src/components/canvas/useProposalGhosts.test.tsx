@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import type { Op } from "@/lib/copilot/contract";
-import { goldenBaseCanvas } from "@/lib/copilot/testGraph";
+import type { Op } from "@/lib/studioNilo/contract";
+import { goldenBaseCanvas } from "@/lib/studioNilo/testGraph";
 import { useCanvasStore } from "@/store/canvasStore";
-import { useCopilotStore, type Turn } from "@/store/copilotStore";
+import { useStudioNiloStore, type Turn } from "@/store/studioNiloStore";
 import { useProposalGhosts } from "./useProposalGhosts";
 
 const ops: Op[] = [
@@ -15,11 +15,11 @@ function seed(state: "pending" | "applied" = "pending") {
   const g = goldenBaseCanvas();
   useCanvasStore.getState().loadGraph(g.nodes, g.edges);
   const turn: Turn = { id: "t", role: "assistant", text: "", proposal: { state, ops, lines: [], excluded: [], seq: null } };
-  useCopilotStore.setState({ turns: [turn] });
+  useStudioNiloStore.setState({ turns: [turn] });
 }
 
 afterEach(cleanup);
-beforeEach(() => useCopilotStore.getState().reset());
+beforeEach(() => useStudioNiloStore.getState().reset());
 
 describe("useProposalGhosts", () => {
   it("renders a pending proposal as inert, labelled ghosts", () => {
@@ -35,7 +35,7 @@ describe("useProposalGhosts", () => {
     seed("applied");
     expect(renderHook(() => useProposalGhosts()).result.current.nodes).toEqual([]);
     seed();
-    act(() => useCopilotStore.getState().toggleOp("t", 0));
+    act(() => useStudioNiloStore.getState().toggleOp("t", 0));
     expect(renderHook(() => useProposalGhosts()).result.current.nodes).toEqual([]);
   });
 });

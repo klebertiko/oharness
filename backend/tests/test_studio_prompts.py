@@ -1,4 +1,4 @@
-"""Prompt builders for the live Copilot / field assist path (plan S6, spec §5.3)."""
+"""Prompt builders for the live Nilo / field assist path (plan S6, spec §5.3)."""
 from __future__ import annotations
 
 import json
@@ -6,8 +6,8 @@ import re
 
 import pytest
 
-from studio_copilot import catalog, prompts
-from studio_copilot.field_assist import AssistRequest
+from studio_nilo import catalog, prompts
+from studio_nilo.field_assist import AssistRequest
 
 GRAPH = {
     "nodes": [

@@ -6,7 +6,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ChevronDown, FilePlus, Layers, MessageSquare, Save, SaveAll, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { useCanvasStore } from "@/store/canvasStore";
-import { useCopilotStore } from "@/store/copilotStore";
+import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useShellStore } from "@/components/shell/shellStore";
 import { Badge, Button, Notice } from "@/components/ui";
@@ -36,7 +36,7 @@ export function StudioActionsBar() {
   const bundleId = useHarnessSessionStore((s) => s.activeBundle?.manifest?.id);
   const { saveState, dirty } = useStudioDocsStore();
   const setStudioView = useShellStore((s) => s.setStudioView);
-  const openCopilot = useCopilotStore((s) => s.openCopilot);
+  const openStudioNilo = useStudioNiloStore((s) => s.openStudioNilo);
 
   const origin = studioOrigin(harnessMeta.id, bundleId);
   const [pending, setPending] = useState<null | "saveas" | "discard" | "delete">(null);
@@ -118,7 +118,7 @@ export function StudioActionsBar() {
             </span>
           </div>
         </div>
-        <Button onClick={openCopilot} icon={<Sparkles size={14} aria-hidden />}>
+        <Button onClick={openStudioNilo} icon={<Sparkles size={14} aria-hidden />}>
           <Label>{t("studio.bar.askNilo")}</Label>
         </Button>
         <Button onClick={useStudioInChat} disabled={nodes.length === 0 || isRunning} icon={<MessageSquare size={14} aria-hidden />}>

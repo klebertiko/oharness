@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import pytest
 
-from studio_copilot import field_assist as fa
-from studio_copilot import redaction
+from studio_nilo import field_assist as fa
+from studio_nilo import redaction
 
 KEYS = {
     "anthropic": "sk-ant-api03-" + "A1b2C3d4" * 6,

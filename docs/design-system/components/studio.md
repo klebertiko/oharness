@@ -1,6 +1,6 @@
 # Studio
 
-The Graph Workshop. A person describes a harness, sees it as a graph, edits it, checks it and puts it to work in a chat. Code: `components/studio/*`, `canvas/*`, `toolbar/Toolbar.tsx`, `sidebar/*`, `copilot/*`, `harnesses/*`, `cowork/CoworkPanel.tsx`. Decisions: ADR 0007 (graph auto layout), 0009 (describe first, conversation in a side panel), 0010 (the proposal lifecycle). The assistant is **Nilo**; the word "Copilot" never appears in the interface.
+The Graph Workshop. A person describes a harness, sees it as a graph, edits it, checks it and puts it to work in a chat. Code: `components/studio/*`, `canvas/*`, `toolbar/Toolbar.tsx`, `sidebar/*`, `studioNilo/*`, `harnesses/*`, `cowork/CoworkPanel.tsx`. Decisions: ADR 0007 (graph auto layout), 0009 (describe first, conversation in a side panel), 0010 (the proposal lifecycle). The assistant is **Nilo**; the word "Nilo" never appears in the interface.
 
 ## Overview
 

@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useMemo } from "react";
 import type { Edge, Node } from "@xyflow/react";
-import { previewProposal, type Mark } from "@/lib/copilot/preview";
-import { PROPOSAL_STATES } from "@/lib/copilot/rules";
+import { previewProposal, type Mark } from "@/lib/studioNilo/preview";
+import { PROPOSAL_STATES } from "@/lib/studioNilo/rules";
 import type { HarnessNode } from "@/lib/types";
 import { useCanvasStore } from "@/store/canvasStore";
-import { useCopilotStore } from "@/store/copilotStore";
+import { useStudioNiloStore } from "@/store/studioNiloStore";
 
 const NONE: { nodes: Node[]; edges: Edge[]; marks: Record<string, Mark> | null } = { nodes: [], edges: [], marks: null };
 
@@ -15,7 +15,7 @@ const NONE: { nodes: Node[]; edges: Edge[]; marks: Record<string, Mark> | null }
  * them until Apply.
  */
 export function useProposalGhosts() {
-  const proposal = useCopilotStore((s) => s.turns.findLast((t) => t.proposal && PROPOSAL_STATES[t.proposal.state].canApply)?.proposal);
+  const proposal = useStudioNiloStore((s) => s.turns.findLast((t) => t.proposal && PROPOSAL_STATES[t.proposal.state].canApply)?.proposal);
   const nodes = useCanvasStore((s) => s.nodes);
   const edges = useCanvasStore((s) => s.edges);
 
@@ -43,8 +43,8 @@ export function useProposalGhosts() {
   // Marks on live nodes follow the live graph, like the ghosts do.
   useEffect(() => {
     if (!result.marks) return;
-    const current = useCopilotStore.getState().marks;
-    if (JSON.stringify(current) !== JSON.stringify(result.marks)) useCopilotStore.setState({ marks: result.marks });
+    const current = useStudioNiloStore.getState().marks;
+    if (JSON.stringify(current) !== JSON.stringify(result.marks)) useStudioNiloStore.setState({ marks: result.marks });
   }, [result.marks]);
 
   return result;

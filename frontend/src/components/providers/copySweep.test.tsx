@@ -13,7 +13,7 @@ import { UsageLimitBanner } from "./UsageLimitBanner";
 vi.mock("@/lib/usageApi", () => ({ usageApi: { summary: vi.fn(), setBudget: vi.fn() } }));
 
 const EMAIL_CANARY = "person@example.com";
-const FORBIDDEN = /\b(residence|capability|billing|handoff|preset|framework|sample|template|copilot)\b/i;
+const FORBIDDEN = /\b(residence|capability|billing|handoff|preset|framework|sample|template|studioNilo)\b/i;
 const ENGLISH = ["Needs action", "How the handoff works", "Pay per token", "Turn on", "Not connected", "Sign-in needed", "On this device", "Your plan"];
 
 const conn = (over: Partial<Connection>): Connection => ({

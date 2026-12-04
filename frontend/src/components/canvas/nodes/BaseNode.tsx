@@ -4,12 +4,12 @@ import { Handle, Position, NodeToolbar } from "@xyflow/react";
 import { Copy, Unlink, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useCanvasStore } from "@/store/canvasStore";
-import { useCopilotStore } from "@/store/copilotStore";
+import { useStudioNiloStore } from "@/store/studioNiloStore";
 import { useHarnessActions } from "@/lib/actions";
 import styles from "../canvas.module.css";
 import { PORTS, portRows } from "@/lib/ports";
 import { ROLE_CODE, ROLE_ICON, ROLE_VAR } from "@/lib/roles";
-import type { Mark } from "@/lib/copilot/preview";
+import type { Mark } from "@/lib/studioNilo/preview";
 import type { NodeData, NodeType } from "@/lib/types";
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -55,7 +55,7 @@ export function StateSlot({ data, type, mark }: { data: NodeData; type: NodeType
   if (status === "running") return <span className="t-meta text-signal-text">running</span>;
   if (status === "error") return <span className="t-meta text-fault-text">error</span>;
   if (status === "paused") return <span className="t-meta text-warn-text">held</span>;
-  // A pending Copilot proposal is live state: it wins over a stale "done".
+  // A pending Nilo proposal is live state: it wins over a stale "done".
   if (mark) return <span className="t-meta text-signal-text">{MARK_TEXT[mark]}</span>;
   if (status === "complete")
     return (
@@ -110,7 +110,7 @@ export function BaseNode({ id, type, data, selected, spec, note }: BaseNodeProps
   const detachNode = useCanvasStore((s) => s.detachNode);
   const removeNode = useCanvasStore((s) => s.removeNode);
   const awaitingHuman = useCanvasStore((s) => s.awaitingHuman);
-  const mark = useCopilotStore((s) => s.marks[id]);
+  const mark = useStudioNiloStore((s) => s.marks[id]);
   const ghost = mark === "proposed";
   const { resolveHitl } = useHarnessActions();
 

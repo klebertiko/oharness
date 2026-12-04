@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("@/lib/copilot/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/copilot/api")>();
+vi.mock("@/lib/studioNilo/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/studioNilo/api")>();
   return { ...actual, assistField: vi.fn() };
 });
 
-import { assistField, CopilotApiError } from "@/lib/copilot/api";
+import { assistField, StudioNiloApiError } from "@/lib/studioNilo/api";
 import { useCanvasStore } from "@/store/canvasStore";
 import { FieldAssist } from "./FieldAssist";
 
@@ -134,7 +134,7 @@ describe("FieldAssist", () => {
 
   it("maps errors to human text", async () => {
     seed();
-    mockAssist.mockRejectedValue(new CopilotApiError(422, { error: "assist_invalid" }));
+    mockAssist.mockRejectedValue(new StudioNiloApiError(422, { error: "assist_invalid" }));
     const user = userEvent.setup();
     render(<FieldAssist nodeId="n" field="systemPrompt" />);
     await open(user);

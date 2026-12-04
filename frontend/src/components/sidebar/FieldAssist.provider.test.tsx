@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-vi.mock("@/lib/copilot/api", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/copilot/api")>();
+vi.mock("@/lib/studioNilo/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/studioNilo/api")>();
   return { ...actual, assistField: vi.fn() };
 });
 
-import { assistField } from "@/lib/copilot/api";
+import { assistField } from "@/lib/studioNilo/api";
 import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useChatProviderStore } from "@/store/chatProviderStore";
