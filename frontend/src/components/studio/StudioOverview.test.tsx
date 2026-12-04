@@ -161,7 +161,9 @@ it("with Nilo off, the hero offers Start blank as the primary start and renders 
   render(<StudioOverview />);
   expect(screen.queryByRole("textbox", { name: /Describe the harness/ })).toBeNull();
   expect(screen.queryByRole("button", { name: /Ask Nilo/ })).toBeNull();
-  expect(screen.getByRole("button", { name: "Start blank" }).className).toMatch(/bg-signal/);
+  const blank = screen.getByRole("button", { name: "Start blank" });
+  expect(blank.className).toMatch(/bg-signal/);
+  expect(blank.title).toBe("");
   expect(screen.getByRole("button", { name: "Open file" })).toBeTruthy();
 });
 
@@ -181,8 +183,11 @@ it("with Nilo on, the composer hands the description to the Nilo entry point", a
   expect(send.disabled).toBe(false);
   await user.click(send);
   await waitFor(() => expect(startStudioNiloFromOverview).toHaveBeenCalledWith("Research, write, then review"));
-  // Where the list is folded away, the stage carries "Start blank" as a secondary control.
-  expect(screen.getByRole("button", { name: "Start blank" }).className).not.toMatch(/bg-signal/);
+  // Where the list is folded away, the stage carries "Start blank" as a discrete control, with the hint.
+  const blank = screen.getByRole("button", { name: "Start blank" });
+  expect(blank.className).not.toMatch(/bg-signal/);
+  expect(blank.className).toMatch(/text-ink-dim/);
+  expect(blank.title).toBe("Opens an empty canvas, without Nilo.");
 });
 
 it("with Nilo on, Ctrl+Enter submits and an unavailable Nilo is reported, keeping the text", async () => {

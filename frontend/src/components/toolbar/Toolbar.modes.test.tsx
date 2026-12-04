@@ -43,3 +43,28 @@ it("waits for a flow: with nothing to run, Run is disabled and plain, and the mo
  expect((screen.getByRole("button", { name: /^Run/ }) as HTMLButtonElement).disabled).toBe(false);
  expect(screen.getAllByRole("radio")).toHaveLength(2);
 });
+
+it("with blocks on the canvas and an empty history, Undo is disabled and names the reason", () => {
+  useCanvasStore.setState({ isRunning: false, nodes: [block], edges: [], _history: [], _historyIndex: -1 });
+  render(<Toolbar onRun={vi.fn()} onStop={vi.fn()} />);
+  const undo = screen.getByRole("button", { name: "Undo" }) as HTMLButtonElement;
+  expect(undo.disabled).toBe(true);
+  expect(undo.title).toBe("Nothing to undo");
+});
+
+it("with blocks on the canvas and an empty history, Redo is disabled and names the reason", () => {
+  useCanvasStore.setState({ isRunning: false, nodes: [block], edges: [], _history: [], _historyIndex: -1 });
+  render(<Toolbar onRun={vi.fn()} onStop={vi.fn()} />);
+  const redo = screen.getByRole("button", { name: "Redo" }) as HTMLButtonElement;
+  expect(redo.disabled).toBe(true);
+  expect(redo.title).toBe("Nothing to redo");
+});
+
+it("a disabled Run points at a visible reason", () => {
+  useCanvasStore.setState({ isRunning: false, nodes: [], edges: [], _history: [], _historyIndex: -1 });
+  render(<Toolbar onRun={vi.fn()} onStop={vi.fn()} />);
+  const run = screen.getByRole("button", { name: /^Run/ }) as HTMLButtonElement;
+  expect(run.disabled).toBe(true);
+  expect(run.getAttribute("aria-describedby")).toBe("run-reason");
+  expect(screen.getByText("Add a block to run").id).toBe("run-reason");
+});

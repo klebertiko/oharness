@@ -34,6 +34,7 @@ it("keeps Start blank plain: Studio's one primary lives in the stage", () => {
   useShellStore.setState({ section: "studio" });
   render(<DestinationList />);
   expect(screen.getByRole("button", { name: "Start blank" }).className).not.toContain("bg-signal");
+  expect(screen.getByText("Opens an empty canvas, without Nilo.")).toBeTruthy();
 });
 
 it("lists the harness open in the editor, selected, even before it is saved", () => {
