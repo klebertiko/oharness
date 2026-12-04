@@ -124,8 +124,8 @@ for (const theme of ["dark", "light"]) {
     await page.getByRole("textbox", { name: "Name of the copy" }).fill("Review copy");
     await page.getByRole("button", { name: "Save copy" }).click();
     await page.getByRole("button", { name: "Chats", exact: true }).first().click();
+    await leavePeek(page);
     await openRunSettings(page);
-    await leavePeek(page);
 
     // Both saved harnesses and the imported one are in the picker, no reload.
     await trigger().click();

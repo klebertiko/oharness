@@ -1,0 +1,9 @@
+data: {"id":"chatcmpl-1","choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"First I compare the magnitudes."}}]}
+
+data: {"id":"chatcmpl-1","choices":[{"index":0,"delta":{"reasoning_content":" Then I answer."}}]}
+
+data: {"id":"chatcmpl-1","choices":[{"index":0,"delta":{"content":"9.11 is greater."}}]}
+
+data: {"id":"chatcmpl-1","choices":[],"usage":{"prompt_tokens":10,"completion_tokens":8,"total_tokens":18}}
+
+data: [DONE]
