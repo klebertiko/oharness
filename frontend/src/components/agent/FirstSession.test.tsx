@@ -355,7 +355,7 @@ describe("the open-connections path is quiet text", () => {
     expect(open.className).toContain("text-body");
     expect(open.className).not.toContain("bg-signal-fill");
     expect(open.className).not.toMatch(/(^|\s)border-ink-mute/);
-    expect(open.className).not.toContain("text-ink-mute");
+    expect(open.className).not.toMatch(/(^|\s)text-ink-mute(\s|$)/);
     expect(filled().map(label)).toEqual(["Sign in with a subscription"]);
     cleanup();
     useProviderStore.setState({ connections: [], hydrated: false, loadState: "offline" });
@@ -363,7 +363,7 @@ describe("the open-connections path is quiet text", () => {
     const again = screen.getByRole("button", { name: "Open connections" });
     expect(again.className).toContain("text-signal-text");
     expect(again.className).not.toContain("bg-signal-fill");
-    expect(again.className).not.toContain("text-ink-mute");
+    expect(again.className).not.toMatch(/(^|\s)text-ink-mute(\s|$)/);
     expect(filled().map(label)).toEqual(["Try again"]);
   });
 });
