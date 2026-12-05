@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const fixture = JSON.parse(readFileSync("src/lib/fixtures/ohm-roundtrip.json", "utf8"));
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
@@ -118,6 +119,7 @@ for (const theme of ["dark", "light"]) {
 
     try {
       await page.goto(base, { waitUntil: "networkidle" });
+      await openRunSettings(page);
 
       // 1. The six modes by keyboard.
       const labels = await page.getByRole("radio").allTextContents();
@@ -198,6 +200,7 @@ for (const theme of ["dark", "light"]) {
       note(Boolean(stored) && stored.includes("Queued across a reload"), label("the queue is written to oh.messageQueue.v1"), String(stored));
       const sentBeforeReload = turns.length;
       await page.reload({ waitUntil: "networkidle" });
+      await openRunSettings(page);
       release();
       await queue().waitFor();
       const text = await queue().textContent();

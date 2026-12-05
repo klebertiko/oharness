@@ -517,6 +517,8 @@ interface ProviderState {
       "ready" once its rows were merged, "offline" when it could not be reached (rows are then the unverified
       catalogue, not a claim that nothing is connected). */
   loadState: "idle" | "loading" | "ready" | "offline";
+  /** Ids the sidecar listed on the last successful hydrate. Null before that, so tests that set connections directly still count. */
+  listedIds: string[] | null;
   /** The subscription limit the last run reported, or null. `resetAt` is an ISO instant or null. */
   usageLimit: { connectionId: string; resetAt: string | null } | null;
   /** A sign-in that is running outside the app. Nothing the CLI prints is stored here. */
@@ -602,6 +604,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
   query: "",
   hydrated: false,
   loadState: "idle",
+  listedIds: null,
   usageLimit: null,
   loginWatch: null,
   loginNotice: null,
@@ -630,6 +633,7 @@ export const useProviderStore = create<ProviderState>((set, get) => ({
         .map(customTemplate);
       set({
         loadState: "ready",
+        listedIds: body.connections.map((row) => row.id),
         connections: [...get().connections, ...created].map((c) => {
           const row = byId.get(c.id);
           if (!row) return c;

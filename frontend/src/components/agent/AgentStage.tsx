@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, Code2, ListChecks, Search, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
 import { HarnessBar } from "@/components/agent/HarnessBar";
 import { ChatComposer, presetFromSlashText } from "@/components/agent/ChatComposer";
@@ -30,7 +30,7 @@ import { useComposerDraftStore } from "@/store/composerDraftStore";
 import { modelOverride, NEW_CHAT_KEY, useChatModelStore } from "@/store/chatModelStore";
 import { useChatSetupRequestStore } from "@/store/chatSetupStore";
 import { chosenWorkspace, useWorkspaceStore } from "@/store/workspaceStore";
-import { Nilo } from "@/components/brand/Nilo";
+import { FirstSession } from "@/components/agent/FirstSession";
 import { ThinkingStatus } from "@/components/brand/ThinkingStatus";
 import { liveActionParts } from "@/components/brand/liveAction";
 import { Transcript } from "@/components/agent-run/Transcript";
@@ -60,7 +60,7 @@ import { chordCaps, useIsMac } from "@/components/shell/keys";
 /* Hallmark · genre: modern-minimal editorial workspace
    macrostructure: Quiet Desk · design-system: design.md · designed-as-app */
 /**
- * Chats home — Cursor/Claude-like: messages for the active thread + composer.
+ * Chats home: messages for the active thread and the composer.
  * The harness picker sits in the composer toolbar. Run ladder is optional.
  */
 /** The first message of a new chat creates its thread; the model picked before that follows it. */
@@ -90,6 +90,7 @@ export function AgentStage() {
 
   const setRunning = useCanvasStore((s) => s.setRunning);
   const connections = useProviderStore((s) => s.connections);
+  const loadState = useProviderStore((s) => s.loadState);
   const chosenProviderId = useChatProviderStore((s) => s.chosenId);
   const goToProviders = useShellStore((s) => s.setSection);
   const workspace = useWorkspaceStore(chosenWorkspace);
@@ -178,6 +179,8 @@ export function AgentStage() {
   // offered by that message (HistoricalRunDetail); the stage only offers it for
   // a run that has no message to carry it — one still in flight.
   const stageDetailId = useId();
+  const runSettingsId = useId();
+  const [runSettingsOpen, setRunSettingsOpen] = useState(false);
   const runSavedOnMessage = Boolean(run.runId) && messages.some((m) => m.runId === run.runId);
   const showStageDetailControl =
     (runInCurrentChat && live) ||
@@ -401,28 +404,19 @@ ${text}` : text);
   }, [live, run, activeThreadId, ownerThreadId, queue]);
   const queuePaused = !live && (queueRestored || (runInCurrentChat && (run.status === "error" || run.status === "stopped")));
 
-  const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
+  const firstSession = messages.length === 0 && !live;
+  const setupSession = firstSession && (loadState !== "ready" || !provider);
+  const readyName = loadState === "ready" && provider
+    ? (connection?.provider === "ollama" && connection.residence === "local" ? t("onboard.localOllamaTitle") : provider.label)
+    : undefined;
+  const sendKeys = mac ? "Cmd+Enter" : "Ctrl+Enter";
+  useEffect(() => {
+    if (firstSession && loadState === "ready" && provider) composerRef.current?.focus();
+  }, [firstSession, loadState, provider]);
+    const gateSeg = run.plan?.find((s) => s.state === "gate" && s.gate);
   // Live action line: only what `run.plan[cursor]` actually carries. No harness
   // → wait on the provider; with a harness → node / phase / tool / step clock.
   const liveAction = enabled ? liveActionParts(run.plan[run.cursor], Date.now()) : undefined;
-  const suggestions = [
-    {
-      icon: Code2,
-      title: "Build something",
-      prompt: "Help me plan and implement a feature in this project.",
-    },
-    {
-      icon: ListChecks,
-      title: "Work through a task",
-      prompt: "Break this work into clear steps and take the first one.",
-    },
-    {
-      icon: Search,
-      title: "Understand a project",
-      prompt: "Explore this project and explain the important parts to me.",
-    },
-  ];
-
   return (
     <div className="oh-agent-stage flex h-full min-h-0 flex-col">
       {live && !runInCurrentChat && (
@@ -440,39 +434,12 @@ ${text}` : text);
         className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12"
       >
         {messages.length === 0 && !live ? (
-          <div className="oh-agent-welcome mx-auto flex w-full max-w-[680px] flex-col pt-[clamp(2rem,10vh,7rem)]">
-            <div className="mb-6 flex items-end justify-between gap-8">
-              <div className="min-w-0 max-w-[560px]">
-                <h1 className="t-display text-display text-ink">What are we working on?</h1>
-                <p className="mt-2 text-reading text-ink-mute">Describe a task, or pick one to start.</p>
-              </div>
-              <Nilo className="hidden flex-none sm:block" />
-            </div>
-
-            <ul className="divide-y divide-line-soft border-y border-line-soft" aria-label="Starting prompts">
-              {suggestions.map(({ icon: Icon, title, prompt }) => (
-                <li key={title}>
-                  <button
-                    type="button"
-                    className="oh-focus-inner group flex min-h-control-lg w-full items-center gap-3 px-1 py-2.5 text-left transition-colors hover:bg-sub-100"
-                    onClick={() => applySuggestion(prompt)}
-                  >
-                    <span className="grid h-8 w-8 place-items-center text-ink-mute transition-colors group-hover:text-signal-text">
-                      <Icon size={16} strokeWidth={1.7} aria-hidden />
-                    </span>
-                    <span className="text-title text-ink-dim group-hover:text-ink">{title}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-
-            {provider && (
-            <p className="mt-4 flex min-h-control-md items-center text-body text-ink-mute">
-              {enabled ? `${activeBundle?.manifest?.name ?? "Your harness"} · ` : "Direct · "}
-              <span className="ml-1 text-ink-dim">{provider.label}</span>
-            </p>
-            )}
-          </div>
+          <FirstSession
+            readyLabel={readyName}
+            harnessName={activeBundle?.manifest?.name}
+            direct={!enabled}
+            onSuggest={applySuggestion}
+          />
         ) : (
           <>
           <h1 className="sr-only">Chat</h1>
@@ -589,6 +556,7 @@ ${text}` : text);
         )}
       </div>
 
+      {!setupSession && (
       <div className="flex-none px-3 pb-4 pt-2 sm:px-6">
         {!following && <div className="mb-2 text-center"><Button size="sm" onClick={() => setFollowing(true)}>Jump to latest</Button></div>}
         <div className="oh-agent-composer mx-auto max-w-[820px]">
@@ -623,14 +591,56 @@ ${text}` : text);
             live={live}
             tools={chatTools}
             onPreset={onPreset}
+            compact={firstSession && !runSettingsOpen}
+            placeholder={firstSession ? t("onboard.composerPlaceholder") : undefined}
             permissionMode={permission.mode}
             onPermissionModeChange={(mode) => void permission.setMode(mode)}
             permissionNotice={permission.error}
-            workspaceTrust={chatTools.workspace ? { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error } : undefined}
+            workspaceTrust={!chatTools.workspace ? undefined : { workspaceName: chatTools.workspace.name, trusted: trust.trusted, onChange: (value) => void trust.setTrusted(value), error: trust.error }}
           />
-          {chatTools.loading && <p role="status" className="px-4 py-1 text-meta text-ink-mute">Checking workspace tools…</p>}
-          {chatTools.error && <p role="status" className="px-4 py-1 text-meta text-warn-text">Workspace tools unavailable. Text chat is still available. {chatTools.error}</p>}
-          {chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
+          {!firstSession && chatTools.loading && <p role="status" className="px-4 py-1 text-meta text-ink-mute">Checking workspace tools…</p>}
+          {!firstSession && chatTools.error && <p role="status" className="px-4 py-1 text-meta text-warn-text">Workspace tools unavailable. Text chat is still available. {chatTools.error}</p>}
+          {!firstSession && chatTools.capabilities && <p className="px-4 py-1 text-meta text-ink-mute">{chatTools.capabilities.reason === "ok" ? "Workspace tools available in / commands" : chatTools.capabilities.reason === "cli-adapter" ? "Workspace tools are managed by this provider’s CLI" : "This connection does not offer workspace tools"}</p>}
+          {firstSession ? (
+          <>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-expanded={runSettingsOpen}
+              aria-controls={runSettingsId}
+              onClick={() => setRunSettingsOpen((open) => !open)}
+            >
+              {t("onboard.runSettings")}
+            </Button>
+            <span className="flex-1" />
+            <span className="text-meta text-ink-mute max-sm:hidden">{t("onboard.sendHint", { keys: sendKeys })}</span>
+            <Button
+              iconOnly
+              size="lg"
+              variant="primary"
+              disabled={!canStart}
+              className="disabled:bg-sub-300 disabled:text-ink disabled:opacity-100 disabled:hover:bg-sub-300 disabled:hover:text-ink disabled:active:bg-sub-300"
+              onClick={onStart}
+              title={!canStart ? t("onboard.sendEmpty") : t("onboard.send")}
+              aria-label={t("onboard.send")}
+              icon={<ArrowUp size={16} strokeWidth={2.2} aria-hidden />}
+            />
+          </div>
+          {runSettingsOpen && (
+            <div id={runSettingsId} className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line-soft px-2.5 py-2">
+              <HarnessBar />
+              <ChatProviderPicker disabled={live} modelAppliesToChat={!enabled || permission.mode === "plan"} onConnect={() => goToProviders("providers")} />
+              <SubagentToggle unavailable={enabled ? "harness" : permission.mode === "plan" ? "plan" : undefined} />
+              <WorkspacePicker />
+              {enabled && workspace?.rootPath && <WorktreeToggle disabled={live} />}
+              {enabled && <FlowToggle />}
+              <RunBudgetField />
+              <ToolHooksButton />
+            </div>
+          )}
+          </>
+          ) : (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 pb-2.5 pt-1">
             <fieldset disabled={live} aria-label="Run settings" className="contents disabled:opacity-60">
             <HarnessBar />
@@ -674,9 +684,13 @@ ${text}` : text);
               </>
             )}
           </div>
+          )}
+          {!firstSession && (
           <p className="px-4 pb-2 text-meta text-ink-mute">{enabled ? "Harness agents use their pinned models or connection defaults. " : `Model: ${selectedModel || connection?.defaultModel || "provider default"}. `}Each turn sends your instruction; earlier messages are not included automatically.</p>
+          )}
         </div>
       </div>
+      )}
     </div>
   );
 }

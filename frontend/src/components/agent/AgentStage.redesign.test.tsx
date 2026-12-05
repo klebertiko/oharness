@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { axeViolations } from "@/test/axe";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
+import { useProviderStore, type Connection } from "@/components/providers/providerStore";
 import { AgentStage } from "./AgentStage";
 
 vi.mock("@/components/agent-run/useRunStream", () => ({
@@ -17,24 +18,42 @@ vi.mock("@/components/agent/WorkspacePicker", () => ({ WorkspacePicker: () => <d
 vi.mock("@/components/agent-run/Gate", () => ({ Gate: () => null }));
 vi.mock("@/components/agent-run/Transcript", () => ({ Transcript: () => null }));
 
+const ready: Connection = {
+  id: "local", provider: "ollama", label: "Local test", residence: "local",
+  endpoint: "http://localhost:11434", secret: null, health: "live", detail: "",
+  probes: [], facts: [], models: [], defaultModel: "test-model", enabled: true, lastProbe: "",
+};
+
 const scrollIntoView = vi.fn();
 beforeEach(() => {
   scrollIntoView.mockClear();
   Element.prototype.scrollIntoView = scrollIntoView;
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null, hydrate: async () => undefined });
+  useProviderStore.setState({ connections: [ready], hydrated: true, loadState: "ready" });
 });
 afterEach(cleanup);
 
 describe("AgentStage (Quiet Desk)", () => {
-  it("welcome has one h1, three starting prompts and a single primary connection action when nothing can answer", () => {
+  it("welcome has one h1 and a single primary connection action when nothing can answer", () => {
+    useProviderStore.setState({ connections: [], hydrated: true, loadState: "ready", listedIds: [] });
+    render(<AgentStage />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.queryByRole("list", { name: "Starting prompts" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
+    const action = screen.getByRole("button", { name: /turn on|sign in|ligar|entrar/i }) as HTMLButtonElement;
+    expect(action.disabled).toBe(false);
+    expect(action.className.split(/\s+/)).toContain("bg-signal-fill");
+    expect(screen.getAllByRole("button").filter((b) => b.className.split(/\s+/).includes("bg-signal-fill"))).toHaveLength(1);
+  });
+
+  it("welcome has three starting prompts and a disabled send control that explains why it is off when a connection is ready", () => {
     render(<AgentStage />);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("list", { name: "Starting prompts" }).querySelectorAll("button")).toHaveLength(3);
-    expect(screen.queryByRole("button", { name: "Send message" })).toBeNull();
-    const action = screen.getByRole("button", { name: /turn on|sign in|open connections|ligar|entrar|abrir conex/i }) as HTMLButtonElement;
-    expect(action.disabled).toBe(false);
-    expect(action.className.split(/\s+/)).toContain("bg-signal-fill");
+    const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(send.title).not.toBe("");
   });
 
   it("a starting prompt fills the composer and moves focus to it", () => {

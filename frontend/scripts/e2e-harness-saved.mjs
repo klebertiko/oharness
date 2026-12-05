@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
 import { leavePeek } from "./destination.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -110,6 +111,7 @@ for (const theme of ["dark", "light"]) {
   const trigger = () => page.getByRole("button", { name: /^Harness:/ });
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await openRunSettings(page);
     await trigger().waitFor();
 
     // Create and save in Studio.
@@ -124,6 +126,8 @@ for (const theme of ["dark", "light"]) {
     await page.getByRole("button", { name: "Save copy" }).click();
     await page.getByRole("button", { name: "Chats", exact: true }).first().click();
     await leavePeek(page);
+
+    await openRunSettings(page);
 
     // Both saved harnesses and the imported one are in the picker, no reload.
     await trigger().click();
@@ -160,6 +164,7 @@ for (const theme of ["dark", "light"]) {
   const bad = await session(theme, { listFails: true });
   try {
     await bad.page.goto(base, { waitUntil: "networkidle" });
+    await openRunSettings(bad.page);
     await bad.page.getByRole("button", { name: /^Harness:/ }).click();
     await bad.page.getByRole("alert").filter({ hasText: /Couldn.t load your saved harnesses/ }).waitFor();
     assert.ok((await bad.page.getByRole("option").allInnerTexts()).some((t) => /Imported Harness/.test(t)), "imported still listed");

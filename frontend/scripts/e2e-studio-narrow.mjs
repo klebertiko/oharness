@@ -12,6 +12,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
 import { settleForAxe } from "./axe-settle.mjs";
 import { clickDestination } from "./destination.mjs";
+import { openRunSettings } from "./first-session.mjs";
 const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const base = process.env.OHM_E2E_URL || "http://127.0.0.1:3000";
 const API = "http://127.0.0.1:18099";
@@ -30,7 +31,7 @@ const agile = { schemaVersion: "1", manifest: { id: "oharness.default.agile", na
 const stubs = {
   "GET /health": { status: "ok" },
   "GET /cowork/projects": { projects: [] },
-  "GET /providers/clis": { clis: [] }, "GET /providers/connections": { connections: [] },
+  "GET /providers/clis": { clis: [] }, "GET /providers/connections": { connections: [{ id: "ollama-local", provider: "ollama", label: "QA local", enabled: true, residence: "local", endpoint: "http://127.0.0.1:11434", secretRef: null, defaultModel: "qa-default" }] },
   "GET /bundles/examples": { examples: [] },
   "GET /bundles/default": agile,
   "GET /harnesses/": [],
@@ -83,6 +84,7 @@ for (const theme of ["dark", "light"]) {
     page.on("pageerror", (e) => errors.push(e.message));
     try {
       await page.goto(base, { waitUntil: "networkidle" });
+      await openRunSettings(page);
 
       // Harness list inside the viewport.
       await page.getByRole("button", { name: /^Harness:/ }).click();

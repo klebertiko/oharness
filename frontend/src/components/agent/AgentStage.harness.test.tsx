@@ -31,7 +31,7 @@ beforeEach(() => {
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessLibraryStore.setState({ entries: [{ id: "agile", name: "Agile Harness", isDefault: true, bundle: agile as never, addedAt: 0 }], hydrated: true, failed: false } as never);
   useHarnessSessionStore.setState({ hydrated: true, enabled: true, activeBundle: agile as never });
-  useProviderStore.setState({ connections: [connection] });
+  useProviderStore.setState({ loadState: "ready", connections: [connection] });
   useChatProviderStore.setState({ chosenId: "local" });
 });
 afterEach(cleanup);

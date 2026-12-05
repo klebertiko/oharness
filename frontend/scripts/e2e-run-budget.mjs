@@ -60,6 +60,7 @@ for (const theme of ["dark", "light"]) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^(Run settings|Ajustes da execução)$/ }).click();
     const field = page.getByRole("textbox", { name: "Token ceiling for this run" });
     await field.fill("7");
     note(await page.getByRole("alert").filter({ hasText: /at least/i }).count() === 1, `${theme}: a ceiling below the minimum is refused with a reason`);

@@ -89,11 +89,13 @@ for (const theme of ["dark", "light"]) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^(Run settings|Ajustes da execução)$/ }).click();
     const toggle = page.getByRole("switch", { name: "Subagents off" });
     await toggle.focus();
     await page.keyboard.press("Enter");
     await page.getByRole("switch", { name: "Subagents on" }).waitFor();
     await page.reload({ waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^(Run settings|Ajustes da execução)$/ }).click();
     note(await page.getByRole("switch", { name: "Subagents on" }).count() === 1, `${theme}: the choice is remembered after a reload`);
     await page.getByRole("textbox", { name: "Message OHarness" }).fill("Split this up");
     await page.getByRole("button", { name: "Send message", exact: true }).click();

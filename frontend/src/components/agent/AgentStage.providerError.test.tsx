@@ -32,7 +32,7 @@ beforeEach(() => {
   useLocaleStore.setState({ locale: "en" });
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
-  useProviderStore.setState({ connections: [connection], usageLimit: null });
+  useProviderStore.setState({ loadState: "ready", connections: [connection], usageLimit: null });
   useChatProviderStore.setState({ chosenId: "local" });
   useComposerDraftStore.setState({ held: null });
 });

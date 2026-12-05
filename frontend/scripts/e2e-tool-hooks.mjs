@@ -73,6 +73,7 @@ for (const theme of ["dark", "light"]) {
   page.setDefaultTimeout(15000);
   try {
     await page.goto(base, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: /^(Run settings|Ajustes da execução)$/ }).click();
     const opener = page.getByRole("button", { name: "Tool hooks", exact: true });
     await opener.focus();
     await page.keyboard.press("Enter");

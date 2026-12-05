@@ -7,6 +7,13 @@ import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { sendControl, startDirectRun } from "@/components/agent-run/runClient";
 import { AgentStage } from "./AgentStage";
 
+/** The first session keeps run settings (mode, provider, extras) behind one control. */
+const openRunSettings = () => {
+  const toggle = screen.queryByRole("button", { name: "Run settings" });
+  if (toggle?.getAttribute("aria-expanded") === "false") fireEvent.click(toggle);
+};
+
+
 vi.mock("@/components/agent-run/runClient", () => ({ startDirectRun: vi.fn(() => vi.fn()), startRun: vi.fn(() => vi.fn()), sendControl: vi.fn(async () => undefined) }));
 vi.mock("./useChatTools", () => ({ useChatTools: () => ({ workspace: null, capabilities: null, items: [], loading: false, error: null }) }));
 vi.mock("./HarnessBar", () => ({ HarnessBar: () => <div /> }));
@@ -28,7 +35,7 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   useThreadStore.setState({ threads: [], activeThreadId: null, messagesByThread: {} });
   useHarnessSessionStore.setState({ hydrated: true, enabled: false, activeBundle: null });
-  useProviderStore.setState({ connections: [connection] });
+  useProviderStore.setState({ loadState: "ready", connections: [connection] });
   useChatProviderStore.setState({ chosenId: "local" });
 });
 afterEach(cleanup);
@@ -38,6 +45,7 @@ it("preserves independent drafts when switching chats", () => {
   const b = useThreadStore.getState().createThread("B");
   act(() => useThreadStore.getState().selectThread(a));
   render(<AgentStage />);
+    openRunSettings();
   fireEvent.change(input(), { target: { value: "draft A" } });
   act(() => useThreadStore.getState().selectThread(b));
   expect(input().value).toBe("");
@@ -49,6 +57,7 @@ it("preserves independent drafts when switching chats", () => {
 it("shows streamed text and saves completion only in the originating chat", () => {
   const a = useThreadStore.getState().createThread("A");
   render(<AgentStage />);
+    openRunSettings();
   send();
   event("run_start", { run_id: "run-a", order: [{ node_id: "reply", type: "agent", label: "Nilo" }] });
   event("node_start", { node_id: "reply", adapter: "ollama", model: "test-model" });
@@ -66,6 +75,7 @@ it("shows streamed text and saves completion only in the originating chat", () =
 
 it("recovers an instruction after a transport failure before a run id exists", () => {
   render(<AgentStage />);
+    openRunSettings();
   send("Recover my prompt");
   act(() => vi.mocked(startDirectRun).mock.calls[0][2](new Error("sidecar offline")));
   expect(screen.getByRole("alert").textContent).toContain("sidecar offline");
@@ -76,6 +86,7 @@ it("recovers an instruction after a transport failure before a run id exists", (
 
 it("offers a model per direct turn without changing the connection default", () => {
   render(<AgentStage />);
+    openRunSettings();
   fireEvent.click(screen.getByRole("button", { name: /^Chat provider:/ }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "custom-test-model" } });
   fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter", shiftKey: true });
@@ -87,12 +98,14 @@ it("offers a model per direct turn without changing the connection default", () 
 it("dispatches slash tool instructions through the same preset contract from the send button", () => {
   useThreadStore.getState().createThread("Tool chat");
   render(<AgentStage />);
+    openRunSettings();
   send("/read README.md");
   expect(vi.mocked(startDirectRun).mock.calls[0][0]).toMatchObject({ instruction: "", tools: { preset: { name: "read", path: "README.md" } } });
 });
 
 it("does not send shell syntax from the send button when the composer warns", () => {
   render(<AgentStage />);
+    openRunSettings();
   send("/exec npm test && whoami");
   expect(startDirectRun).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Send message" }).hasAttribute("disabled")).toBe(true);
@@ -100,6 +113,7 @@ it("does not send shell syntax from the send button when the composer warns", ()
 
 it("stops a turn and reuses its instruction without automatically sending again", () => {
   render(<AgentStage />);
+    openRunSettings();
   send("Stop and recover this");
   event("run_start", { run_id: "stopped-turn", order: [{ node_id: "reply", type: "agent", label: "Reply" }] });
   fireEvent.click(screen.getByRole("button", { name: "Stop run" }));

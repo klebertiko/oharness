@@ -22,6 +22,10 @@ interface Props {
   permissionNotice?: string | null;
   /** The selected workspace's trust. Only shown under Auto: it decides whether the project's own scripts run unasked. */
   workspaceTrust?: { workspaceName: string; trusted: boolean; onChange: (trusted: boolean) => void; error?: string | null };
+  /** First-session setup: one line, no permission bar, so the stage stays visible. */
+  compact?: boolean;
+  /** Overrides the default placeholder (the first session words it in plain language). */
+  placeholder?: string;
 }
 /** `/exec npm test` → preset, or a warning when the text contains shell syntax. */
 export function presetFromSlashText(value: string): { preset: ToolPreset } | { warning: string } | null {
@@ -33,7 +37,7 @@ export function presetFromSlashText(value: string): { preset: ToolPreset } | { w
   if (shellSyntax.length) return { warning: tr("chat.composer.shellWarning", { ops: shellSyntax.join(" ") }) };
   return { preset: { name: "exec", argv } };
 }
-export function ChatComposer({ value, onChange, onSend, inputRef, skills, live, tools, onPreset, permissionMode, onPermissionModeChange, permissionNotice, workspaceTrust }: Props) {
+export function ChatComposer({ value, onChange, onSend, inputRef, skills, live, tools, onPreset, permissionMode, onPermissionModeChange, permissionNotice, workspaceTrust, compact, placeholder: placeholderOverride }: Props) {
   const { t, locale } = useI18n();
   const id = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -146,7 +150,7 @@ export function ChatComposer({ value, onChange, onSend, inputRef, skills, live, 
     {slashPreset && "warning" in slashPreset && <Notice tone="warn" className="mx-3 mt-3">{slashPreset.warning}</Notice>}
     {loading && <p role="status" className="px-4 pt-2 text-body text-ink-mute">{t("chat.composer.loadingSkill")}</p>}
     {loadError && <Notice tone="fault" className="mx-3 mt-3">{loadError}</Notice>}
-    <textarea ref={inputRef} value={value} rows={2} aria-label={t("chat.composer.inputAria")}
+    <textarea ref={inputRef} value={value} rows={compact ? 1 : 2} aria-label={t("chat.composer.inputAria")}
       aria-autocomplete="list" aria-haspopup="listbox" aria-controls={open ? id + "-commands" : undefined}
       aria-activedescendant={open && options.length ? optionId(selected) : undefined}
       onChange={event => { loadGeneration.current++; setLoading(null); setLoadError(null); onChange(event.target.value); setCursor(0); setDismissed(null); }}
@@ -173,9 +177,9 @@ export function ChatComposer({ value, onChange, onSend, inputRef, skills, live, 
         }
         if ((event.metaKey || event.ctrlKey) && event.key === "Enter") { event.preventDefault(); submit(); }
       }}
-      placeholder={live ? t("chat.composer.placeholderLive") : tools?.workspace ? t("chat.composer.placeholderWorkspace", { name: tools.workspace.name }) : t("chat.composer.placeholder")}
-      className="block min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 text-reading text-ink outline-hidden placeholder:text-ink-mute" />
-    {permissionMode && onPermissionModeChange && <div ref={permissionRef} className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-1">
+      placeholder={placeholderOverride ?? (live ? t("chat.composer.placeholderLive") : tools?.workspace ? t("chat.composer.placeholderWorkspace", { name: tools.workspace.name }) : t("chat.composer.placeholder"))}
+      className={(compact ? "block min-h-10 w-full resize-none bg-transparent px-4 py-2.5 " : "block min-h-16 w-full resize-none bg-transparent px-4 pt-3.5 ") + "text-reading text-ink outline-hidden placeholder:text-ink-mute"} />
+    {!compact && permissionMode && onPermissionModeChange && <div ref={permissionRef} className="flex flex-wrap items-center gap-2 px-4 pb-1 pt-1">
       <Segmented label={t("chat.composer.permissionMode")} value={permissionMode} onChange={choosePermission} className="max-w-full flex-wrap"
         options={PERMISSION_MODES.map(mode => ({ value: mode, label: t(`chat.perm.${mode}.label`), hint: t(`chat.perm.${mode}.hint`), disabled: live }))} />
       <span className="text-meta text-ink-mute">{t("chat.composer.cycleHint", { summary: t(`chat.perm.${permissionMode}.summary`) })}</span>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { Connection } from "@/components/providers/providerStore";
 import { useProviderStore } from "@/components/providers/providerStore";
@@ -7,6 +7,7 @@ import { useChatProviderStore } from "@/store/chatProviderStore";
 import { useHarnessSessionStore } from "@/store/harnessSessionStore";
 import { useThreadStore } from "@/store/threadStore";
 
+import { useLocaleStore } from "@/i18n/store";
 import { AgentStage } from "./AgentStage";
 
 const { resetRunMock } = vi.hoisted(() => ({ resetRunMock: vi.fn() }));
@@ -73,6 +74,11 @@ describe("AgentStage chat-only surface", () => {
   });
 
   it("New chat clears the previous run, empties the composer, and focuses it", () => {
+    useProviderStore.setState({
+      connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
+      selectedId: "anthropic",
+      loadState: "ready",
+    });
     const id = useThreadStore.getState().createThread("Existing chat");
     useThreadStore.getState().appendMessage(id, { role: "user", content: "Keep this history" });
     render(<AgentStage />);
@@ -134,51 +140,88 @@ describe("AgentStage provider gating", () => {
   });
 
   it("empty state names the missing action instead of a bare 'Unavailable' — never a dead click", () => {
-    useProviderStore.setState({ connections: [], selectedId: "" });
+    useProviderStore.setState({ connections: [], selectedId: "", loadState: "ready" });
 
     render(<AgentStage />);
 
     // design.md § Provider stance: state exactly what's missing, as an
     // action — never "No provider connected." dead text.
     expect(screen.queryByText(/no provider connected/i)).toBeNull();
-    expect(screen.getAllByRole("button", { name: /connect a provider to send/i }).length).toBeGreaterThan(0);
+    // No connection is ready: the stage is the setup, with no composer and no second call to action.
+    expect(screen.getByRole("heading", { name: "Let's get Nilo ready" })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Message OHarness" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /connect a provider to send/i })).toBeNull();
+    expect(screen.getByRole("button", { name: "Open connections" })).toBeTruthy();
   });
 
   it("empty state names the specific fix for an explicit, not-ready choice", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", provider: "anthropic", enabled: false })],
       selectedId: "",
+      loadState: "ready",
     });
     useChatProviderStore.setState({ chosenId: "anthropic" });
 
     render(<AgentStage />);
 
-    // Anthropic's catalog credential is "cli" — a switch, not a key paste.
-    expect(screen.getAllByRole("button", { name: /turn on · anthropic/i }).length).toBeGreaterThan(0);
+    // No composer competes with the setup card: the specific fix lives on the
+    // card after the path question.
+    expect(screen.queryByRole("textbox", { name: "Message OHarness" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /sign in with a subscription/i }));
+    expect(screen.getByRole("button", { name: /turn on/i })).toBeTruthy();
+    expect(screen.getByText("Off")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /turn on · anthropic/i })).toBeNull();
   });
 
   it("empty state shows the connected provider's label once one is live", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
       selectedId: "",
+      loadState: "ready",
     });
 
     render(<AgentStage />);
 
     expect(screen.queryByText(/no provider connected/i)).toBeNull();
-    expect(screen.getByText("Anthropic")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Ready · Anthropic");
   });
 
   it("send stays disabled with no instruction even when a provider is connected", () => {
     useProviderStore.setState({
       connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
       selectedId: "anthropic",
+      loadState: "ready",
     });
 
     render(<AgentStage />);
 
-    expect((screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement).disabled).toBe(
-      true
-    );
+    const send = screen.getByRole("button", { name: /send message/i }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    // Disabled uses its own neutral fill (not opacity), with ink at 4.5:1 or better, and no hover.
+    expect(send.className).toContain("disabled:bg-sub-300");
+    expect(send.className).toContain("disabled:text-ink");
+    expect(send.className).toContain("disabled:opacity-100");
+    expect(send.className).toContain("disabled:hover:bg-sub-300");
+    expect(screen.getByText("Ctrl+Enter to send")).toBeTruthy();
+  });
+});
+
+describe("first-session send copy", () => {
+  afterEach(() => useLocaleStore.getState().setLocale("en"));
+
+  it("names the shortcut in Portuguese, with no English title", () => {
+    useLocaleStore.getState().setLocale("pt-BR");
+    useProviderStore.setState({
+      connections: [makeConnection({ id: "anthropic", label: "Anthropic", enabled: true })],
+      selectedId: "anthropic",
+      loadState: "ready",
+    });
+    render(<AgentStage />);
+    expect(screen.getByText("Ctrl+Enter para enviar")).toBeTruthy();
+    expect(screen.queryByText(/Press|to send|Send message|Type a message/i)).toBeNull();
+    const send = screen.getByRole("button", { name: "Enviar" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    expect(send.getAttribute("title")).toBe("Escreva uma mensagem para enviar");
+    useLocaleStore.getState().setLocale("en");
   });
 });
